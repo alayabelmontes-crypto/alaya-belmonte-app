@@ -1,0 +1,68 @@
+'use strict';
+/**
+ * Role access matrix: every API action x every role (plus pending and blocked
+ * users and no session). Each cell is "allow" (the call passes the permission
+ * check) or "deny" (403, or 401 without a session). Later phases add rows.
+ */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { setupBackend, call, login, makeUser } = require('./helpers');
+
+const A = 'allow';
+const D = 'deny';
+//                        resident chairman secretary supervisor security admin  pending blocked
+const MATRIX = {
+  me:                    [A,       A,       A,        A,         A,       A,     A,      A],
+  logout:                [A,       A,       A,        A,         A,       A,     A,      A],
+  registerProfile:       [D,       D,       D,        D,         D,       D,     A,      D],
+  switchTestRole:        [D,       D,       D,        D,         D,       A,     D,      D],
+  adminListUsers:        [D,       D,       D,        D,         D,       A,     D,      D],
+  adminSetUser:          [D,       D,       D,        D,         D,       A,     D,      D],
+  adminAddUser:          [D,       D,       D,        D,         D,       A,     D,      D],
+  adminTransferAdmin:    [D,       D,       D,        D,         D,       A,     D,      D],
+};
+const SUBJECTS = ['resident', 'chairman', 'secretary', 'supervisor', 'security', 'admin', 'pending', 'blocked'];
+
+/** Valid input for each action, so "allow" really means the call succeeds. */
+function sampleData(action, env) {
+  switch (action) {
+    case 'registerProfile': return { name: 'Some Person', mobile: '9876543210', flatNo: 'A-1' };
+    case 'switchTestRole': return { role: 'resident' };
+    case 'adminListUsers': return {};
+    case 'adminSetUser': return { userId: env.ctx.blindIndex('target@example.invalid'), forceLogout: true };
+    case 'adminAddUser': return { email: 'added-' + Math.random().toString(36).slice(2) + '@example.invalid', role: 'security' };
+    case 'adminTransferAdmin': return { email: 'target@example.invalid', removeMe: false };
+    default: return undefined;
+  }
+}
+
+test('every action is covered by the matrix', () => {
+  const env = setupBackend();
+  const actions = Object.keys(env.ctx.actionTable_()).filter((a) => !env.ctx.actionTable_()[a].public);
+  assert.deepEqual(actions.sort(), Object.keys(MATRIX).sort());
+});
+
+for (const action of Object.keys(MATRIX)) {
+  test(`access matrix: ${action}`, () => {
+    SUBJECTS.forEach((subject, col) => {
+      const env = setupBackend({ owner: 'first-admin@example.invalid' });
+      login(env, 'first-admin@example.invalid');
+      makeUser(env, 'target@example.invalid', 'resident');
+      let token;
+      if (subject === 'pending') token = login(env, 'subject@example.invalid').token;
+      else if (subject === 'blocked') token = makeUser(env, 'subject@example.invalid', 'resident', 'blocked').token;
+      else token = makeUser(env, 'subject@example.invalid', subject).token;
+
+      const res = call(env, action, sampleData(action, env), token);
+      const where = `${action} as ${subject}: ${JSON.stringify(res)}`;
+      if (MATRIX[action][col] === A) {
+        assert.equal(res.ok, true, where);
+      } else {
+        assert.equal(res.ok, false, where);
+        assert.equal(res.error.code, 403, where);
+      }
+      // Without any session every protected action is 401.
+      assert.equal(call(env, action, sampleData(action, env)).error.code, 401, `${action} without session`);
+    });
+  });
+}

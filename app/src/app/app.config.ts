@@ -1,5 +1,6 @@
 import {
   ApplicationConfig,
+  inject,
   provideAppInitializer,
   provideBrowserGlobalErrorListeners,
   provideZoneChangeDetection,
@@ -10,6 +11,7 @@ import { RouteReuseStrategy } from '@angular/router';
 
 import { routes } from './app.routes';
 import { registerIcons } from './icons';
+import { AuthService } from './core/auth/auth.service';
 
 export const appConfig: ApplicationConfig = {
   providers: [
@@ -20,5 +22,7 @@ export const appConfig: ApplicationConfig = {
     { provide: RouteReuseStrategy, useClass: IonicRouteStrategy },
     provideRouter(routes, withComponentInputBinding(), withPreloading(PreloadAllModules)),
     provideAppInitializer(registerIcons),
+    // Restore a stored session before the first route guard runs.
+    provideAppInitializer(() => inject(AuthService).restore()),
   ],
 };

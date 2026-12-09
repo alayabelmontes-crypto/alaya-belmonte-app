@@ -118,7 +118,7 @@ test('checkSetup reports status without key values', () => {
   const { ctx, gas } = loadBackend();
   ctx.setupAll();
   const status = ctx.checkSetup();
-  assert.equal(status.keys.ENC_KEY_v1, 'present');
+  assert.match(status.keys.ENC_KEY_v1, /^present, fingerprint [0-9a-f]{12}$/);
   assert.equal(status.oauthClientId, 'MISSING');
   const text = JSON.stringify(status);
   for (const k of KEY_NAMES) assert.ok(!text.includes(gas.__props.getProperty(k)));

@@ -91,6 +91,8 @@ function setupSheets() {
       }
     }
     sh.setFrozenRows(1);
+    // Plain text format: stops Sheets from turning ISO dates or numbers into other types.
+    sh.getRange(1, 1, sh.getMaxRows(), headers.length).setNumberFormat('@');
   });
 
   // Remove the empty default tab created with a new spreadsheet.
@@ -154,7 +156,8 @@ function setupAll() {
   var sheetId = setupSheets();
   assertPrivate_(DriveApp.getFileById(sheetId), 'Spreadsheet');
   var folderId = setupDriveFolder();
-  var summary = { keysCreated: createdKeys, sheetId: sheetId, folderId: folderId };
+  var firstAdmin = setupFirstAdmin_();
+  var summary = { keysCreated: createdKeys, sheetId: sheetId, folderId: folderId, firstAdmin: firstAdmin };
   console.log('Setup complete: ' + JSON.stringify(summary));
   return summary;
 }
@@ -167,11 +170,35 @@ function checkSetup() {
     currentKeyVersion: props.getProperty(CONFIG.PROP.CURRENT_KEY_VERSION) || null,
     sheetId: props.getProperty(CONFIG.PROP.SHEET_ID) ? 'set' : 'MISSING',
     folderId: props.getProperty(CONFIG.PROP.FOLDER_ID) ? 'set' : 'MISSING',
-    oauthClientId: props.getProperty(CONFIG.PROP.OAUTH_CLIENT_ID) ? 'set' : 'MISSING'
+    oauthClientId: props.getProperty(CONFIG.PROP.OAUTH_CLIENT_ID) ? 'set' : 'MISSING',
+    firstAdminEmail: props.getProperty(CONFIG.PROP.FIRST_ADMIN_EMAIL) || 'MISSING',
+    keyBackupShownAt: props.getProperty(CONFIG.PROP.KEY_BACKUP_SHOWN_AT) || 'NEVER - run exportKeyBackup()'
   };
   allKeyNames_().forEach(function (name) {
-    status.keys[name] = props.getProperty(name) ? 'present' : 'MISSING';
+    // A fingerprint is a short hash: safe to show, and lets you check a restored backup.
+    status.keys[name] = props.getProperty(name) ? 'present, fingerprint ' + keyFingerprint_(name) : 'MISSING';
   });
   console.log(JSON.stringify(status, null, 2));
   return status;
+}
+
+/**
+ * The account that runs setupAll() (the society/owner account) becomes the
+ * first admin when it first signs in to the app. Nothing is hard-coded: to use
+ * a different account, set the Script Property FIRST_ADMIN_EMAIL by hand
+ * before that account signs in. It only works while there is no admin yet.
+ */
+function setupFirstAdmin_() {
+  var props = scriptProps_();
+  var existing = props.getProperty(CONFIG.PROP.FIRST_ADMIN_EMAIL);
+  if (existing) {
+    return existing;
+  }
+  var email = Session.getEffectiveUser().getEmail();
+  if (!email) {
+    throw new Error('Could not read the account email. Set the Script Property FIRST_ADMIN_EMAIL by hand.');
+  }
+  props.setProperty(CONFIG.PROP.FIRST_ADMIN_EMAIL, email.toLowerCase());
+  console.log('First admin will be ' + email + ' (when this account signs in to the app).');
+  return email.toLowerCase();
 }

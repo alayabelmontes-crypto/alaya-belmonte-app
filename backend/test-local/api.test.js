@@ -48,7 +48,8 @@ test('oversized bodies get 413', () => {
 
 test('unexpected errors are generic and logged server-side only', () => {
   const { ctx, gas } = loadBackend();
-  ctx.ACTIONS.boom = { auth: false, handler: () => { throw new Error('secret internal detail'); } };
+  const original = ctx.actionTable_;
+  ctx.actionTable_ = () => ({ ...original(), boom: { public: true, handler: () => { throw new Error('secret internal detail'); } } });
   const res = post(ctx, { action: 'boom' });
   assert.deepEqual(res, { ok: false, error: { code: 500, message: 'Something went wrong. Please try again.' } });
   assert.ok(gas.__logs.some((l) => l.includes('secret internal detail')));

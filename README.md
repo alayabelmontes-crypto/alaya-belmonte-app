@@ -5,7 +5,7 @@ A free, open-source society management app for the **Alaya Belmonte** housing so
 Residents apply for maintenance, vehicle stickers, rent agreements and lift usage, and report society issues, from their own phones. The committee reviews and decides. The supervisor issues stickers, and the security guard checks lift permits by scanning a QR code.
 
 - **Zero cost.** Every service runs on a free tier: Google Apps Script, Google Sheets and Drive, Cloudflare Pages and GitHub.
-- **Private by design.** Personal data is encrypted *inside* the Google Sheet, and documents are encrypted in Google Drive. Files can only be opened through the app. See [docs/SECURITY.md](docs/SECURITY.md) (added in Phase 2).
+- **Private by design.** Personal data is encrypted *inside* the Google Sheet, and documents are encrypted in Google Drive. Files can only be opened through the app. See [docs/SECURITY.md](docs/SECURITY.md).
 - **MIT licence.** No secrets are ever committed to this repository.
 
 ## Repository layout
@@ -22,8 +22,8 @@ docs/       SETUP.md, SECURITY.md, PRIVACY.md, ADMIN-GUIDE.md
 | Phase | Scope | Status |
 |---|---|---|
 | 1 | Repo, responsive shell, Apps Script + clasp, `setupKeys()`, Sheet tabs | Done |
-| 2 | Encryption, Google login, sessions, roles, rate limits, audit log | Next |
-| 3 | Applications, uploads, decisions, approval workflow, emails | Planned |
+| 2 | Encryption, Google login, sessions, roles, rate limits, audit log, user approval, transfer admin | Done |
+| 3 | Applications, uploads, decisions, approval workflow, emails | Next |
 | 4 | Lift permit with signed QR, security scanner | Planned |
 | 5 | Society issues workflow | Planned |
 | 6 | Supervisor screen, dashboard and charts | Planned |

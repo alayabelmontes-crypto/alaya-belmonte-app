@@ -4,38 +4,150 @@
  * Every response is JSON:
  *   { ok: true, data: ... }  or  { ok: false, error: { code, message } }
  *
- * Error codes follow HTTP meanings (400, 401, 403, 404, 409, 413, 429, 500).
- * Apps Script always answers HTTP 200, so the client must read `ok`/`error.code`.
+ * Error codes follow HTTP meanings (400, 401, 403, 404, 409, 413, 429, 500, 503).
+ * Apps Script always answers HTTP 200, so the client reads `ok` and `error.code`.
+ *
+ * For every action the server checks, in order: request shape, session
+ * (signature, expiry, session_version, role, row integrity), rate limit,
+ * account status, role, input schema. Writes run under the script lock.
  */
+
+var ALL_STATUSES_ = ['approved', 'pending', 'blocked'];
 
 /**
- * Action registry. Each entry: { auth: boolean, handler: function(data, ctx) }.
- * Later phases register more actions (login, submitApplication, ...).
+ * The permission table. Fields:
+ *   public    true = no session needed
+ *   statuses  account statuses allowed (default: approved only)
+ *   roles     effective roles allowed (default: all roles)
+ *   realRoles roles checked against the REAL role instead (ignores "test as role")
+ *   schema    input schema (no schema = no input allowed)
+ *   lock      run under the script lock
+ *   rate      extra rate-limit bucket
  */
-var ACTIONS = {
-  ping: {
-    auth: false,
-    handler: function () {
-      return { pong: true, apiVersion: CONFIG.API_VERSION };
+function actionTable_() {
+  var bool = { type: 'boolean' };
+  return {
+    ping: { public: true, handler: function () { return { pong: true, apiVersion: CONFIG.API_VERSION }; } },
+    login: {
+      public: true,
+      rate: 'loginGlobal',
+      schema: { idToken: { type: 'string', required: true, max: 4096, trim: false } },
+      handler: login_
+    },
+    me: { statuses: ALL_STATUSES_, handler: me_ },
+    logout: { statuses: ALL_STATUSES_, lock: true, handler: logout_ },
+    registerProfile: {
+      statuses: ['pending'],
+      lock: true,
+      schema: {
+        name: { type: 'string', required: true, min: 2, max: 80, pattern: PATTERNS.personName, label: 'Name' },
+        mobile: { type: 'string', required: true, pattern: PATTERNS.mobile, max: 10, label: 'Mobile number' },
+        flatNo: { type: 'string', required: true, pattern: PATTERNS.flatNo, max: 12, upper: true, label: 'Flat number' }
+      },
+      handler: registerProfile_
+    },
+    switchTestRole: {
+      realRoles: ['admin'],
+      schema: { role: { type: 'string', enumValues: ROLES } },
+      handler: switchTestRole_
+    },
+    adminListUsers: {
+      roles: ['admin'],
+      schema: { status: { type: 'string', enumValues: USER_STATUSES } },
+      handler: adminListUsers_
+    },
+    adminSetUser: {
+      roles: ['admin'],
+      lock: true,
+      schema: {
+        userId: { type: 'string', required: true, pattern: PATTERNS.userId },
+        status: { type: 'string', enumValues: USER_STATUSES },
+        role: { type: 'string', enumValues: ROLES },
+        flatNo: { type: 'string', pattern: PATTERNS.flatNo, max: 12, upper: true, label: 'Flat number' },
+        forceLogout: bool
+      },
+      handler: adminSetUser_
+    },
+    adminAddUser: {
+      roles: ['admin'],
+      lock: true,
+      schema: {
+        email: { type: 'string', required: true, pattern: PATTERNS.email, max: 254, lower: true, label: 'Email' },
+        role: { type: 'string', required: true, enumValues: ROLES, label: 'Role' },
+        name: { type: 'string', min: 2, max: 80, pattern: PATTERNS.personName, label: 'Name' },
+        flatNo: { type: 'string', pattern: PATTERNS.flatNo, max: 12, upper: true, label: 'Flat number' }
+      },
+      handler: adminAddUser_
+    },
+    adminTransferAdmin: {
+      roles: ['admin'],
+      lock: true,
+      schema: {
+        email: { type: 'string', required: true, pattern: PATTERNS.email, max: 254, lower: true, label: 'Email' },
+        removeMe: bool
+      },
+      handler: adminTransferAdmin_
     }
-  }
-};
+  };
+}
 
 function doPost(e) {
+  var ctx = null;
+  var actionName = null;
   try {
     var request = parseRequest_(e);
-    var action = ACTIONS[request.action];
-    if (!action || !Object.prototype.hasOwnProperty.call(ACTIONS, request.action)) {
+    actionName = request.action;
+    var table = actionTable_();
+    if (!Object.prototype.hasOwnProperty.call(table, actionName)) {
       throw new ApiError(400, 'Unknown action.');
     }
-    if (action.auth) {
-      // Session checks are added in Phase 2. Until then no authenticated action is registered.
-      throw new ApiError(401, 'Please sign in.');
+    var spec = table[actionName];
+
+    if (spec.public) {
+      rateLimit_(spec.rate || 'publicGlobal', 'all');
+    } else {
+      ctx = authenticate_(request.token);
+      rateLimit_('api', ctx.idx);
+      if (spec.rate) {
+        rateLimit_(spec.rate, ctx.idx);
+      }
+      authorize_(spec, ctx, actionName);
     }
-    var result = action.handler(request.data, { token: request.token });
+
+    var data;
+    if (spec.schema) {
+      data = validate_(request.data, spec.schema);
+    } else if (Object.keys(request.data).length > 0) {
+      throw new ApiError(400, 'Bad request.');
+    } else {
+      data = {};
+    }
+
+    var run = function () { return spec.handler(data, ctx); };
+    var result = spec.lock ? withLock_(run) : run();
     return jsonOut_({ ok: true, data: result === undefined ? null : result });
   } catch (err) {
+    if (err instanceof TamperError) {
+      auditQuiet_(ctx, 'tamper', '', 'denied', { action: actionName, detail: err.message });
+    }
     return jsonOut_({ ok: false, error: toClientError_(err) });
+  }
+}
+
+/** Status and role checks. Denials are written to the audit log. */
+function authorize_(spec, ctx, actionName) {
+  var statuses = spec.statuses || ['approved'];
+  if (statuses.indexOf(ctx.user.status) < 0) {
+    auditQuiet_(ctx, 'access_denied', '', 'denied', { action: actionName, status: ctx.user.status });
+    throw new ApiError(403, ctx.user.status === 'blocked'
+      ? 'Your account is blocked. Please contact the society office.'
+      : 'Your account is waiting for approval.');
+  }
+  var allowed = spec.realRoles ? spec.realRoles.indexOf(ctx.realRole) >= 0
+    : !spec.roles || spec.roles.indexOf(ctx.role) >= 0;
+  if (!allowed) {
+    auditQuiet_(ctx, 'access_denied', '', 'denied', { action: actionName });
+    throw new ApiError(403, 'You do not have permission to do this.');
   }
 }
 

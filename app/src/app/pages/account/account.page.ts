@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import {
   IonButton,
@@ -8,14 +8,19 @@ import {
   IonItem,
   IonLabel,
   IonList,
+  IonNote,
   IonSelect,
   IonSelectOption,
   IonTitle,
   IonToolbar,
 } from '@ionic/angular/standalone';
 
+import { ApiRequestError } from '../../core/api/api.service';
+import { AuthService } from '../../core/auth/auth.service';
+import { GoogleSignInService } from '../../core/auth/google-sign-in.service';
 import { I18nService, LANGUAGES, Language } from '../../core/i18n/i18n.service';
 import { TranslatePipe } from '../../core/i18n/translate.pipe';
+import { ROLES, Role } from '../../core/models/role';
 import { SessionStore } from '../../core/session/session.store';
 
 @Component({
@@ -28,88 +33,49 @@ import { SessionStore } from '../../core/session/session.store';
     IonList,
     IonItem,
     IonLabel,
+    IonNote,
     IonSelect,
     IonSelectOption,
     IonButton,
     IonIcon,
     TranslatePipe,
   ],
-  template: `
-    <ion-header>
-      <ion-toolbar>
-        <ion-title>{{ 'account.title' | t }}</ion-title>
-      </ion-toolbar>
-    </ion-header>
-    <ion-content class="ion-padding">
-      <main class="page-narrow">
-        @if (user(); as u) {
-          <ion-list inset="true">
-            <ion-item>
-              <ion-label>
-                <p>{{ 'account.name' | t }}</p>
-                <h2>{{ u.name }}</h2>
-              </ion-label>
-            </ion-item>
-            <ion-item>
-              <ion-label>
-                <p>{{ 'account.email' | t }}</p>
-                <h2>{{ u.email }}</h2>
-              </ion-label>
-            </ion-item>
-            @if (u.flatNo) {
-              <ion-item>
-                <ion-label>
-                  <p>{{ 'account.flat' | t }}</p>
-                  <h2>{{ u.flatNo }}</h2>
-                </ion-label>
-              </ion-item>
-            }
-            <ion-item>
-              <ion-label>
-                <p>{{ 'account.role' | t }}</p>
-                <h2>{{ 'role.' + u.role | t }}</h2>
-              </ion-label>
-            </ion-item>
-            <ion-item>
-              <ion-select
-                [label]="'account.language' | t"
-                labelPlacement="stacked"
-                interface="popover"
-                [value]="language()"
-                (ionChange)="setLanguage($event.detail.value)"
-              >
-                @for (lang of languages; track lang) {
-                  <ion-select-option [value]="lang">{{ 'lang.' + lang | t }}</ion-select-option>
-                }
-              </ion-select>
-            </ion-item>
-          </ion-list>
-        }
-        <div class="ion-padding">
-          <ion-button expand="block" color="danger" fill="outline" (click)="signOut()">
-            <ion-icon slot="start" name="log-out-outline" aria-hidden="true"></ion-icon>
-            {{ 'account.signOut' | t }}
-          </ion-button>
-        </div>
-      </main>
-    </ion-content>
-  `,
+  templateUrl: './account.page.html',
 })
 export class AccountPage {
   private readonly session = inject(SessionStore);
   private readonly router = inject(Router);
   private readonly i18n = inject(I18nService);
+  private readonly auth = inject(AuthService);
+  private readonly google = inject(GoogleSignInService);
 
   readonly user = this.session.user;
   readonly language = this.i18n.language;
   readonly languages = LANGUAGES;
+  readonly roles = ROLES;
+  readonly isRealAdmin = computed(() => this.session.realRole() === 'admin');
+  readonly error = signal<string | null>(null);
 
   setLanguage(lang: Language): void {
     this.i18n.setLanguage(lang);
   }
 
+  async setTestRole(role: Role): Promise<void> {
+    if (role === this.user()?.role) {
+      return;
+    }
+    this.error.set(null);
+    try {
+      await this.auth.switchTestRole(role);
+      await this.router.navigateByUrl('/home');
+    } catch (err) {
+      this.error.set(err instanceof ApiRequestError ? err.message : this.i18n.t('error.generic'));
+    }
+  }
+
   async signOut(): Promise<void> {
-    this.session.clear();
+    await this.auth.logout();
+    this.google.disableAutoSelect();
     await this.router.navigateByUrl('/login');
   }
 }

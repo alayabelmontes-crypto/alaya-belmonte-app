@@ -61,3 +61,97 @@ function safeCell_(value) {
 function jsonOut_(obj) {
   return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
 }
+
+/* ------------------------------------------------------------------ */
+/* Table helpers: rows as objects keyed by the SHEETS headers.          */
+/* ------------------------------------------------------------------ */
+
+/** Converts a cell read from the Sheet to the string form the app uses. */
+function cellToString_(value) {
+  return normaliseCell_(value);
+}
+
+/** Reads all data rows of a tab as objects with a _row (1-based sheet row) field. */
+function readTable_(name) {
+  var headers = SHEETS[name];
+  var sh = sheet_(name);
+  var last = sh.getLastRow();
+  if (last < 2) {
+    return [];
+  }
+  var values = sh.getRange(2, 1, last - 1, headers.length).getValues();
+  return values.map(function (row, i) {
+    var obj = { _row: i + 2 };
+    headers.forEach(function (h, c) { obj[h] = cellToString_(row[c]); });
+    return obj;
+  });
+}
+
+/** Finds the first row whose column equals value. Returns the row object or null. */
+function findRow_(name, column, value) {
+  var headers = SHEETS[name];
+  var col = headers.indexOf(column);
+  if (col < 0) {
+    throw new Error('Unknown column ' + column);
+  }
+  var sh = sheet_(name);
+  var last = sh.getLastRow();
+  if (last < 2) {
+    return null;
+  }
+  var keys = sh.getRange(2, col + 1, last - 1, 1).getValues();
+  for (var i = 0; i < keys.length; i++) {
+    if (cellToString_(keys[i][0]) === value) {
+      var row = sh.getRange(i + 2, 1, 1, headers.length).getValues()[0];
+      var obj = { _row: i + 2 };
+      headers.forEach(function (h, c) { obj[h] = cellToString_(row[c]); });
+      return obj;
+    }
+  }
+  return null;
+}
+
+/** Object -> array in header order; every value is written as text and made formula-safe. */
+function toSheetRow_(name, obj) {
+  return SHEETS[name].map(function (h) {
+    var v = obj[h];
+    return safeCell_(v === null || v === undefined ? '' : String(v));
+  });
+}
+
+/** Writes a row object. Adds key_version/row_mac when the tab has them. Returns the sheet row number. */
+function writeRow_(name, obj) {
+  var headers = SHEETS[name];
+  var copy = {};
+  headers.forEach(function (h) { copy[h] = obj[h] === undefined ? '' : obj[h]; });
+  if (headers.indexOf('row_mac') >= 0) {
+    if (!copy.key_version) {
+      copy.key_version = currentKeyVersion_();
+    }
+    copy.row_mac = rowMac_(name, copy);
+  }
+  var sh = sheet_(name);
+  var values = [toSheetRow_(name, copy)];
+  var rowNumber = obj._row;
+  if (rowNumber) {
+    sh.getRange(rowNumber, 1, 1, headers.length).setValues(values);
+  } else {
+    sh.appendRow(values[0]);
+    rowNumber = sh.getLastRow();
+  }
+  copy._row = rowNumber;
+  return copy;
+}
+
+/** Runs fn while holding the script lock (all writes go through this). */
+function withLock_(fn) {
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) {
+    throw new ApiError(503, 'The server is busy. Please try again in a moment.');
+  }
+  try {
+    return fn();
+  } finally {
+    lock.releaseLock();
+  }
+}

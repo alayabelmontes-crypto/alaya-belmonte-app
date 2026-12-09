@@ -16,10 +16,17 @@ describe('route guards', () => {
     );
   const urlOf = (result: unknown) => (result instanceof UrlTree ? router.serializeUrl(result) : result);
   const user = (patch: Partial<SessionUser>): SessionUser => ({
+    id: 'u',
     name: 'Test',
     email: 't@example.invalid',
+    mobile: '',
+    flatNo: '',
+    requestedFlatNo: '',
     role: 'resident',
+    realRole: patch.role ?? 'resident',
+    testRole: null,
     status: 'approved',
+    profileComplete: true,
     ...patch,
   });
 

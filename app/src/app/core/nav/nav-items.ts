@@ -19,6 +19,7 @@ export interface NavItem {
  */
 export const NAV_ITEMS: readonly NavItem[] = [
   { id: 'home', labelKey: 'nav.home', icon: 'home-outline', path: '/home', roles: ROLES },
+  { id: 'admin-users', labelKey: 'nav.adminUsers', icon: 'people-outline', path: '/admin/users', roles: ['admin'] },
   { id: 'account', labelKey: 'nav.account', icon: 'person-circle-outline', path: '/account', roles: ROLES },
 ];
 

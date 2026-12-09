@@ -1,0 +1,170 @@
+<ion-header>
+  <ion-toolbar>
+    <ion-title>{{ 'admin.users.title' | t }}</ion-title>
+  </ion-toolbar>
+  <ion-toolbar color="light">
+    <ion-segment [value]="filter()" (ionChange)="setFilter($event.detail.value)">
+      <ion-segment-button value="pending"><ion-label>{{ 'admin.users.pending' | t }}</ion-label></ion-segment-button>
+      <ion-segment-button value="approved"><ion-label>{{ 'admin.users.approved' | t }}</ion-label></ion-segment-button>
+      <ion-segment-button value="blocked"><ion-label>{{ 'admin.users.blocked' | t }}</ion-label></ion-segment-button>
+      <ion-segment-button value="all"><ion-label>{{ 'admin.users.all' | t }}</ion-label></ion-segment-button>
+    </ion-segment>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content>
+  <ion-refresher slot="fixed" (ionRefresh)="load($event)">
+    <ion-refresher-content></ion-refresher-content>
+  </ion-refresher>
+
+  <main class="page-narrow">
+    @if (loading() && users().length === 0) {
+      <p class="ion-text-center ion-padding"><ion-spinner name="crescent"></ion-spinner></p>
+    }
+    @if (error(); as message) {
+      <p class="ion-padding error" role="alert">
+        {{ message }} <ion-button fill="clear" (click)="load()">{{ 'common.retry' | t }}</ion-button>
+      </p>
+    }
+
+    <ion-list>
+      @for (u of visible(); track u.id) {
+        @if (u.tampered) {
+          <ion-item color="danger">
+            <ion-icon slot="start" name="warning-outline" aria-hidden="true"></ion-icon>
+            <ion-label class="ion-text-wrap">{{ 'admin.users.tampered' | t }}</ion-label>
+          </ion-item>
+        } @else {
+          <ion-item button detail="true" (click)="open(u)">
+            <ion-label class="ion-text-wrap">
+              <h2>{{ u.name || u.email }}</h2>
+              <p>{{ u.email }}@if (u.mobile) { · {{ u.mobile }} }</p>
+              <p>
+                @if (u.flatNo) { {{ 'account.flat' | t }} {{ u.flatNo }} }
+                @else if (u.requestedFlatNo) { {{ 'admin.users.requested' | t: { flat: u.requestedFlatNo } }} }
+              </p>
+            </ion-label>
+            <div slot="end" class="chips">
+              <ion-chip [outline]="true">{{ 'role.' + u.role | t }}</ion-chip>
+              <ion-chip [color]="u.status === 'approved' ? 'success' : u.status === 'blocked' ? 'danger' : 'warning'">
+                {{ 'admin.users.' + u.status | t }}
+              </ion-chip>
+            </div>
+          </ion-item>
+        }
+      } @empty {
+        @if (!loading()) {
+          <ion-item lines="none"><ion-note>{{ 'admin.users.none' | t }}</ion-note></ion-item>
+        }
+      }
+    </ion-list>
+
+    <ion-card>
+      <ion-card-header>
+        <ion-card-title><h2>{{ 'admin.users.add' | t }}</h2></ion-card-title>
+      </ion-card-header>
+      <ion-card-content>
+        <p>{{ 'admin.users.addHelp' | t }}</p>
+        <form [formGroup]="addForm" (ngSubmit)="add()" novalidate>
+          <ion-list lines="full">
+            <ion-item>
+              <ion-input formControlName="email" type="email" autocomplete="off" [label]="'admin.users.email' | t" labelPlacement="stacked" [errorText]="'admin.users.email' | t"></ion-input>
+            </ion-item>
+            <ion-item>
+              <ion-select formControlName="role" [label]="'admin.users.role' | t" labelPlacement="stacked" interface="popover">
+                @for (role of roles; track role) {
+                  <ion-select-option [value]="role">{{ 'role.' + role | t }}</ion-select-option>
+                }
+              </ion-select>
+            </ion-item>
+            <ion-item>
+              <ion-input formControlName="name" [label]="'admin.users.name' | t" labelPlacement="stacked" maxlength="80"></ion-input>
+            </ion-item>
+            <ion-item>
+              <ion-input formControlName="flatNo" [label]="'admin.users.flat' | t" labelPlacement="stacked" maxlength="12" autocapitalize="characters"></ion-input>
+            </ion-item>
+          </ion-list>
+          <ion-button type="submit" expand="block" [disabled]="busy()">
+            <ion-icon slot="start" name="add-circle-outline" aria-hidden="true"></ion-icon>
+            {{ 'admin.users.add' | t }}
+          </ion-button>
+        </form>
+      </ion-card-content>
+    </ion-card>
+
+    <ion-card class="transfer">
+      <ion-card-header>
+        <ion-card-title><h2>{{ 'admin.transfer.title' | t }}</h2></ion-card-title>
+      </ion-card-header>
+      <ion-card-content>
+        <p>{{ 'admin.transfer.help' | t }}</p>
+        <form [formGroup]="transferForm" (ngSubmit)="transfer()" novalidate>
+          <ion-list lines="full">
+            <ion-item>
+              <ion-input formControlName="email" type="email" autocomplete="off" [label]="'admin.transfer.email' | t" labelPlacement="stacked" [errorText]="'admin.users.email' | t"></ion-input>
+            </ion-item>
+            <ion-item>
+              <ion-toggle formControlName="removeMe" justify="space-between">{{ 'admin.transfer.removeMe' | t }}</ion-toggle>
+            </ion-item>
+          </ion-list>
+          <ion-button type="submit" expand="block" color="secondary" [disabled]="busy()">
+            <ion-icon slot="start" name="swap-horizontal-outline" aria-hidden="true"></ion-icon>
+            {{ 'admin.transfer.button' | t }}
+          </ion-button>
+        </form>
+      </ion-card-content>
+    </ion-card>
+  </main>
+
+  <ion-modal [isOpen]="selected() !== null" (didDismiss)="close()">
+    <ng-template>
+      <ion-header>
+        <ion-toolbar>
+          <ion-title>{{ 'admin.users.edit' | t }}</ion-title>
+          <ion-buttons slot="end">
+            <ion-button (click)="close()">{{ 'common.cancel' | t }}</ion-button>
+          </ion-buttons>
+        </ion-toolbar>
+      </ion-header>
+      <ion-content class="ion-padding">
+        @if (selected(); as u) {
+          <h2>{{ u.name || u.email }}</h2>
+          <p>{{ u.email }}@if (u.mobile) { · {{ u.mobile }} }</p>
+          @if (u.requestedFlatNo && !u.flatNo) {
+            <p><ion-note>{{ 'admin.users.requested' | t: { flat: u.requestedFlatNo } }}</ion-note></p>
+          }
+          <form [formGroup]="editForm" (ngSubmit)="save()" novalidate>
+            <ion-list lines="full">
+              <ion-item>
+                <ion-select formControlName="role" [label]="'admin.users.role' | t" labelPlacement="stacked" interface="popover">
+                  @for (role of roles; track role) {
+                    <ion-select-option [value]="role">{{ 'role.' + role | t }}</ion-select-option>
+                  }
+                </ion-select>
+              </ion-item>
+              <ion-item>
+                <ion-input formControlName="flatNo" [label]="'admin.users.flat' | t" labelPlacement="stacked" maxlength="12" autocapitalize="characters"></ion-input>
+              </ion-item>
+            </ion-list>
+            <div class="actions">
+              @if (u.status !== 'approved') {
+                <ion-button color="success" [disabled]="busy()" (click)="save('approved')">
+                  <ion-icon slot="start" name="checkmark-circle-outline" aria-hidden="true"></ion-icon>
+                  {{ (u.status === 'blocked' ? 'admin.users.unblock' : 'admin.users.approve') | t }}
+                </ion-button>
+              }
+              @if (u.status !== 'blocked') {
+                <ion-button color="danger" fill="outline" [disabled]="busy()" (click)="save('blocked')">
+                  <ion-icon slot="start" name="close-circle-outline" aria-hidden="true"></ion-icon>
+                  {{ 'admin.users.block' | t }}
+                </ion-button>
+              }
+              <ion-button type="submit" [disabled]="busy()">{{ 'common.save' | t }}</ion-button>
+              <ion-button fill="clear" [disabled]="busy()" (click)="save(undefined, true)">{{ 'admin.users.forceLogout' | t }}</ion-button>
+            </div>
+          </form>
+        }
+      </ion-content>
+    </ng-template>
+  </ion-modal>
+</ion-content>

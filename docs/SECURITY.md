@@ -1,0 +1,109 @@
+# Security
+
+This document explains, honestly, what the app protects against and what it does not.
+
+## Reporting a problem
+
+If you find a security problem, do **not** open a public GitHub issue. Email the society account (see the repository's GitHub profile) with the details. You can also use GitHub's **Report a vulnerability** button (Security tab) on the repository.
+
+## How data is stored
+
+| Where | What is in plain text | What is encrypted |
+|---|---|---|
+| Google Sheet (private, shared with nobody) | Application number, type, dates, decisions and statuses, key version, and blind indexes (keyed hashes) of emails and flat numbers | Names, emails, mobile numbers, flat numbers, every form field, remarks, feedback and audit details |
+| Google Drive folder (private) | Nothing useful: random file names, no extensions | The file bytes *(Phase 3)* |
+| Script Properties (Apps Script project settings) | **The keys** | — |
+| Your phone or browser | The session token (sessionStorage on the web, app storage on Android) | Offline drafts *(Phase 10)* |
+
+## Encryption design
+
+- **Algorithm:** AES-256-CBC with a random 16-byte IV, followed by HMAC-SHA256 over `version|iv|ciphertext` (encrypt-then-MAC). The MAC is checked with a constant-time comparison **before** anything is decrypted. The format is `v1:<iv>:<ciphertext>:<mac>`.
+- **Libraries:** AES comes from CryptoJS 4.2.0 (MIT), bundled in `backend/lib_cryptojs.gs`. HMAC uses Google's `Utilities.computeHmacSha256Signature`. CI checks the output against Node.js's own AES and HMAC.
+- **Random numbers:** Apps Script has no direct secure random function, so IVs and keys are made by hashing `Utilities.getUuid()` values (random version 4 UUIDs) with SHA-256. CryptoJS's own random generator is never used.
+- **Blind indexes:** HMAC-SHA256 of the lower-cased email or flat number with `INDEX_KEY`. They let the server find "this user's rows" without storing the email. Without the key, they reveal nothing.
+- **Row MACs:** each row in Users and Applications carries an HMAC over all its columns. If someone edits a cell by hand in the Sheet (for example, changing a role to `admin`, or copying another person's encrypted profile into their own row), the server detects it. It refuses the row and writes a `tamper` entry to the audit log.
+- **Keys:** six random 256-bit keys, stored only in Script Properties:
+
+  | Key | Used for |
+  |---|---|
+  | `ENC_KEY_vN`, `MAC_KEY_vN` | Encryption and MAC, by key version |
+  | `INDEX_KEY` | Blind indexes |
+  | `SESSION_KEY` | Session tokens |
+  | `PERMIT_KEY` | Lift permit QR signatures |
+  | `FILE_TOKEN_KEY` | One-time download tokens |
+
+  `setupKeys()` refuses to overwrite existing keys.
+
+## Sign-in and sessions
+
+- The app uses Google Sign-In. The server checks every Google ID token with Google's `tokeninfo` endpoint (sent by POST, so the token is not in a URL). It requires the right `aud` (our client ID), `iss`, `exp` and `email_verified`.
+- The server then issues its own session token, valid for 12 hours and signed with `SESSION_KEY`. On **every** call it checks:
+  - the signature and expiry
+  - that the user's current `session_version` and role still match the token
+  - the user's status
+  - the row's integrity
+- **Ending sessions:** sign-out, a role change, blocking a user, and "Sign out on all devices" all increase `session_version`. This immediately ends every session of that user, on every device.
+- **Permissions:** the server enforces them. The app only hides screens. Each API action declares the statuses and roles allowed (`actionTable_()` in `backend/api.gs`). A test runs every action as every role and checks the result.
+- **Pending and blocked users:**
+  - A pending user can only call `me`, `logout` and `registerProfile`.
+  - A blocked user can only call `me` and `logout`.
+- **"Test as role" (admins only):** lets an admin see the app as another role. It can only *lower* an admin's own access, and it is recorded in the audit log.
+- **Rate limits:**
+  - 60 API calls per minute per user
+  - 5 sign-ins per 10 minutes per account
+  - 300 sign-ins per 10 minutes for the whole society
+  - 10 uploads per hour per user
+- **Errors:** the app only ever receives generic messages. Details stay in the Apps Script logs, and stack traces are never returned.
+- **Formula injection:** every value written to the Sheet that starts with `= + - @` (or a tab or carriage return) gets a `'` prefix. All columns are formatted as plain text.
+
+## What this protects against
+
+- Someone who **opens the Sheet or the Drive folder**, for example because it was shared by accident, a laptop was left signed in, or a copy was downloaded. They see only ciphertext and keyed hashes.
+- **Manual edits** in the Sheet: they are detected and refused.
+- A user trying to **see or change other people's data** through the API: refused on the server.
+- **Stolen session tokens:** they expire after 12 hours and can be ended at once by the admin.
+
+## What this does NOT protect against
+
+- **Google itself.** The data and keys are on Google's servers.
+- **Anyone who controls the owner Google account** (the account that owns the Apps Script project). That account can read Script Properties, and so the keys. Protect it with:
+  - a long, unique password
+  - **2-Step Verification**
+  - printed **backup codes** kept in a safe place
+  - no shared logins
+- **A signed-in committee member's phone** in someone else's hands while the session is still valid.
+- **Excel exports** *(Phase 7)*: they are not encrypted. The app warns, and every export is logged.
+
+## Key backup (do this right after setup)
+
+**If the keys are lost, the encrypted data is lost permanently. Nobody, including Google, can recover it.**
+
+1. In the Apps Script editor, run **`exportKeyBackup()`**. The keys appear **once** in the execution log, with a fingerprint for each.
+2. Copy them into a password manager, or print the page and keep it sealed with the society's records.
+3. Do not screenshot, email or chat the keys.
+4. To see them again later, run `exportKeyBackupAgain()`. That deliberate second step exists so nobody shows them by accident.
+
+The execution log is visible only to the owner account, which can already read Script Properties.
+
+**To restore:** add each name and value in **Project Settings → Script properties**. Then run `checkSetup()` and compare the fingerprints with the backup.
+
+## Key rotation
+
+1. Run `prepareKeyRotation()`. It creates `ENC_KEY_v2` and `MAC_KEY_v2`; it never overwrites existing keys.
+2. Run `rotateKeys()`. New writes use the new keys immediately. All existing rows are re-encrypted in batches. If the 6-minute limit is reached, it schedules itself to continue a minute later. Rows that fail their integrity check are skipped and reported, never re-signed.
+3. Run `rotationStatus()` to confirm every row is on the new version.
+4. Run `exportKeyBackupAgain()` and store the new keys offline.
+5. Optional: after confirming, delete the old `ENC_KEY_v1` and `MAC_KEY_v1` from Script Properties.
+
+`INDEX_KEY`, `PERMIT_KEY` and `FILE_TOKEN_KEY` are not rotated by `rotateKeys()`. Changing `INDEX_KEY` would make every user unfindable.
+
+`SESSION_KEY` can be replaced by hand in Script Properties at any time. The only effect is that everyone has to sign in again.
+
+## Changing the owner account later
+
+The owner account cannot be changed from inside the app: Google requires the new owner to accept a transfer. The simple path is:
+
+1. Use the temporary account only for testing, with dummy data.
+2. Run a fresh setup on the society account (`docs/SETUP.md`).
+
+The **admin** login, however, can be changed in one click: **Users → Transfer admin**.

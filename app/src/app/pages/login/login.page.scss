@@ -39,3 +39,26 @@ h2 {
   flex-wrap: wrap;
   gap: 4px;
 }
+
+.google-button {
+  display: flex;
+  justify-content: center;
+  min-height: 48px;
+  margin: 16px 0;
+}
+
+.busy {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: center;
+}
+
+.error {
+  display: flex;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 8px;
+  background: #fdecea;
+  color: #8c1d18;
+}

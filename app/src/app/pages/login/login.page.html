@@ -14,12 +14,31 @@
       </ion-card-header>
       <ion-card-content>
         <p>{{ 'login.intro' | t }}</p>
+
         @if (!configured) {
           <p class="notice" role="status">
             <ion-icon name="alert-circle-outline" aria-hidden="true"></ion-icon>
             {{ 'login.notConfigured' | t }}
           </p>
+        } @else if (!supportedHere) {
+          <p class="notice" role="status">
+            <ion-icon name="alert-circle-outline" aria-hidden="true"></ion-icon>
+            {{ 'login.nativeNotYet' | t }}
+          </p>
+        } @else {
+          <div class="google-button" #googleButton [hidden]="busy()"></div>
+          @if (busy()) {
+            <p class="busy" role="status"><ion-spinner name="crescent"></ion-spinner> {{ 'login.signingIn' | t }}</p>
+          }
         }
+
+        @if (error(); as message) {
+          <p class="error" role="alert">
+            <ion-icon name="warning-outline" aria-hidden="true"></ion-icon>
+            {{ message }}
+          </p>
+        }
+
         <ion-text color="medium"><p class="small">{{ 'login.privacy' | t }}</p></ion-text>
       </ion-card-content>
     </ion-card>

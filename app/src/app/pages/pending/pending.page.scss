@@ -1,0 +1,23 @@
+.big {
+  font-size: 64px;
+  color: var(--ion-color-secondary);
+  margin-top: 32px;
+}
+
+.big.blocked {
+  color: var(--ion-color-danger);
+}
+
+h1 {
+  font-size: 1.4rem;
+  color: var(--ion-color-primary);
+}
+
+p {
+  font-size: 1.05rem;
+  line-height: 1.5;
+}
+
+.error {
+  color: var(--ion-color-danger);
+}

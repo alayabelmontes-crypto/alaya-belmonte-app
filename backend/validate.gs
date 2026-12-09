@@ -1,0 +1,76 @@
+/**
+ * Input validation. Every action declares a schema; unknown fields are
+ * rejected, strings are trimmed and length-checked, enums are enforced.
+ *
+ * Rule fields: type ('string' | 'boolean' | 'integer'), required, min, max,
+ * pattern (RegExp), enumValues (array), trim (default true), lower (boolean).
+ */
+
+var PATTERNS = {
+  /** Letters (any language), spaces, dot, apostrophe, hyphen. */
+  personName: /^[\p{L}\p{M}][\p{L}\p{M} .'\-]{1,79}$/u,
+  /** Indian mobile number: 10 digits starting 6-9. */
+  mobile: /^[6-9][0-9]{9}$/,
+  /** Flat number such as A-101, B 1203, 12/3. */
+  flatNo: /^[A-Za-z0-9][A-Za-z0-9 \-\/]{0,11}$/,
+  email: /^[A-Za-z0-9._%+\-]{1,64}@[A-Za-z0-9.\-]{1,190}\.[A-Za-z]{2,24}$/,
+  /** A blind index: 64 hex characters. */
+  userId: /^[0-9a-f]{64}$/
+};
+
+function validate_(data, schema) {
+  if (!data || typeof data !== 'object' || Array.isArray(data)) {
+    throw new ApiError(400, 'Bad request.');
+  }
+  Object.keys(data).forEach(function (key) {
+    if (!Object.prototype.hasOwnProperty.call(schema, key)) {
+      throw new ApiError(400, 'Unexpected field: ' + key);
+    }
+  });
+  var out = {};
+  Object.keys(schema).forEach(function (key) {
+    var rule = schema[key];
+    var value = data[key];
+    var label = rule.label || key;
+    if (value === undefined || value === null || value === '') {
+      if (rule.required) {
+        throw new ApiError(400, label + ' is required.');
+      }
+      return;
+    }
+    if (rule.type === 'boolean') {
+      if (typeof value !== 'boolean') {
+        throw new ApiError(400, label + ' is not valid.');
+      }
+    } else if (rule.type === 'integer') {
+      if (typeof value !== 'number' || Math.floor(value) !== value ||
+        (rule.min !== undefined && value < rule.min) || (rule.max !== undefined && value > rule.max)) {
+        throw new ApiError(400, label + ' is not valid.');
+      }
+    } else {
+      if (typeof value !== 'string') {
+        throw new ApiError(400, label + ' is not valid.');
+      }
+      if (rule.trim !== false) {
+        value = value.trim().replace(/\s+/g, ' ');
+      }
+      if (rule.lower) {
+        value = value.toLowerCase();
+      }
+      if (rule.upper) {
+        value = value.toUpperCase();
+      }
+      if ((rule.min !== undefined && value.length < rule.min) || value.length > (rule.max || 500)) {
+        throw new ApiError(400, label + ' has the wrong length.');
+      }
+      if (rule.pattern && !rule.pattern.test(value)) {
+        throw new ApiError(400, label + ' is not valid.');
+      }
+      if (rule.enumValues && rule.enumValues.indexOf(value) < 0) {
+        throw new ApiError(400, label + ' is not valid.');
+      }
+    }
+    out[key] = value;
+  });
+  return out;
+}

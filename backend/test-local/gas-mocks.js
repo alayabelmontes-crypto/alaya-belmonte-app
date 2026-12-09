@@ -35,6 +35,7 @@ function createSheet(name) {
     getLastRow: () => rows.length,
     getLastColumn: () => width(),
     getFrozenRows: () => frozen,
+    getMaxRows: () => Math.max(1000, rows.length),
     setFrozenRows(n) { frozen = n; return sheet; },
     appendRow(values) { rows.push([...values]); return sheet; },
     getRange(row, col, numRows = 1, numCols = 1) {
@@ -62,6 +63,9 @@ function createSheet(name) {
           }
           return this;
         },
+        setNumberFormat() {
+          return this;
+        },
       };
     },
     _rows: rows,
@@ -87,6 +91,9 @@ function createGas() {
   const spreadsheets = new Map();
   const driveItems = new Map();
   const logs = [];
+  const fetches = [];
+  const cache = new Map();
+  const triggers = [];
   let seq = 0;
 
   function newSpreadsheet(name) {
@@ -166,6 +173,47 @@ function createGas() {
         };
       },
     },
+    UrlFetchApp: {
+      // Tests replace __fetchHandler to simulate Google's tokeninfo endpoint.
+      fetch(url, options) {
+        fetches.push({ url, options });
+        const { code, body } = gas.__fetchHandler(url, options || {});
+        return { getResponseCode: () => code, getContentText: () => (typeof body === 'string' ? body : JSON.stringify(body)) };
+      },
+    },
+    CacheService: {
+      getScriptCache: () => ({
+        get: (k) => (cache.has(k) ? cache.get(k) : null),
+        put: (k, v) => { cache.set(k, String(v)); },
+        remove: (k) => { cache.delete(k); },
+      }),
+    },
+    LockService: {
+      getScriptLock: () => ({
+        tryLock: () => true,
+        waitLock: () => undefined,
+        releaseLock: () => undefined,
+      }),
+    },
+    ScriptApp: {
+      getProjectTriggers: () => [...triggers],
+      deleteTrigger: (t) => triggers.splice(triggers.indexOf(t), 1),
+      newTrigger(fn) {
+        const builder = {
+          timeBased: () => builder,
+          after: () => builder,
+          everyDays: () => builder,
+          atHour: () => builder,
+          create() {
+            const t = { getHandlerFunction: () => fn };
+            triggers.push(t);
+            return t;
+          },
+        };
+        return builder;
+      },
+    },
+    Session: { getEffectiveUser: () => ({ getEmail: () => gas.__ownerEmail }) },
     Logger: { log: (...a) => logs.push(a.join(' ')) },
     console: {
       log: (...a) => logs.push(a.join(' ')),
@@ -178,6 +226,11 @@ function createGas() {
     __spreadsheets: spreadsheets,
     __drive: driveItems,
     __logs: logs,
+    __fetches: fetches,
+    __cache: cache,
+    __triggers: triggers,
+    __ownerEmail: 'owner@example.invalid',
+    __fetchHandler: () => ({ code: 500, body: 'no handler' }),
   };
   return gas;
 }

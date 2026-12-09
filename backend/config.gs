@@ -12,8 +12,15 @@ var CONFIG = {
     SHEET_ID: 'SHEET_ID',
     FOLDER_ID: 'DRIVE_FOLDER_ID',
     OAUTH_CLIENT_ID: 'OAUTH_CLIENT_ID',
-    CURRENT_KEY_VERSION: 'CURRENT_KEY_VERSION'
+    CURRENT_KEY_VERSION: 'CURRENT_KEY_VERSION',
+    /** Email that becomes admin on first sign-in, only while there is no admin. Set by hand; never commit it. */
+    FIRST_ADMIN_EMAIL: 'FIRST_ADMIN_EMAIL',
+    KEY_BACKUP_SHOWN_AT: 'KEY_BACKUP_SHOWN_AT',
+    ROTATION_TARGET: 'ROTATION_TARGET',
+    ROTATION_CURSOR: 'ROTATION_CURSOR'
   },
+  /** Session lifetime: 12 hours. */
+  SESSION_TTL_MS: 12 * 60 * 60 * 1000,
   /** Names of the secret keys (values are 256-bit, base64). */
   KEYS: {
     ENC: 'ENC_KEY_v1',

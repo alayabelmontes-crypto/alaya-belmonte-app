@@ -73,16 +73,19 @@ git clone https://github.com/<society-github-account>/alaya-belmonte-app.git
    - creates the private spreadsheet **"Alaya Belmonte - Data (PRIVATE - do not share)"** with the tabs Applications, Users, Files, Permits, AuditLog and Settings
    - creates the private Drive folder **"Alaya Belmonte - Files (PRIVATE - do not share)"**
    - checks that neither the Sheet nor the folder is shared
+   - records **the account running it** as the first admin (Script Property `FIRST_ADMIN_EMAIL`). When that account first signs in to the app, it becomes admin automatically. This only works while the society has no admin yet. To use a different account, change `FIRST_ADMIN_EMAIL` in Project Settings → Script properties before it signs in.
 
-   It is safe to run again. It never overwrites keys, data or changed settings.
+   It is safe to run again. It never overwrites keys, data, changed settings or `FIRST_ADMIN_EMAIL`.
 
-8. Run **`checkSetup`**. The log shows which items are present. Key values are never printed.
+8. Run **`checkSetup`**. The log shows what is present, a short fingerprint of each key, and the first admin email. Key values are never printed.
 
-9. **Back up the keys now.** In Phase 2, `exportKeyBackup()` shows them once. Until then, open **Project Settings → Script properties** and copy the six `*_KEY*` values into a password manager, or print them and seal the copy. **If the keys are lost, the encrypted data is lost permanently.**
+9. Run **`runAllTests`**. It checks encryption, tamper detection, blind indexes, session tokens and permit signatures with your real keys. It reads no data and writes nothing. The log must say `0 failed`.
+
+10. **Back up the keys now.** Run **`exportKeyBackup`**. The keys appear once in the execution log. Copy them into a password manager, or print and seal them. See `docs/SECURITY.md`. **If the keys are lost, the encrypted data is lost permanently.**
 
 **Never share the spreadsheet or the folder** with anyone, including committee members. Everyone uses the app.
 
-## 4. Google sign-in client ID *(Phase 2)*
+## 4. Google sign-in client ID
 
 1. Open https://console.cloud.google.com and create a project named `alaya-belmonte` (free; no billing account needed).
 2. **APIs & Services → OAuth consent screen**: choose **External**, set the app name to "Alaya Belmonte", and use the society email as the support email. Add only the scopes `openid`, `email` and `profile`. Then **Publish app**. These basic scopes do not need Google verification.
@@ -128,7 +131,16 @@ npx clasp redeploy <deployment-id> --description "update"
 
 Put the `/exec` address in `apiUrl` in both `app/src/environments/environment*.ts` files. The address is public, not a secret.
 
-## 6. Run the app locally
+## 6. First sign-in and adding people
+
+1. Open the app and sign in with the account that ran `setupAll`. You are now the **admin**.
+2. **Users** screen:
+   - **Waiting:** people who signed in and entered their details. Open one, check the flat number, then tap **Approve**.
+   - **Add user by email:** pre-approve someone with a role (for example the security guard's or chairman's Gmail) before they ever sign in.
+   - **Transfer admin:** make another Google account an admin in one step, for example the society account. You can choose to remove your own access at the same time.
+3. **Account → Test as role:** while you are the only user, see the app as a resident, chairman, secretary, supervisor or security guard. Switch back to **Admin** when done.
+
+## 7. Run the app locally
 
 ```bash
 cd app
@@ -144,7 +156,7 @@ npm start
 
 Open http://localhost:4200.
 
-## 7. GitHub repository settings
+## 8. GitHub repository settings
 
 In the repository, open **Settings → Code security** and turn on:
 
