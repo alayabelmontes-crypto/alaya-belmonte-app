@@ -68,6 +68,18 @@ Action steps, the committee's notes, rejection reasons and the resident's feedba
 
 The dashboard API returns totals only: counts by month, type, status, complaint category and block, and amounts collected. It never returns names, contact details, applicants' flats or form text. Complaint categories and ratings are read from the encrypted payload on the server. Rows that fail their integrity check are left out and counted. The totals are kept in the Apps Script cache for up to 5 minutes. Only the chairman, secretary and admin can open the dashboard.
 
+## Exports and backups
+
+Excel files and backups are built in the browser from data the server sends, and are saved only on the device that downloads them. Nothing is stored in Drive or sent elsewhere.
+
+- **Committee Excel** (chairman, secretary, admin): the same details the committee already sees in the app. Each export is written to the audit log.
+- **Admin backup** (admin only): every record decrypted, plus the documents. The admin confirms a warning first. Each backup, and each batch of documents, is written to the audit log. Documents are checked against their checksum; a document that fails is left out and listed in `documents/NOT-INCLUDED.txt`.
+- **Never exported:** the encryption keys and the Script Properties.
+- **Text cells:** Excel cells are written as text, never formulas, so a value such as `=HYPERLINK(...)` typed into a form cannot run when the file is opened.
+- **Rate limit:** exports have their own limit of 400 calls per hour per user.
+
+Anyone holding a backup file can read it. Store it encrypted (for example BitLocker or FileVault, or a password-protected 7-Zip archive), and delete old copies.
+
 ## Lift permits
 
 An approved lift application gets a permit. The receipt shows a QR code with `ABP1.<application number>.<signature>`, where the signature is HMAC-SHA256 with `PERMIT_KEY` over the application number and shifting date. The guard's check (`verifyPermit`, security and admin only) reads the application itself, so a copied, edited or old permit is refused: a changed code is "not valid", a re-opened or rejected application is "cancelled", and another date is "not today". The guard sees only the flat, date, time slot, direction and items, never names or phone numbers. Every check is written to the audit log.

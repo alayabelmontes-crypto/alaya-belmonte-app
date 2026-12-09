@@ -31,6 +31,7 @@ import { RupeesPipe } from '../../shared/rupees.pipe';
 import { DuesOverview, DuesPayment, FlatDues, flatState, fyOptions, monthLabel } from './dues.model';
 import { DuesService } from './dues.service';
 import { RecordDuesComponent } from './record-dues.component';
+import { ExportService } from '../exports/export.service';
 
 type Show = 'pending' | 'paid' | 'all';
 
@@ -71,6 +72,8 @@ export class DuesPage implements ViewWillEnter {
   private readonly i18n = inject(I18nService);
   private readonly router = inject(Router);
   private readonly toasts = inject(ToastController);
+  private readonly exports = inject(ExportService);
+  readonly exporting = signal(false);
 
   /** Optional query parameter ?fy=2026-27. */
   readonly fyParam = input<string>('', { alias: 'fy' });
@@ -200,6 +203,26 @@ export class DuesPage implements ViewWillEnter {
 
   short(key: string): string {
     return monthLabel(key, true).charAt(0);
+  }
+
+  /** This year's flats and payments as an Excel file. */
+  async exportExcel(): Promise<void> {
+    if (this.exporting() || !this.fy()) return;
+    this.exporting.set(true);
+    let message: string;
+    let color = 'success';
+    try {
+      const n = await this.exports.duesXlsx(this.fy());
+      message = this.i18n.t('xl.duesExported', { n, fy: this.fy() });
+    } catch (err) {
+      console.error(err);
+      message = err instanceof ApiRequestError ? err.message : this.i18n.t('xl.failed');
+      color = 'danger';
+    } finally {
+      this.exporting.set(false);
+    }
+    const toast = await this.toasts.create({ message, color, duration: 3500, position: 'top' });
+    await toast.present();
   }
 
   async onSaved(p: DuesPayment): Promise<void> {

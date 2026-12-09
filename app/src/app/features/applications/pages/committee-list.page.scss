@@ -12,7 +12,12 @@
 
 .actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
+
+  .excel {
+    margin-left: auto;
+  }
 }
 
 .center {

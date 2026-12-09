@@ -35,6 +35,14 @@
         @if (loading()) {
           <ion-spinner name="crescent" class="small"></ion-spinner>
         }
+        <ion-button fill="outline" size="small" class="excel" (click)="exportExcel()" [disabled]="exporting()" data-test="dues-excel">
+          @if (exporting()) {
+            <ion-spinner name="crescent" slot="start"></ion-spinner>
+          } @else {
+            <ion-icon slot="start" name="download-outline" aria-hidden="true"></ion-icon>
+          }
+          {{ 'xl.excel' | t }}
+        </ion-button>
       </div>
 
       @if (d.tampered) {

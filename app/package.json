@@ -36,6 +36,7 @@
     "@capacitor/preferences": "^8.0.1",
     "@ionic/angular": "^8.8.21",
     "browser-image-compression": "^2.0.2",
+    "fflate": "^0.8.4",
     "ionicons": "^8.1.1",
     "jspdf": "^4.2.1",
     "jsqr": "^1.4.0",

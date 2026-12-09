@@ -38,6 +38,11 @@ export const routes: Routes = [
         loadComponent: () => import('./pages/admin-users/admin-users.page').then((m) => m.AdminUsersPage),
       },
       {
+        path: 'admin/backup',
+        canActivate: [roleGuard(['admin'])],
+        loadComponent: () => import('./features/exports/backup.page').then((m) => m.BackupPage),
+      },
+      {
         path: 'apply/:type',
         canActivate: [roleGuard(['resident'])],
         loadComponent: () => import('./features/applications/pages/apply.page').then((m) => m.ApplyPage),

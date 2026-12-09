@@ -31,8 +31,8 @@ docs/       SETUP.md, SECURITY.md, PRIVACY.md, ADMIN-GUIDE.md
 | 4 | One-step approval with payment, receipts (PDF / print), lift permit with signed QR, security scanner, detailed emails with links | Done |
 | 5 | Complaints with action steps, tracking, rejection reasons and resident feedback; society maintenance dues (monthly or full year) with pending list, receipts and emails | Done |
 | 6 | Committee dashboard for each April–March year: applications, complaints (time to resolve, ratings, categories) and maintenance collection (per month, per block), with tooltips and a table view for every chart | Done |
-| 7 | Excel export, admin ZIP export | Next |
-| 8 | Admin screens | Planned |
+| 7 | Excel export of applications (filtered list) and maintenance; admin full backup as a ZIP (Excel, JSON and documents) | Done |
+| 8 | Admin screens | Next |
 | 9 | Migration from the current Google Form | Planned |
 | 10 | PWA, offline queue, Android APK, security headers, deployment, docs | Planned |
 
@@ -65,7 +65,7 @@ Society account: **alayabelmontes@gmail.com** (owner of the Google, GitHub and C
 
 ## Open-source libraries used in the app
 
-Besides Angular, Ionic and Capacitor (MIT): pdf.js (Apache-2.0) to show PDFs, jsPDF (MIT) for receipt PDFs, qrcode (MIT) to draw permit QR codes, jsQR (Apache-2.0) to read them where the phone has no built-in reader, browser-image-compression (MIT) and CryptoJS (MIT, backend).
+Besides Angular, Ionic and Capacitor (MIT): pdf.js (Apache-2.0) to show PDFs, jsPDF (MIT) for receipt PDFs, qrcode (MIT) to draw permit QR codes, jsQR (Apache-2.0) to read them where the phone has no built-in reader, fflate (MIT) to write Excel files and backup ZIPs, browser-image-compression (MIT) and CryptoJS (MIT, backend).
 
 ## Licence
 

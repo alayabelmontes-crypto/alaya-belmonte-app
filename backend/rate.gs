@@ -12,6 +12,8 @@ var RATE_LIMITS = {
   upload: { limit: 10, windowSec: 3600 },
   /** All sign-in attempts together (protects the URL Fetch quota). */
   loginGlobal: { limit: 300, windowSec: 600 },
+  /** Export calls per user (Excel pages and backup parts). */
+  export: { limit: 400, windowSec: 3600 },
   /** Calls that need no session (ping), all callers together. */
   publicGlobal: { limit: 600, windowSec: 60 }
 };

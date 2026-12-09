@@ -246,11 +246,12 @@ function getApplication_(data, ctx) {
 }
 
 /**
- * Committee list with filters and paging. Only the requested page is
- * decrypted. Filters: type, status (final or issue status), flatNo (blind
+ * Application rows matching the committee filters (rows only, nothing is
+ * decrypted). Filters: type, status (final or issue status), flatNo (blind
  * index, exact), appNo, from/to (created date, yyyy-MM-dd).
+ * Newest first.
  */
-function listApplications_(data) {
+function appRowsMatching_(data) {
   var flatIdx = data.flatNo ? blindIndex(data.flatNo) : null;
   var to = data.to ? data.to + 'T23:59:59.999Z' : null;
   var rows = readTable_('Applications').filter(function (r) {
@@ -279,6 +280,12 @@ function listApplications_(data) {
     return true;
   });
   rows.sort(function (a, b) { return b.created_at.localeCompare(a.created_at); });
+  return rows;
+}
+
+/** Committee list with paging: only the requested page is decrypted. */
+function listApplications_(data) {
+  var rows = appRowsMatching_(data);
   var pageSize = data.pageSize || 20;
   var page = data.page || 1;
   var slice = rows.slice((page - 1) * pageSize, page * pageSize);

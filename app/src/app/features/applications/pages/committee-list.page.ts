@@ -20,6 +20,7 @@ import {
   IonTitle,
   IonToolbar,
   RefresherCustomEvent,
+  ToastController,
   ViewWillEnter,
 } from '@ionic/angular/standalone';
 
@@ -30,6 +31,7 @@ import { ApplicationSummary, LIST_STATUSES, ListFilters, mainStatus } from '../a
 import { ApplicationsService } from '../applications.service';
 import { StatusChipComponent } from '../components/status-chip.component';
 import { APPLICATION_TYPES, formType } from '../form-config';
+import { ExportService } from '../../exports/export.service';
 
 const PAGE_SIZE = 20;
 const APP_NO = /^AB-?\d{1,6}$/i;
@@ -71,6 +73,9 @@ export class CommitteeListPage implements ViewWillEnter {
   private readonly i18n = inject(I18nService);
   private readonly router = inject(Router);
   private readonly fb = inject(FormBuilder);
+  private readonly exports = inject(ExportService);
+  private readonly toasts = inject(ToastController);
+  readonly exporting = signal(false);
 
   /** Optional query parameters. */
   readonly type = input<string>();
@@ -132,6 +137,26 @@ export class CommitteeListPage implements ViewWillEnter {
     } finally {
       this.loading.set(false);
     }
+  }
+
+  /** Every application matching the filters (all pages) as an Excel file. */
+  async exportExcel(): Promise<void> {
+    if (this.exporting()) return;
+    this.exporting.set(true);
+    let message: string;
+    let color = 'success';
+    try {
+      const n = await this.exports.applicationsXlsx(this.request());
+      message = this.i18n.t('xl.exported', { n });
+    } catch (err) {
+      console.error(err);
+      message = err instanceof ApiRequestError ? err.message : this.i18n.t('xl.failed');
+      color = 'danger';
+    } finally {
+      this.exporting.set(false);
+    }
+    const toast = await this.toasts.create({ message, color, duration: 3500, position: 'top' });
+    await toast.present();
   }
 
   search(): void {

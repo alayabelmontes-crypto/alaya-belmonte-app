@@ -51,6 +51,7 @@ import {
   walletOutline,
   calendarOutline,
   statsChartOutline,
+  archiveOutline,
 } from 'ionicons/icons';
 
 /** Registers only the icons the app uses (keeps the bundle small). */
@@ -83,6 +84,7 @@ export function registerIcons(): void {
     'wallet-outline': walletOutline,
     'calendar-outline': calendarOutline,
     'stats-chart-outline': statsChartOutline,
+    'archive-outline': archiveOutline,
     'attach-outline': attachOutline,
     'camera-outline': cameraOutline,
     'car-outline': carOutline,

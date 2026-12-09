@@ -41,6 +41,14 @@
       <div class="actions">
         <ion-button type="submit">{{ 'list.apply' | t }}</ion-button>
         <ion-button type="button" fill="clear" (click)="clear()">{{ 'list.clear' | t }}</ion-button>
+        <ion-button type="button" fill="outline" class="excel" (click)="exportExcel()" [disabled]="exporting() || total() === 0" data-test="export-excel">
+          @if (exporting()) {
+            <ion-spinner name="crescent" slot="start"></ion-spinner>
+          } @else {
+            <ion-icon slot="start" name="download-outline" aria-hidden="true"></ion-icon>
+          }
+          {{ 'xl.excel' | t }}
+        </ion-button>
       </div>
     </form>
 

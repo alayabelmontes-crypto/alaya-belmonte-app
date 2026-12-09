@@ -53,6 +53,16 @@ function actionTable_() {
       schema: { role: { type: 'string', enumValues: ROLES } },
       handler: switchTestRole_
     },
+    adminExport: {
+      roles: ['admin'],
+      rate: 'export',
+      schema: {
+        part: { type: 'string', required: true, enumValues: EXPORT_PARTS_ },
+        page: { type: 'integer', min: 1, max: 100000 },
+        fileIds: { type: 'string', max: 1700, pattern: FILE_ID_LIST_PATTERN_ }
+      },
+      handler: adminExport_
+    },
     adminListUsers: {
       roles: ['admin'],
       schema: { status: { type: 'string', enumValues: USER_STATUSES } },
@@ -134,6 +144,20 @@ function actionTable_() {
       },
       handler: listApplications_
     },
+    exportApplications: {
+      roles: ['chairman', 'secretary', 'admin'],
+      rate: 'export',
+      schema: {
+        type: { type: 'string', enumValues: applicationTypes_() },
+        status: { type: 'string', enumValues: ['Pending', 'Approved', 'Rejected', 'In Progress', 'Resolved', 'Not Resolved', 'Open'] },
+        flatNo: { type: 'string', flat: true, max: 12, label: 'Flat number' },
+        appNo: { type: 'string', pattern: APP_NO_PATTERN, max: 20, upper: true },
+        from: dateRule,
+        to: dateRule,
+        page: { type: 'integer', min: 1, max: 100000 }
+      },
+      handler: exportApplications_
+    },
     decide: {
       roles: ['chairman', 'secretary', 'admin'],
       lock: true,
@@ -193,6 +217,12 @@ function actionTable_() {
     },
 
     /* Society maintenance dues. */
+    exportDues: {
+      roles: ['chairman', 'secretary', 'admin'],
+      rate: 'export',
+      schema: { fy: { type: 'string', pattern: FY_PATTERN, max: 7, label: 'Year' } },
+      handler: exportDues_
+    },
     duesOverview: {
       roles: ['chairman', 'secretary', 'admin'],
       schema: { fy: { type: 'string', pattern: FY_PATTERN, max: 7, label: 'Year' } },
