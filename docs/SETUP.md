@@ -90,7 +90,7 @@ git clone https://github.com/<society-github-account>/alaya-belmonte-app.git
 1. Open https://console.cloud.google.com and create a project named `alaya-belmonte` (free; no billing account needed).
 2. **APIs & Services → OAuth consent screen**: choose **External**, set the app name to "Alaya Belmonte", and use the society email as the support email. Add only the scopes `openid`, `email` and `profile`. Then **Publish app**. These basic scopes do not need Google verification.
 3. **Credentials → Create credentials → OAuth client ID → Web application**.
-   - Authorised JavaScript origins: `http://localhost:4200`, and later your Cloudflare Pages address (for example `https://alaya-belmonte.pages.dev`).
+   - Authorised JavaScript origins: `http://localhost:4200`, and the app address `https://alaya-belmonte-app.alayabelmontes.workers.dev`.
 4. Copy the **Client ID**. It is public, not a secret. Put it in two places:
    - Apps Script **Project Settings → Script properties**: add `OAUTH_CLIENT_ID`.
    - `app/src/environments/environment.ts` and `environment.development.ts`: set `googleClientId`.

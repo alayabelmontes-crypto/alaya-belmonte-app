@@ -8,6 +8,10 @@ Residents apply for maintenance, vehicle stickers, rent agreements and lift usag
 - **Private by design.** Personal data is encrypted *inside* the Google Sheet, and documents are encrypted in Google Drive. Files can only be opened through the app. See [docs/SECURITY.md](docs/SECURITY.md).
 - **MIT licence.** No secrets are ever committed to this repository.
 
+## Live app
+
+https://alaya-belmonte-app.alayabelmontes.workers.dev (hosted free on Cloudflare Workers static assets; config in `wrangler.jsonc`).
+
 ## Repository layout
 
 ```
