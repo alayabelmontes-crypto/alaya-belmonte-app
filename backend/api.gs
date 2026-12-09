@@ -53,6 +53,41 @@ function actionTable_() {
       schema: { role: { type: 'string', enumValues: ROLES } },
       handler: switchTestRole_
     },
+    adminGetSettings: {
+      roles: ['admin'],
+      schema: {},
+      handler: adminGetSettings_
+    },
+    adminUpdateSettings: {
+      roles: ['admin'],
+      lock: true,
+      schema: { settings: { type: 'object', required: true, maxKeys: 12, label: 'Settings' } },
+      handler: adminUpdateSettings_
+    },
+    adminAuditLog: {
+      roles: ['admin'],
+      schema: {
+        page: { type: 'integer', min: 1, max: 100000 },
+        action: { type: 'string', max: 40, pattern: /^[a-z_]+$/ },
+        appNo: { type: 'string', pattern: APP_NO_PATTERN, max: 20, upper: true },
+        result: { type: 'string', enumValues: ['ok', 'invalid', 'problems'] },
+        email: { type: 'string', max: 254, label: 'Email' },
+        from: dateRule,
+        to: dateRule
+      },
+      handler: adminAuditLog_
+    },
+    adminSystemStatus: {
+      roles: ['admin'],
+      schema: {},
+      handler: adminSystemStatus_
+    },
+    adminIntegrityScan: {
+      roles: ['admin'],
+      rate: 'export',
+      schema: {},
+      handler: adminIntegrityScan_
+    },
     adminExport: {
       roles: ['admin'],
       rate: 'export',

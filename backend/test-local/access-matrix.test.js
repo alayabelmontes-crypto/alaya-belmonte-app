@@ -29,6 +29,11 @@ const MATRIX = {
   exportApplications:    [D,       A,       A,        D,         D,       A,     D,      D],
   exportDues:            [D,       A,       A,        D,         D,       A,     D,      D],
   adminExport:           [D,       D,       D,        D,         D,       A,     D,      D],
+  adminGetSettings:      [D,       D,       D,        D,         D,       A,     D,      D],
+  adminUpdateSettings:   [D,       D,       D,        D,         D,       A,     D,      D],
+  adminAuditLog:         [D,       D,       D,        D,         D,       A,     D,      D],
+  adminSystemStatus:     [D,       D,       D,        D,         D,       A,     D,      D],
+  adminIntegrityScan:    [D,       D,       D,        D,         D,       A,     D,      D],
   getFileToken:          [A,       A,       A,        D,         D,       A,     D,      D],
   downloadFile:          [A,       A,       A,        D,         D,       A,     D,      D],
   supervisorList:        [D,       D,       D,        A,         D,       A,     D,      D],
@@ -65,6 +70,11 @@ function sampleData(action, env, ctx = {}) {
     case 'exportApplications': return { page: 1 };
     case 'exportDues': return {};
     case 'adminExport': return { part: 'users' };
+    case 'adminGetSettings': return {};
+    case 'adminUpdateSettings': return { settings: { liftDeposit: 3500 } };
+    case 'adminAuditLog': return { page: 1 };
+    case 'adminSystemStatus': return {};
+    case 'adminIntegrityScan': return {};
     case 'duesFlat': return { flatNo: 'A-101' };
     case 'duesPayment': return { paymentId: ctx.paymentId };
     case 'recordDues': return { fy: env.ctx.currentFy_(), flatNo: 'B-101', plan: 'Yearly', amount: 12000, mode: 'Cash' };

@@ -33,6 +33,26 @@ export const routes: Routes = [
         loadComponent: () => import('./pages/account/account.page').then((m) => m.AccountPage),
       },
       {
+        path: 'admin',
+        canActivate: [roleGuard(['admin'])],
+        loadComponent: () => import('./features/admin/admin-hub.page').then((m) => m.AdminHubPage),
+      },
+      {
+        path: 'admin/settings',
+        canActivate: [roleGuard(['admin'])],
+        loadComponent: () => import('./features/admin/admin-settings.page').then((m) => m.AdminSettingsPage),
+      },
+      {
+        path: 'admin/audit',
+        canActivate: [roleGuard(['admin'])],
+        loadComponent: () => import('./features/admin/admin-audit.page').then((m) => m.AdminAuditPage),
+      },
+      {
+        path: 'admin/system',
+        canActivate: [roleGuard(['admin'])],
+        loadComponent: () => import('./features/admin/admin-system.page').then((m) => m.AdminSystemPage),
+      },
+      {
         path: 'admin/users',
         canActivate: [roleGuard(['admin'])],
         loadComponent: () => import('./pages/admin-users/admin-users.page').then((m) => m.AdminUsersPage),

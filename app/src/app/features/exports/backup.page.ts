@@ -2,7 +2,9 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import {
   AlertController,
+  IonBackButton,
   IonButton,
+  IonButtons,
   IonCheckbox,
   IonContent,
   IonHeader,
@@ -24,10 +26,11 @@ import { BackupResult, ExportCancelled, ExportService, Progress } from './export
  */
 @Component({
   selector: 'app-backup',
-  imports: [FormsModule, IonHeader, IonToolbar, IonTitle, IonContent, IonButton, IonIcon, IonCheckbox, IonProgressBar, TranslatePipe],
+  imports: [FormsModule, IonHeader, IonToolbar, IonTitle, IonButtons, IonBackButton, IonContent, IonButton, IonIcon, IonCheckbox, IonProgressBar, TranslatePipe],
   template: `
     <ion-header>
       <ion-toolbar>
+        <ion-buttons slot="start"><ion-back-button defaultHref="/admin"></ion-back-button></ion-buttons>
         <ion-title>{{ 'backup.title' | t }}</ion-title>
       </ion-toolbar>
     </ion-header>

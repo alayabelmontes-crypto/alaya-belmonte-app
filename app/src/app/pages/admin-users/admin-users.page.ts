@@ -3,6 +3,7 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
 import {
   AlertController,
+  IonBackButton,
   IonButton,
   IonButtons,
   IonCard,
@@ -51,6 +52,7 @@ type Filter = UserStatus | 'all';
     IonToolbar,
     IonTitle,
     IonButtons,
+    IonBackButton,
     IonContent,
     IonRefresher,
     IonRefresherContent,

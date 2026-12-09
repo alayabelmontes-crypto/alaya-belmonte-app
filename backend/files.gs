@@ -405,10 +405,13 @@ function runRetention() {
     });
   }
   console.log('Retention: ' + deleted + ' file(s) deleted.');
+  scriptProps_().setProperty(RETENTION_LAST_RUN_PROP_, JSON.stringify({ at: nowIso_(), deleted: deleted }));
   return deleted;
 }
 
 var RETENTION_TRIGGER_PROP_ = 'RETENTION_TRIGGER';
+/** When the clean-up job last ran, for the admin's system screen. */
+var RETENTION_LAST_RUN_PROP_ = 'RETENTION_LAST_RUN';
 
 /** Creates the daily retention trigger once (checked cheaply through a property). */
 function ensureRetentionTrigger_() {

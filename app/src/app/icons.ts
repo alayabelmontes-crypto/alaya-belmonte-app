@@ -52,11 +52,23 @@ import {
   calendarOutline,
   statsChartOutline,
   archiveOutline,
+  settingsOutline,
+  listOutline,
+  pulseOutline,
+  serverOutline,
+  searchOutline,
+  mailOutline,
 } from 'ionicons/icons';
 
 /** Registers only the icons the app uses (keeps the bundle small). */
 export function registerIcons(): void {
   addIcons({
+    'settings-outline': settingsOutline,
+    'list-outline': listOutline,
+    'pulse-outline': pulseOutline,
+    'server-outline': serverOutline,
+    'search-outline': searchOutline,
+    'mail-outline': mailOutline,
     'arrow-forward-outline': arrowForwardOutline,
     'bicycle-outline': bicycleOutline,
     'business-outline': businessOutline,

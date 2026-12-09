@@ -26,8 +26,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
   { id: 'dues', labelKey: 'nav.dues', icon: 'wallet-outline', path: '/dues', roles: COMMITTEE_ROLES },
   { id: 'stickers', labelKey: 'nav.stickers', icon: 'car-outline', path: '/stickers', roles: ['supervisor', 'admin'] },
   { id: 'scan', labelKey: 'nav.scan', icon: 'qr-code-outline', path: '/scan', roles: ['security', 'admin'] },
-  { id: 'admin-users', labelKey: 'nav.adminUsers', icon: 'people-outline', path: '/admin/users', roles: ['admin'] },
-  { id: 'backup', labelKey: 'nav.backup', icon: 'archive-outline', path: '/admin/backup', roles: ['admin'] },
+  { id: 'admin', labelKey: 'nav.admin', icon: 'settings-outline', path: '/admin', roles: ['admin'] },
   { id: 'account', labelKey: 'nav.account', icon: 'person-circle-outline', path: '/account', roles: ROLES },
 ];
 

@@ -134,9 +134,9 @@ Put the `/exec` address in `apiUrl` in both `app/src/environments/environment*.t
 ## 6. First sign-in and adding people
 
 1. Open the app and sign in with the account that ran `setupAll`. You are now the **admin**.
-2. **Users** screen:
+2. **Users** screen (**Admin → Users**):
    - **Residents need no approval.** A resident signs in with Google, enters name, mobile and flat once (the flat is picked from a searchable list of blocks A, B, C, floors 1-14, flats 01-04, for example A-101 … C-1404), and can use the app at once. Check new residents now and then under **Users**; correct a wrong flat or **Block** the account if someone claimed a flat that is not theirs.
-   - **To require approval again:** in the Sheet's **Settings** tab set `autoApproveResidents` to `false`. New sign-ups then appear under **Waiting** and you open one, check the flat and tap **Approve**.
+   - **To require approval again:** under **Admin → Settings** turn off **Approve new residents automatically**. New sign-ups then appear under **Waiting** and you open one, check the flat and tap **Approve**.
    - **Add user by email:** pre-approve someone with a role (for example the security guard's or chairman's Gmail) before they ever sign in.
    - **Transfer admin:** make another Google account an admin in one step, for example the society account. You can choose to remove your own access at the same time.
 3. **Account → Test as role:** while you are the only user, see the app as a resident, chairman, secretary, supervisor or security guard. Switch back to **Admin** when done.
@@ -144,18 +144,26 @@ Put the `/exec` address in `apiUrl` in both `app/src/environments/environment*.t
 5. **Supervisor:** add the supervisor's Gmail with the role **Supervisor**. They see only the **Stickers** screen: approved vehicle stickers with flat number, vehicle number, type, make and colour (no names, phone numbers or documents). They mark each sticker as issued.
 6. **Security guard:** add the guard's Gmail with the role **Security**. They see only **Check permit**: scan the QR code on a resident's lift permit (phone or paper) or type the application number.
 7. **Approving:** the chairman or the secretary opens an application and taps **Approve** or **Reject**. One approval is final (setting `approvalRule` = `ANY`; `BOTH` needs both). If a fee or deposit is due, the Approve dialog asks for the amount received, how it was paid and an optional reference; it then appears on the applicant's receipt. **Re-open** puts a decided application back to Pending (a lift permit stops working until it is approved again).
-8. **Settings tab** (in the Sheet; edit the value column):
-   - `liftDeposit`: lift deposit in rupees, `3000` by default. `0` means no deposit.
-   - `detailedEmails`: `true` (default) sends application details by email (see SECURITY.md, Emails); `false` sends only the number, status and link.
-   - `appUrl`: the app's address used in email links (empty = the default address).
-   - `maintenanceMonthly` and `maintenanceYearly`: maintenance in rupees per month and for a full year (`0` = not set). They fill the amount when a payment is recorded, and the app uses the monthly rate to estimate what is still due. Any amount can still be typed in.
-   - If your Settings tab still has a `liftPaymentRequired` row from an earlier version, you can delete it; it is no longer used.
+8. **Settings** (admin: **Admin → Settings**). Change them in the app, not in the Sheet; the app checks every value and writes each change to the audit log.
+   - **Who must approve:** *Chairman or secretary* (one approval is final) or *Both*.
+   - **Approve new residents automatically:** on by default; when off, you approve each sign-up under **Users**.
+   - **Lift deposit:** in rupees, `3000` by default. `0` means no deposit.
+   - **Maintenance per month / per year:** in rupees (`0` = not set). They fill the amount when a payment is recorded, and the monthly rate is used to estimate what is still due. Any amount can still be typed in.
+   - **Keep documents for (days):** 30 to 3650 (default 365). Lowering it asks you to confirm, because older documents of closed applications are deleted at the next nightly clean-up.
+   - **Largest PDF:** 1 or 2 MB.
+   - **Detailed emails:** on (default) sends application details by email (see SECURITY.md, Emails); off sends only the number, type and status.
+   - **App address used in emails:** empty = the default address; otherwise it must start with `https://`.
+   - The values are stored in the **Settings** tab of the Sheet. If it still has a `liftPaymentRequired` row from an earlier version, you can delete it; it is no longer used.
 9. **Complaints:** the chairman or secretary opens a complaint and uses **Add action step** (for example "Plumber called"; it moves to *In progress*), **Mark resolved** or **Reject**. Each step needs a short note, which the resident sees in the app and by email; a rejection must give a reason. After *Resolved* the resident confirms it (with 1 to 5 stars) or says it is not solved, which reopens it and emails the chairman and secretary. **Reopen** is also available to the committee. Home shows the number of open complaints.
 10. **Maintenance:** the **Maintenance** screen (chairman, secretary, admin) shows every flat's 12 months for the year (April to March) and which flats are pending; filter by block, month or flat. **Record payment** (the + button, or on a flat's page): choose the flat, **Monthly** (pick the months) or **Full year** (only when no month of that year is paid yet), amount, how it was paid, reference, date and private notes. A month cannot be paid twice. A wrong entry is **voided** with a reason, never deleted; its months become pending again. Residents see their own flat under **Maintenance** and on Home, with a receipt (PDF / print) for each payment, and get an email receipt. The **Dues** tab in the Sheet is created automatically the first time it is used.
 11. **Dashboard** (chairman, secretary, admin): totals for one April–March year. It shows applications received, waiting, approved and rejected; complaints open, the average days to resolve and the residents' average rating; and maintenance collected, the collection rate and flats pending. Charts show each month, type, complaint category and block. Every chart has a **Table** button, and tapping a number opens the matching list. Figures are kept for up to 5 minutes to save Apps Script time. **Refresh** (or pull down) gets the latest.
 12. **Excel:** on **Applications**, the **Excel** button downloads every application that matches the current filters (all pages). The file has one sheet with the main details of each, then one sheet per type with all form fields; complaints include the action steps and rating. On **Maintenance**, **Excel** downloads the year: every flat's 12 months and every payment, including void entries.
-13. **Backup** (admin, under More → Backup): downloads one ZIP with `backup.xlsx` (users, applications, maintenance payments, audit log), the same data as JSON, and, if ticked, every document and photo still kept. Make one every month or so and keep it on an encrypted drive. It never contains the encryption keys; keep the key backup separately. A backup with many documents takes a few minutes; keep the screen open.
-14. The daily clean-up job for old documents (`runRetention`) creates its own trigger the first time someone uploads a file. You can see it under **Triggers** in the Apps Script editor.
+13. **Backup** (admin, under **Admin → Backup**): downloads one ZIP with `backup.xlsx` (users, applications, maintenance payments, audit log), the same data as JSON, and, if ticked, every document and photo still kept. Make one every month or so and keep it on an encrypted drive. It never contains the encryption keys; keep the key backup separately. A backup with many documents takes a few minutes; keep the screen open.
+14. The daily clean-up job for old documents (`runRetention`) creates its own trigger the first time someone uploads a file. You can see it under **Triggers** in the Apps Script editor, and its last run under **Admin → System status**.
+15. **Admin** (admin only; one item in the menu, under **More** on a phone) holds **Users**, **Settings**, **Audit log**, **System status** and **Backup**.
+   - **Audit log:** every sign-in, view, decision, payment, export and settings change, newest first, 50 per page. Filter by action, result, application number, the email of the person who did it, and dates. Tap an entry for its details (for a settings change: old → new value).
+   - **System status:** checks that the keys are in place, the Sheet and the documents folder are private, the Sheet tabs have the expected columns, the nightly clean-up runs, and shows the emails left today, sign-ups waiting, and when the last backup was made. Problems are listed first, and the Admin screen shows how many there are.
+   - **Integrity scan** (on System status): checks every row of Users, Applications, Maintenance and Documents for changes made outside the app. Rows that fail are listed by tab and row number (never their content); restore them from the Sheet's version history (**File → Version history**).
 
 ## 7. Run the app locally
 

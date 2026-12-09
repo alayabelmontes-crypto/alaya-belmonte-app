@@ -54,7 +54,7 @@ With the setting `detailedEmails` = `true` (the default, chosen by the society):
 - **Applicant** gets, on approval, the same details as the receipt (for a vehicle sticker: only the vehicle) and the payment received. On rejection, the committee's reason.
 - **Supervisor** gets the flat and vehicle details of each approved sticker.
 
-Email is not encrypted end to end and stays in the recipients' mailboxes, so this personal data leaves the encrypted store. Committee members should protect their Gmail accounts (2-Step Verification). Set `detailedEmails` to `false` in the Settings tab to send only the application number, type, status and link.
+Email is not encrypted end to end and stays in the recipients' mailboxes, so this personal data leaves the encrypted store. Committee members should protect their Gmail accounts (2-Step Verification). Turn off **Detailed emails** (Admin → Settings) to send only the application number, type, status and link.
 
 ## Maintenance dues
 
@@ -79,6 +79,15 @@ Excel files and backups are built in the browser from data the server sends, and
 - **Rate limit:** exports have their own limit of 400 calls per hour per user.
 
 Anyone holding a backup file can read it. Store it encrypted (for example BitLocker or FileVault, or a password-protected 7-Zip archive), and delete old copies.
+
+## Admin screens
+
+Only the admin can open **Settings**, **Audit log**, **System status** and the **Integrity scan**; the server checks the role on every call.
+
+- **Settings:** each value is checked on the server against a fixed list of keys and ranges (an unknown key or a bad value rejects the whole change, and nothing is written). Every change is in the audit log with the old and new value.
+- **Audit log:** the details of each entry are stored encrypted and decrypted only for the admin. The log can be read, never edited or deleted from the app.
+- **System status:** reports whether the keys exist, the key version and when the key backup was made, never a key value or a Script Property value.
+- **Integrity scan:** verifies each row's MAC (or its encrypted check for documents) and reports only the tab, row number and application number of rows that fail. Each scan is written to the audit log.
 
 ## Lift permits
 
