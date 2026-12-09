@@ -19,6 +19,7 @@ export interface NavItem {
  */
 export const NAV_ITEMS: readonly NavItem[] = [
   { id: 'home', labelKey: 'nav.home', icon: 'home-outline', path: '/home', roles: ROLES },
+  { id: 'dashboard', labelKey: 'nav.dashboard', icon: 'stats-chart-outline', path: '/dashboard', roles: COMMITTEE_ROLES },
   { id: 'my-applications', labelKey: 'nav.myApplications', icon: 'document-text-outline', path: '/my-applications', roles: ['resident'] },
   { id: 'my-dues', labelKey: 'nav.myDues', icon: 'wallet-outline', path: '/my-dues', roles: ['resident'] },
   { id: 'applications', labelKey: 'nav.applications', icon: 'file-tray-full-outline', path: '/applications', roles: COMMITTEE_ROLES },

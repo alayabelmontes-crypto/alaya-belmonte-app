@@ -92,6 +92,10 @@
           <ion-button expand="block" routerLink="/stickers">{{ 'home.openStickers' | t }}</ion-button>
         } @else {
           <ion-button expand="block" routerLink="/applications" [queryParams]="{ status: 'Pending' }">{{ 'home.pending' | t }}</ion-button>
+          <ion-button expand="block" fill="outline" routerLink="/dashboard" data-test="home-dashboard">
+            <ion-icon slot="start" name="stats-chart-outline" aria-hidden="true"></ion-icon>
+            {{ 'home.dashboard' | t }}
+          </ion-button>
         }
       } @else if (role() === 'security') {
         <a class="scan-tile surface" routerLink="/scan" data-test="home-scan">

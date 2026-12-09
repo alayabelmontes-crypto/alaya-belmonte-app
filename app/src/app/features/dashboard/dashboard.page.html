@@ -1,0 +1,170 @@
+<ion-header>
+  <ion-toolbar>
+    <ion-title>{{ 'nav.dashboard' | t }}</ion-title>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content>
+  <ion-refresher slot="fixed" (ionRefresh)="refresh($event)">
+    <ion-refresher-content></ion-refresher-content>
+  </ion-refresher>
+  <main class="dash ion-padding">
+    @if (error() && !data()) {
+      <div class="center">
+        <p class="error" role="alert">{{ error() }}</p>
+        <ion-button (click)="load()">{{ 'common.retry' | t }}</ion-button>
+      </div>
+    } @else if (!data()) {
+      <div class="center"><ion-spinner name="crescent"></ion-spinner></div>
+    } @else {
+      @let d = data()!;
+      <div class="filters">
+        <ion-select
+          [value]="fy()"
+          (ionChange)="changeYear($event.detail.value)"
+          [label]="'dues.year' | t"
+          labelPlacement="stacked"
+          fill="outline"
+          interface="popover"
+          data-field="dash-year"
+        >
+          @for (y of years(); track y) {
+            <ion-select-option [value]="y">{{ y }}{{ y === d.currentFy ? ' · ' + ('dues.thisYear' | t) : '' }}</ion-select-option>
+          }
+        </ion-select>
+        <div class="meta">
+        <span class="updated">
+          {{ 'dash.updated' | t: { time: (d.generatedAt | date: 'd MMM, h:mm a') ?? '' } }}
+        </span>
+        <ion-button fill="clear" size="small" (click)="load(true)" [disabled]="loading()" data-test="dash-refresh">
+          @if (loading()) {
+            <ion-spinner name="crescent" slot="start"></ion-spinner>
+          } @else {
+            <ion-icon slot="start" name="refresh-outline" aria-hidden="true"></ion-icon>
+          }
+          {{ 'dash.refresh' | t }}
+        </ion-button>
+        </div>
+      </div>
+      @if (error()) {
+        <p class="error" role="alert">{{ error() }}</p>
+      }
+      @if (d.tampered) {
+        <p class="error" role="alert">{{ 'dash.tampered' | t: { n: d.tampered } }}</p>
+      }
+
+      <div class="body" [class.reloading]="loading()">
+        <!-- Applications -->
+        <section class="group" aria-labelledby="g-apps">
+          <h2 id="g-apps"><ion-icon name="file-tray-full-outline" aria-hidden="true"></ion-icon>{{ 'dash.applications' | t }}</h2>
+          <div class="tiles">
+            @for (tile of appTiles(); track tile.label) {
+              <ng-container *ngTemplateOutlet="tileTpl; context: { $implicit: tile }"></ng-container>
+            }
+          </div>
+          <div class="charts">
+            <app-chart-card
+              [heading]="'dash.perMonth' | t"
+              [subtitle]="'dash.perMonthSub' | t"
+              [table]="monthTable(d.applications.byMonth, 'dash.count' | t, future())"
+            >
+              <app-column-chart
+                [labels]="monthShort()"
+                [longLabels]="monthLong()"
+                [values]="d.applications.byMonth"
+                [muted]="future()"
+                [mutedText]="'dash.notYet' | t"
+                [describeValue]="countDescribe"
+                [ariaLabel]="'dash.perMonth' | t"
+              ></app-column-chart>
+            </app-chart-card>
+            <app-chart-card [heading]="'dash.byType' | t" [table]="listTable(typeItems(), 'list.type' | t)">
+              <app-bar-list [items]="typeItems()" [emptyText]="'dash.none' | t" [shareText]="'dash.ofAll' | t" [ariaLabel]="'dash.byType' | t"></app-bar-list>
+            </app-chart-card>
+          </div>
+        </section>
+
+        <!-- Complaints -->
+        <section class="group" aria-labelledby="g-issues">
+          <h2 id="g-issues"><ion-icon name="construct-outline" aria-hidden="true"></ion-icon>{{ 'dash.complaints' | t }}</h2>
+          <div class="tiles">
+            @for (tile of complaintTiles(); track tile.label) {
+              <ng-container *ngTemplateOutlet="tileTpl; context: { $implicit: tile }"></ng-container>
+            }
+          </div>
+          <div class="charts">
+            <app-chart-card [heading]="'dash.complaintsPerMonth' | t" [table]="monthTable(d.complaints.byMonth, 'dash.count' | t, future())">
+              <app-column-chart
+                [labels]="monthShort()"
+                [longLabels]="monthLong()"
+                [values]="d.complaints.byMonth"
+                [muted]="future()"
+                [mutedText]="'dash.notYet' | t"
+                [describeValue]="countDescribe"
+                [ariaLabel]="'dash.complaintsPerMonth' | t"
+              ></app-column-chart>
+            </app-chart-card>
+            <app-chart-card [heading]="'dash.byCategory' | t" [table]="listTable(categoryItems(), 'dash.category' | t)">
+              <app-bar-list [items]="categoryItems()" [emptyText]="'dash.noComplaints' | t" [shareText]="'dash.ofComplaints' | t" [ariaLabel]="'dash.byCategory' | t"></app-bar-list>
+            </app-chart-card>
+          </div>
+        </section>
+
+        <!-- Maintenance -->
+        <section class="group" aria-labelledby="g-dues">
+          <h2 id="g-dues"><ion-icon name="wallet-outline" aria-hidden="true"></ion-icon>{{ 'nav.dues' | t }}</h2>
+          <div class="tiles">
+            @for (tile of duesTiles(); track tile.label) {
+              <ng-container *ngTemplateOutlet="tileTpl; context: { $implicit: tile }"></ng-container>
+            }
+          </div>
+          <div class="charts">
+            <app-chart-card
+              [heading]="'dash.flatsPaidPerMonth' | t"
+              [subtitle]="'dash.flatsPaidSub' | t: { n: d.dues.flats }"
+              [table]="monthTable(d.dues.paidByMonth, 'dash.flatsPaid' | t)"
+            >
+              <app-column-chart
+                [labels]="monthShort()"
+                [longLabels]="monthLong()"
+                [values]="d.dues.paidByMonth"
+                [max]="d.dues.flats"
+                [muted]="notDue()"
+                [format]="flatsFormat"
+                [describeValue]="flatsDescribe"
+                [ariaLabel]="'dash.flatsPaidPerMonth' | t"
+              ></app-column-chart>
+            </app-chart-card>
+            <app-chart-card [heading]="'dash.byBlock' | t" [subtitle]="'dash.byBlockSub' | t" [table]="blockTable()">
+              @if (d.dues.dueCount) {
+                <app-meter-list [items]="blockItems()"></app-meter-list>
+              } @else {
+                <p class="muted">{{ 'dues.notStarted' | t: { fy: d.fy } }}</p>
+              }
+            </app-chart-card>
+          </div>
+        </section>
+      </div>
+    }
+  </main>
+</ion-content>
+
+<ng-template #tileTpl let-tile>
+  @if (tile.link) {
+    <a class="tile surface link" [routerLink]="tile.link" [queryParams]="tile.query ?? null" [attr.data-test]="tile.test">
+      <span class="label">{{ tile.label }}</span>
+      <span class="value">{{ tile.value }}</span>
+      @if (tile.note) {
+        <span class="note">{{ tile.note }}</span>
+      }
+    </a>
+  } @else {
+    <div class="tile surface" [attr.data-test]="tile.test">
+      <span class="label">{{ tile.label }}</span>
+      <span class="value">{{ tile.value }}</span>
+      @if (tile.note) {
+        <span class="note">{{ tile.note }}</span>
+      }
+    </div>
+  }
+</ng-template>

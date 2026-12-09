@@ -182,6 +182,16 @@ function actionTable_() {
       handler: issueFeedback_
     },
 
+    /* Committee dashboard (totals only). */
+    dashboard: {
+      roles: ['chairman', 'secretary', 'admin'],
+      schema: {
+        fy: { type: 'string', pattern: FY_PATTERN, max: 7, label: 'Year' },
+        fresh: { type: 'boolean' }
+      },
+      handler: dashboard_
+    },
+
     /* Society maintenance dues. */
     duesOverview: {
       roles: ['chairman', 'secretary', 'admin'],

@@ -33,6 +33,7 @@ const MATRIX = {
   verifyPermit:          [D,       D,       D,        D,         A,       A,     D,      D],
   issueUpdate:           [D,       A,       A,        D,         D,       A,     D,      D],
   issueFeedback:         [A,       D,       D,        D,         D,       D,     D,      D],
+  dashboard:             [D,       A,       A,        D,         D,       A,     D,      D],
   duesOverview:          [D,       A,       A,        D,         D,       A,     D,      D],
   duesFlat:              [A,       A,       A,        D,         D,       A,     D,      D],
   duesPayment:           [A,       A,       A,        D,         D,       A,     D,      D],
@@ -56,6 +57,7 @@ function sampleData(action, env, ctx = {}) {
     case 'verifyPermit': return { code: 'AB-00001' };
     case 'issueUpdate': return { appNo: ctx.appNo, action: 'update', note: 'Plumber called' };
     case 'issueFeedback': return { appNo: ctx.appNo, resolved: true, rating: 5 };
+    case 'dashboard': return { fresh: true };
     case 'duesOverview': return {};
     case 'duesFlat': return { flatNo: 'A-101' };
     case 'duesPayment': return { paymentId: ctx.paymentId };

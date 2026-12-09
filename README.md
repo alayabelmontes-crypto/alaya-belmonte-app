@@ -30,8 +30,8 @@ docs/       SETUP.md, SECURITY.md, PRIVACY.md, ADMIN-GUIDE.md
 | 3 | Applications, uploads, decisions, approval workflow, emails; automatic resident sign-up, flat picker, input formats, supervisor sticker screen, new look | Done |
 | 4 | One-step approval with payment, receipts (PDF / print), lift permit with signed QR, security scanner, detailed emails with links | Done |
 | 5 | Complaints with action steps, tracking, rejection reasons and resident feedback; society maintenance dues (monthly or full year) with pending list, receipts and emails | Done |
-| 6 | Dashboard and charts | Next |
-| 7 | Excel export, admin ZIP export | Planned |
+| 6 | Committee dashboard for each April–March year: applications, complaints (time to resolve, ratings, categories) and maintenance collection (per month, per block), with tooltips and a table view for every chart | Done |
+| 7 | Excel export, admin ZIP export | Next |
 | 8 | Admin screens | Planned |
 | 9 | Migration from the current Google Form | Planned |
 | 10 | PWA, offline queue, Android APK, security headers, deployment, docs | Planned |

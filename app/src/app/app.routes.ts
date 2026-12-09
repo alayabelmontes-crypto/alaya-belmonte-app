@@ -24,6 +24,11 @@ export const routes: Routes = [
         loadComponent: () => import('./pages/home/home.page').then((m) => m.HomePage),
       },
       {
+        path: 'dashboard',
+        canActivate: [roleGuard(COMMITTEE_ROLES)],
+        loadComponent: () => import('./features/dashboard/dashboard.page').then((m) => m.DashboardPage),
+      },
+      {
         path: 'account',
         loadComponent: () => import('./pages/account/account.page').then((m) => m.AccountPage),
       },

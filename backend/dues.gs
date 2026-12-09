@@ -140,6 +140,13 @@ function duesAmounts_() {
  */
 function duesOverview_(data, ctx) {
   var fy = data.fy || currentFy_();
+  var view = duesYear_(fy);
+  audit_(ctx, 'dues_view', '', 'ok', { fy: fy });
+  return view;
+}
+
+/** The year's position of every flat (shared by the dues screen and the dashboard). */
+function duesYear_(fy) {
   var months = fyMonths_(fy);
   var due = dueMonths_(fy);
   var read = duesRows_(fy, null);
@@ -173,7 +180,6 @@ function duesOverview_(data, ctx) {
       total: f.total
     };
   });
-  audit_(ctx, 'dues_view', '', 'ok', { fy: fy });
   return {
     fy: fy,
     currentFy: currentFy_(),

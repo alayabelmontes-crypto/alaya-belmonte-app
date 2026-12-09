@@ -64,6 +64,10 @@ The **Dues** tab keeps, in plain text, the payment number, year, flat number, pl
 
 Action steps, the committee's notes, rejection reasons and the resident's feedback are stored encrypted with the application. The resident sees every step and the reason for a rejection; only the resident who reported a complaint can give feedback on it.
 
+## Dashboard
+
+The dashboard API returns totals only: counts by month, type, status, complaint category and block, and amounts collected. It never returns names, contact details, applicants' flats or form text. Complaint categories and ratings are read from the encrypted payload on the server. Rows that fail their integrity check are left out and counted. The totals are kept in the Apps Script cache for up to 5 minutes. Only the chairman, secretary and admin can open the dashboard.
+
 ## Lift permits
 
 An approved lift application gets a permit. The receipt shows a QR code with `ABP1.<application number>.<signature>`, where the signature is HMAC-SHA256 with `PERMIT_KEY` over the application number and shifting date. The guard's check (`verifyPermit`, security and admin only) reads the application itself, so a copied, edited or old permit is refused: a changed code is "not valid", a re-opened or rejected application is "cancelled", and another date is "not today". The guard sees only the flat, date, time slot, direction and items, never names or phone numbers. Every check is written to the audit log.
