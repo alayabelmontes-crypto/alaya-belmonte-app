@@ -141,6 +141,11 @@ function detailView_(app, ctx) {
     return { id: f.id, fieldKey: f.fieldKey, name: f.name, mimeType: f.mimeType, sizeBytes: f.sizeBytes, deleted: f.deleted };
   });
   view.paymentApplicable = app.row.payment_status !== 'Not Required' || paymentRequired_(app.row.type);
+  view.paymentDue = view.paymentApplicable ? paymentAmountDue_(app.row.type) : null;
+  view.payment = p.payment || null;
+  view.approvedAt = app.row.final_status === 'Approved' ? (p.approvedAt || '') : '';
+  view.decidedByRole = p.decidedByRole || '';
+  view.permit = permitView_(app);
   view.can = {
     chairman: !isIssueType_(app.row.type) && (ctx.role === 'chairman' || ctx.role === 'admin'),
     secretary: !isIssueType_(app.row.type) && (ctx.role === 'secretary' || ctx.role === 'admin'),
@@ -203,6 +208,7 @@ function submitApplication_(data, ctx) {
   saveApp_(app);
   attachFiles_(staged, app.row.app_no);
   audit_(ctx, 'submit', app.row.app_no, 'ok', { type: data.type, files: staged.length });
+  mailCommitteeNewApplication_(app, staged.length);
   return { appNo: app.row.app_no, application: detailView_(app, ctx) };
 }
 
@@ -282,14 +288,22 @@ function listApplications_(data) {
 }
 
 /**
- * Committee decision. data: { appNo, chairmanDecision?, secretaryDecision?,
- * paymentStatus?, remarks? }. The chairman sets only the chairman decision,
- * the secretary only the secretary decision, the admin either. Final status
- * is always computed here.
+ * Committee decision. data: { appNo, decision?, payment?, remarks?,
+ * chairmanDecision?, secretaryDecision?, paymentStatus? }.
+ *
+ * decision ('Approved' | 'Rejected' | 'Pending') is the caller's own
+ * decision: the chairman's column for the chairman, the secretary's for the
+ * secretary, both for the admin. With the ANY rule one approval is final.
+ * 'Pending' re-opens the application (both decisions under ANY).
+ * payment { amount, mode, reference } records the money received and marks
+ * the payment Verified; it is required to approve an application whose
+ * payment is still due. The detailed chairmanDecision / secretaryDecision /
+ * paymentStatus fields are kept for the BOTH rule and corrections. Final
+ * status is always computed here.
  */
 function decide_(data, ctx) {
-  if (data.chairmanDecision === undefined && data.secretaryDecision === undefined &&
-    data.paymentStatus === undefined && data.remarks === undefined) {
+  if (data.decision === undefined && data.payment === undefined && data.chairmanDecision === undefined &&
+    data.secretaryDecision === undefined && data.paymentStatus === undefined && data.remarks === undefined) {
     throw new ApiError(400, 'Nothing to change.');
   }
   if (data.chairmanDecision !== undefined && ctx.role !== 'chairman' && ctx.role !== 'admin') {
@@ -303,13 +317,22 @@ function decide_(data, ctx) {
   if (isIssueType_(row.type)) {
     throw new ApiError(400, 'Use the issue screen for society issues.');
   }
+  var paymentApplies = paymentRequired_(row.type) || row.payment_status !== 'Not Required';
   if (data.paymentStatus !== undefined) {
-    if (!paymentRequired_(row.type) && row.payment_status === 'Not Required' && data.paymentStatus !== 'Not Required') {
+    if (!paymentApplies && data.paymentStatus !== 'Not Required') {
       throw new ApiError(400, 'This application does not need payment.');
     }
     if (data.paymentStatus === 'Not Required' && paymentRequired_(row.type)) {
       throw new ApiError(400, 'Payment is required for this application type.');
     }
+  }
+  var payment = data.payment === undefined ? null : checkPaymentRecord_(data.payment);
+  if (payment && !paymentApplies) {
+    throw new ApiError(400, 'This application does not need payment.');
+  }
+  if (data.decision === 'Approved' && !payment && data.paymentStatus === undefined &&
+    (row.payment_status === 'Pending' || row.payment_status === 'Rejected')) {
+    throw new ApiError(400, 'Please enter the payment received before approving.');
   }
 
   var changes = {};
@@ -322,6 +345,18 @@ function decide_(data, ctx) {
   set('chairman_decision', data.chairmanDecision, 'chairman');
   set('secretary_decision', data.secretaryDecision, 'secretary');
   set('payment_status', data.paymentStatus, 'payment');
+  if (payment) {
+    set('payment_status', 'Verified', 'payment');
+    payment.receivedAt = nowIso_();
+    payment.recordedByRole = ctx.role;
+    app.payload.payment = payment;
+    changes.paymentRecord = { amount: payment.amount, mode: payment.mode };
+  }
+  if (data.decision !== undefined) {
+    var reopenAll = data.decision === 'Pending' && getSettings_().approvalRule === 'ANY';
+    var columns = reopenAll ? ['chairman_decision', 'secretary_decision'] : ownDecisionColumns_(ctx);
+    columns.forEach(function (c) { set(c, data.decision, c === 'chairman_decision' ? 'chairman' : 'secretary'); });
+  }
   var remarksChanged = data.remarks !== undefined && data.remarks !== (app.payload.remarks || '');
   if (remarksChanged) {
     app.payload.remarks = data.remarks;
@@ -334,11 +369,15 @@ function decide_(data, ctx) {
   var previous = row.final_status;
   row.final_status = computeFinalStatus_(row.chairman_decision, row.secretary_decision, row.payment_status,
     getSettings_().approvalRule);
-  var summary = Object.keys(changes).filter(function (k) { return k !== 'remarks'; })
+  var summary = Object.keys(changes).filter(function (k) { return k !== 'remarks' && k !== 'paymentRecord'; })
     .map(function (k) { return k + ': ' + changes[k].to; }).join(', ');
+  if (payment) {
+    summary += (summary ? '; ' : '') + 'received Rs ' + payment.amount + ' (' + payment.mode + ')';
+  }
   addHistory_(app, ctx, 'decision', summary + (remarksChanged ? (summary ? '; ' : '') + 'remarks updated' : ''));
   if (previous !== row.final_status) {
     changes.final = { from: previous, to: row.final_status };
+    app.payload.decidedByRole = row.final_status === 'Pending' ? '' : ctx.role;
     addHistory_(app, ctx, 'status', 'Final status: ' + row.final_status);
     onFinalStatusChanged_(app, previous);
   } else {
@@ -347,4 +386,35 @@ function decide_(data, ctx) {
   saveApp_(app);
   audit_(ctx, 'decide', row.app_no, 'ok', changes);
   return detailView_(app, ctx);
+}
+
+/** The decision columns a role sets with `decision`. */
+function ownDecisionColumns_(ctx) {
+  if (ctx.role === 'chairman') {
+    return ['chairman_decision'];
+  }
+  if (ctx.role === 'secretary') {
+    return ['secretary_decision'];
+  }
+  return ['chairman_decision', 'secretary_decision'];
+}
+
+/** payment: { amount (whole rupees), mode, reference? } -> clean copy, or 400. */
+function checkPaymentRecord_(payment) {
+  var amount = payment.amount;
+  if (typeof amount !== 'number' || Math.floor(amount) !== amount || amount < 1 || amount > 1000000) {
+    throw new ApiError(400, 'Please enter the amount received in rupees.');
+  }
+  if (PAYMENT_MODES.indexOf(payment.mode) < 0) {
+    throw new ApiError(400, 'Please choose how the payment was made.');
+  }
+  var reference = payment.reference === undefined || payment.reference === null ? '' : payment.reference;
+  if (typeof reference !== 'string' || reference.trim().length > 60 || /[<>\u0000-\u001f]/.test(reference)) {
+    throw new ApiError(400, 'The payment reference must be at most 60 characters.');
+  }
+  var extra = Object.keys(payment).filter(function (k) { return ['amount', 'mode', 'reference'].indexOf(k) < 0; });
+  if (extra.length) {
+    throw new ApiError(400, 'Invalid payment details.');
+  }
+  return { amount: amount, mode: payment.mode, reference: reference.trim() };
 }

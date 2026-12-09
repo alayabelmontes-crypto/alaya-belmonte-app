@@ -25,6 +25,12 @@
     } @else if (group(); as g) {
       <p class="intro">{{ form()!.description }}</p>
       <p class="flat">{{ 'apply.forFlat' | t: { flat: user()!.flatNo } }}</p>
+      @if (paymentNote(); as note) {
+        <p class="pay-note" data-test="payment-note">
+          <ion-icon name="cash-outline" aria-hidden="true"></ion-icon>
+          <span>{{ note }}</span>
+        </p>
+      }
 
       <form [formGroup]="g" (ngSubmit)="submit()" novalidate>
         <div class="fields">

@@ -114,3 +114,18 @@
     pointer-events: none;
   }
 }
+
+.pay-note {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 12px 14px;
+  border-radius: var(--ab-radius-sm);
+  background: #fdf1d8;
+  color: #5c3d00;
+
+  ion-icon {
+    font-size: 22px;
+    flex: none;
+  }
+}

@@ -37,7 +37,10 @@
     "@ionic/angular": "^8.8.21",
     "browser-image-compression": "^2.0.2",
     "ionicons": "^8.1.1",
+    "jspdf": "^4.2.1",
+    "jsqr": "^1.4.0",
     "pdfjs-dist": "^6.5.438",
+    "qrcode": "^1.5.4",
     "rxjs": "~7.8.0",
     "tslib": "^2.3.0",
     "zone.js": "~0.15.0"
@@ -48,6 +51,7 @@
     "@angular/compiler-cli": "^20.3.0",
     "@capacitor/cli": "^8.6.3",
     "@types/jasmine": "~5.1.0",
+    "@types/qrcode": "^1.5.6",
     "jasmine-core": "~5.9.0",
     "karma": "~6.4.0",
     "karma-chrome-launcher": "~3.2.0",

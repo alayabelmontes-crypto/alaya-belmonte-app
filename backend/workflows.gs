@@ -24,8 +24,8 @@ function computeFinalStatus_(chairman, secretary, payment, rule) {
 
 /**
  * Side effects after the final status changed (row and payload already
- * updated by the caller, not yet saved): emails, permit cancellation,
- * supervisor notice, lift permit creation.
+ * updated by the caller, not yet saved): lift permit creation or
+ * cancellation, emails to the applicant, committee and supervisor.
  */
 function onFinalStatusChanged_(app, previous) {
   var row = app.row;
@@ -34,20 +34,21 @@ function onFinalStatusChanged_(app, previous) {
   // An approved application that changes loses its permit.
   if (previous === 'Approved' && row.final_status !== 'Approved' && row.permit_status === 'Active') {
     row.permit_status = 'Cancelled';
-    if (typeof cancelPermit_ === 'function') {
-      cancelPermit_(row.app_no);
-    }
+    cancelPermit_(row.app_no);
   }
-  if (row.final_status === 'Approved' && row.type === 'liftUsage' && typeof createPermit_ === 'function') {
+  if (row.final_status === 'Approved' && row.type === 'liftUsage') {
     createPermit_(app);
   }
   if (row.final_status === 'Approved') {
     payload.approvedAt = nowIso_();
   }
   if (row.final_status === 'Approved' && row.type === 'vehicleSticker' && previous !== 'Approved') {
-    mailStickerApproved_(row.app_no, payload.applicant.flatNo);
+    mailStickerApproved_(app);
   }
   notifyApplicant_(app);
+  if (row.final_status === 'Approved' || row.final_status === 'Rejected') {
+    mailCommitteeDecision_(app);
+  }
 }
 
 /**
@@ -58,7 +59,7 @@ function notifyApplicant_(app) {
   var row = app.row;
   var payload = app.payload;
   if (payload.lastNotifiedStatus !== row.final_status) {
-    if (mailStatusChange_(payload.applicant.email, row.app_no, row.type, row.final_status, payload.remarks)) {
+    if (mailStatusChange_(app)) {
       payload.lastNotifiedStatus = row.final_status;
     }
   }

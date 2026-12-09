@@ -126,7 +126,8 @@ function meView_(user, testRole) {
     realRole: user.role,
     testRole: testRole || null,
     status: user.status,
-    profileComplete: !!(p.name && p.mobile && (p.flatNo || p.requestedFlatNo))
+    profileComplete: !!(p.name && p.mobile && (p.flatNo || p.requestedFlatNo)),
+    society: { liftDeposit: getSettings_().liftDeposit }
   };
 }
 

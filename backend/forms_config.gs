@@ -26,6 +26,17 @@ var FORM_CONFIG = {
       "icon": "construct-outline",
       "workflow": "approval",
       "payment": "required",
+      "paymentLabel": "Fee",
+      "receipt": {
+        "title": "Work permission",
+        "showApplicant": true,
+        "fields": [
+          "workType",
+          "startDate",
+          "endDate",
+          "contractorName"
+        ]
+      },
       "fields": [
         {
           "key": "workType",
@@ -94,6 +105,17 @@ var FORM_CONFIG = {
       "icon": "car-outline",
       "workflow": "approval",
       "payment": "required",
+      "paymentLabel": "Sticker fee",
+      "receipt": {
+        "title": "Vehicle sticker approval",
+        "showApplicant": false,
+        "fields": [
+          "vehicleType",
+          "vehicleNumber",
+          "makeModel",
+          "colour"
+        ]
+      },
       "fields": [
         {
           "key": "vehicleType",
@@ -146,6 +168,16 @@ var FORM_CONFIG = {
       "icon": "document-text-outline",
       "workflow": "approval",
       "payment": "notRequired",
+      "paymentLabel": "Fee",
+      "receipt": {
+        "title": "Rent agreement approval",
+        "showApplicant": true,
+        "fields": [
+          "tenantName",
+          "periodFrom",
+          "periodTo"
+        ]
+      },
       "fields": [
         {
           "key": "tenantName",
@@ -208,7 +240,17 @@ var FORM_CONFIG = {
       "description": "Book the lift for moving goods in or out.",
       "icon": "swap-vertical-outline",
       "workflow": "approval",
-      "payment": "setting:liftPaymentRequired",
+      "payment": "setting:liftDeposit",
+      "paymentLabel": "Lift deposit",
+      "receipt": {
+        "title": "Lift usage permit and deposit receipt",
+        "showApplicant": true,
+        "fields": [
+          "direction",
+          "shiftingDate",
+          "timeSlot"
+        ]
+      },
       "fields": [
         {
           "key": "direction",
@@ -255,6 +297,8 @@ var FORM_CONFIG = {
       "icon": "alert-circle-outline",
       "workflow": "issue",
       "payment": "notRequired",
+      "paymentLabel": "",
+      "receipt": null,
       "fields": [
         {
           "key": "category",

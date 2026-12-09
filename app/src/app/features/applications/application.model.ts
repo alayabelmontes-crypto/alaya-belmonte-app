@@ -50,7 +50,47 @@ export interface ApplicationDetail extends ApplicationSummary {
   history: HistoryEntry[];
   files: ApplicationFile[];
   paymentApplicable: boolean;
+  /** Amount the society fixes for this type (lift deposit), or null. */
+  paymentDue?: number | null;
+  /** Money received, recorded by the committee when approving. */
+  payment?: PaymentRecord | null;
+  approvedAt?: string;
+  /** Role that made the final decision (chairman, secretary or admin). */
+  decidedByRole?: string;
+  /** Lift permit (approved lift applications). */
+  permit?: Permit | null;
   can: { chairman: boolean; secretary: boolean; payment: boolean; remarks: boolean };
+}
+
+export const PAYMENT_MODES = ['Cash', 'UPI', 'Cheque', 'Bank transfer'] as const;
+export type PaymentMode = (typeof PAYMENT_MODES)[number];
+
+export interface PaymentRecord {
+  amount: number;
+  mode: PaymentMode;
+  reference: string;
+  receivedAt: string;
+  recordedByRole?: string;
+}
+
+export interface Permit {
+  /** Signed code shown as a QR code. */
+  code: string;
+  status: 'Active' | 'Cancelled' | string;
+  validDate: string;
+  timeSlot: string;
+  direction: string;
+}
+
+/** Result of a security check of a lift permit. */
+export interface PermitCheck {
+  result: 'valid' | 'notYet' | 'expired' | 'cancelled' | 'notApproved' | 'invalid' | 'notFound';
+  appNo: string;
+  flatNo?: string;
+  direction?: string;
+  date?: string;
+  timeSlot?: string;
+  items?: string;
 }
 
 export interface ListFilters {
@@ -76,6 +116,10 @@ export interface DecideRequest {
   chairmanDecision?: Decision;
   secretaryDecision?: Decision;
   paymentStatus?: PaymentStatus;
+  /** The caller's own decision (one approval is final under the ANY rule). */
+  decision?: Decision;
+  /** Money received; marks the payment Verified. */
+  payment?: { amount: number; mode: PaymentMode; reference?: string };
   remarks?: string;
 }
 

@@ -14,6 +14,13 @@ function world() {
   const chairman = makeUser(env, 'chair@example.invalid', 'chairman').token;
   const secretary = makeUser(env, 'sec@example.invalid', 'secretary').token;
   const supervisor = makeUser(env, 'sup@example.invalid', 'supervisor').token;
+  env.ctx.withLock_(() => {
+    const u = env.ctx.findUser_(env.ctx.blindIndex('res@example.invalid'));
+    u.profile.name = 'Res Ident';
+    u.profile.mobile = '9876543210';
+    env.ctx.saveUser_(u);
+  });
+  setSetting(env, 'appUrl', 'https://app.example.invalid/');
   env.gas.__mails.length = 0;
   return { env, admin, resident, other, chairman, secretary, supervisor };
 }
@@ -52,15 +59,23 @@ test('submission: vehicle number normalised, rent agreement needs no payment', (
   assert.equal(v.data.application.stickerStatus, 'Pending');
   const r = submit(env, resident, 'rentAgreement');
   assert.equal(r.data.application.paymentStatus, 'Not Required');
+  assert.equal(r.data.application.paymentDue, null);
   const l = submit(env, resident, 'liftUsage');
-  assert.equal(l.data.application.paymentStatus, 'Not Required');
+  assert.equal(l.data.application.paymentStatus, 'Pending', 'lift deposit');
+  assert.equal(l.data.application.paymentDue, 3000);
   assert.equal(l.data.application.permitStatus, 'None');
+  assert.equal(l.data.application.permit, null);
 });
 
-test('submission: lift payment follows the setting', () => {
+test('submission: lift deposit follows the setting', () => {
   const { env, resident } = world();
-  setSetting(env, 'liftPaymentRequired', 'true');
-  assert.equal(submit(env, resident, 'liftUsage').data.application.paymentStatus, 'Pending');
+  setSetting(env, 'liftDeposit', '0');
+  const l = submit(env, resident, 'liftUsage').data.application;
+  assert.equal(l.paymentStatus, 'Not Required');
+  assert.equal(l.paymentDue, null);
+  setSetting(env, 'liftDeposit', '2500');
+  assert.equal(submit(env, resident, 'liftUsage').data.application.paymentDue, 2500);
+  assert.deepEqual(call(env, 'me', {}, resident).data.society, { liftDeposit: 2500 });
 });
 
 test('submission: field validation', () => {
@@ -131,24 +146,117 @@ test('committee list: filters and paging', () => {
   assert.equal(call(env, 'listApplications', { from: dateFromToday(1) }, secretary).data.total, 0);
 });
 
+const mailsTo = (env, to) => env.gas.__mails.filter((m) => m.to.split(',').includes(to));
+
 test('workflow ANY: one approval + payment verified = Approved; one email per change', () => {
   const { env, resident, chairman, secretary } = world();
   const appNo = submit(env, resident, 'maintenance').data.appNo;
   let d = call(env, 'decide', { appNo, chairmanDecision: 'Approved' }, chairman).data;
   assert.equal(d.finalStatus, 'Pending', 'payment still pending');
-  assert.equal(env.gas.__mails.length, 0);
+  assert.equal(mailsTo(env, 'res@example.invalid').length, 0);
   d = call(env, 'decide', { appNo, paymentStatus: 'Verified', remarks: 'Work hours 10 to 6' }, secretary).data;
   assert.equal(d.finalStatus, 'Approved');
-  assert.equal(env.gas.__mails.length, 1);
-  const mail = env.gas.__mails[0];
-  assert.equal(mail.to, 'res@example.invalid');
-  assert.match(mail.subject, /AB-00001 is Approved/);
-  assert.match(mail.body, /Work hours 10 to 6/);
-  assert.ok(!mail.body.includes('Paint the bedroom'), 'no form data in emails');
+  const mails = mailsTo(env, 'res@example.invalid');
+  assert.equal(mails.length, 1);
+  assert.match(mails[0].subject, /AB-00001 is Approved/);
+  assert.match(mails[0].body, /Work hours 10 to 6/);
+  assert.ok(!mails[0].body.includes('Paint the bedroom'), 'only the receipt details, not the description');
   // Same status again: no new email.
   call(env, 'decide', { appNo, remarks: 'Updated remark' }, secretary);
-  assert.equal(env.gas.__mails.length, 1);
+  assert.equal(mailsTo(env, 'res@example.invalid').length, 1);
   assert.ok(auditRows(env).filter((r) => r[3] === 'decide').length >= 3);
+});
+
+test('single approval: decision + payment in one step, then receipt data and emails', () => {
+  const { env, resident, chairman, secretary } = world();
+  const appNo = submit(env, resident, 'liftUsage').data.appNo;
+  // The chairman and secretary get every detail of the new application, with a link.
+  const created = mailsTo(env, 'chair@example.invalid');
+  assert.equal(created.length, 1);
+  assert.ok(created[0].to.includes('sec@example.invalid'), 'one email to both');
+  assert.match(created[0].subject, /new Lift usage \(shifting\) application AB-00001 \(flat A-101\)/);
+  for (const text of ['Applicant: Res', 'Mobile: 98765', 'Email: res@example.invalid', 'Sofa and boxes',
+    'Lift deposit to collect: ₹3,000', 'One approval', 'https://app.example.invalid/applications/AB-00001']) {
+    assert.ok(created[0].body.includes(text), 'committee email has ' + text + '\n' + created[0].body);
+  }
+
+  assert.equal(call(env, 'decide', { appNo, decision: 'Approved' }, secretary).error.code, 400, 'payment first');
+  assert.equal(call(env, 'decide', { appNo, decision: 'Approved', payment: { amount: 3000, mode: 'Gold' } }, secretary).error.code, 400);
+  assert.equal(call(env, 'decide', { appNo, decision: 'Approved', payment: { amount: -1, mode: 'Cash' } }, secretary).error.code, 400);
+  assert.equal(call(env, 'decide', { appNo, decision: 'Approved', payment: { amount: 3000, mode: 'Cash', extra: 1 } }, secretary).error.code, 400);
+  const d = call(env, 'decide', {
+    appNo, decision: 'Approved', payment: { amount: 3000, mode: 'UPI', reference: ' 4321 ' }, remarks: 'Use the service lift',
+  }, secretary).data;
+  assert.equal(d.finalStatus, 'Approved');
+  assert.equal(d.secretaryDecision, 'Approved');
+  assert.equal(d.chairmanDecision, 'Pending', 'one approval is enough');
+  assert.equal(d.paymentStatus, 'Verified');
+  assert.deepEqual({ ...d.payment, receivedAt: undefined }, { amount: 3000, mode: 'UPI', reference: '4321', recordedByRole: 'secretary', receivedAt: undefined });
+  assert.equal(d.decidedByRole, 'secretary');
+  assert.ok(d.approvedAt);
+  assert.equal(d.permit.status, 'Active');
+  assert.match(d.permit.code, /^ABP1\.AB-00001\.[A-Za-z0-9_-]{43}$/);
+
+  // Applicant: the approved details, payment and links to the receipt and the application.
+  const mail = mailsTo(env, 'res@example.invalid')[0];
+  for (const text of ['Flat: A-101', 'Moving: In', 'Time slot: 09:00-12:00', 'Lift deposit received: ₹3,000 (UPI, ref 4321',
+    'Approved by: Secretary', 'Use the service lift', '/applications/AB-00001/receipt', 'https://app.example.invalid/applications/AB-00001']) {
+    assert.ok(mail.body.includes(text), 'applicant email has ' + text + '\n' + mail.body);
+  }
+  assert.ok(!mail.body.includes('Sofa'), 'items are not on the permit');
+  // Committee: the outcome with all details.
+  const outcome = mailsTo(env, 'chair@example.invalid')[1];
+  assert.match(outcome.subject, /AB-00001 approved by the secretary/);
+  assert.ok(outcome.body.includes('Sofa and boxes') && outcome.body.includes('₹3,000'));
+
+  // Re-opening cancels the permit; approving again restores it.
+  const reopened = call(env, 'decide', { appNo, decision: 'Pending' }, chairman).data;
+  assert.equal(reopened.finalStatus, 'Pending');
+  assert.equal(reopened.secretaryDecision, 'Pending', 'ANY: re-open resets both');
+  assert.equal(reopened.permitStatus, 'Cancelled');
+  assert.equal(sheetRows(env, 'Permits')[1][3], 'Cancelled');
+  const again = call(env, 'decide', { appNo, decision: 'Approved' }, chairman).data;
+  assert.equal(again.finalStatus, 'Approved', 'payment already verified');
+  assert.equal(again.permitStatus, 'Active');
+  assert.equal(sheetRows(env, 'Permits').length, 2, 'one permit row per application');
+});
+
+test('decision: admin decides for the committee; rejecting needs no payment', () => {
+  const { env, resident, admin, chairman } = world();
+  const a = submit(env, resident, 'vehicleSticker').data.appNo;
+  const r = call(env, 'decide', { appNo: a, decision: 'Rejected', remarks: 'RC book unreadable' }, chairman).data;
+  assert.equal(r.finalStatus, 'Rejected');
+  assert.equal(r.decidedByRole, 'chairman');
+  const rejectMail = mailsTo(env, 'res@example.invalid')[0];
+  assert.match(rejectMail.body, /RC book unreadable/);
+  assert.ok(!rejectMail.body.includes('receipt'));
+  const b = submit(env, resident, 'rentAgreement').data.appNo;
+  const d = call(env, 'decide', { appNo: b, decision: 'Approved' }, admin).data;
+  assert.equal(d.chairmanDecision, 'Approved');
+  assert.equal(d.secretaryDecision, 'Approved');
+  assert.equal(call(env, 'decide', { appNo: b, payment: { amount: 10, mode: 'Cash' } }, admin).error.code, 400, 'no payment for rent');
+});
+
+test('emails: detailedEmails off sends only number and status', () => {
+  const { env, resident, chairman } = world();
+  setSetting(env, 'detailedEmails', 'false');
+  const appNo = submit(env, resident, 'vehicleSticker').data.appNo;
+  call(env, 'decide', { appNo, decision: 'Approved', payment: { amount: 200, mode: 'Cash' } }, chairman);
+  for (const m of env.gas.__mails) {
+    assert.ok(!/GJ 01|Swift|res@example.invalid\n|9876|Res Ident/.test(m.body), m.to + ': ' + m.body);
+    assert.match(m.body, /https:\/\/app\.example\.invalid\//);
+  }
+});
+
+test('emails: a vehicle sticker approval shows only the vehicle details', () => {
+  const { env, resident, chairman } = world();
+  const appNo = submit(env, resident, 'vehicleSticker').data.appNo;
+  call(env, 'decide', { appNo, decision: 'Approved', payment: { amount: 200, mode: 'Cash' } }, chairman);
+  const mail = mailsTo(env, 'res@example.invalid')[0];
+  for (const text of ['Vehicle type: 4-wheeler', 'Vehicle number: GJ 01 AB 1234', 'Make and model: Maruti Swift', 'Colour: White', 'Sticker fee received: ₹200']) {
+    assert.ok(mail.body.includes(text), text + '\n' + mail.body);
+  }
+  assert.ok(!mail.body.includes('9876'), 'no mobile');
 });
 
 test('workflow BOTH: needs both approvals', () => {
@@ -198,7 +306,7 @@ test('decide: role limits and payment rules', () => {
   assert.equal(both.finalStatus, 'Approved');
 });
 
-test('workflow: sticker approval notifies the supervisor with app no and flat only', () => {
+test('workflow: sticker approval notifies the supervisor with flat and vehicle only', () => {
   const { env, resident, chairman } = world();
   const appNo = submit(env, resident, 'vehicleSticker').data.appNo;
   call(env, 'decide', { appNo, paymentStatus: 'Verified', chairmanDecision: 'Approved' }, chairman);
@@ -206,19 +314,16 @@ test('workflow: sticker approval notifies the supervisor with app no and flat on
   assert.ok(sup, 'supervisor email sent');
   assert.match(sup.body, /AB-00001/);
   assert.match(sup.body, /A-101/);
-  assert.ok(!/GJ01AB1234|res@example|Swift/.test(sup.body), 'no personal or vehicle data');
+  assert.match(sup.body, /GJ 01 AB 1234/);
+  assert.match(sup.body, /\/stickers/);
+  assert.ok(!/res@example|9876|Res Ident/.test(sup.body), 'no personal data');
 });
 
 test('workflow: an approved application changed later loses its permit', () => {
   const { env, resident, chairman } = world();
   const appNo = submit(env, resident, 'liftUsage').data.appNo;
-  call(env, 'decide', { appNo, chairmanDecision: 'Approved' }, chairman);
-  // Simulate an issued permit (Phase 4 creates it), through the backend so the MAC is valid.
-  env.ctx.withLock_(() => {
-    const app = env.ctx.loadApp_(appNo);
-    app.row.permit_status = 'Active';
-    env.ctx.saveApp_(app);
-  });
+  const ok = call(env, 'decide', { appNo, decision: 'Approved', payment: { amount: 3000, mode: 'Cash' } }, chairman).data;
+  assert.equal(ok.permitStatus, 'Active');
   const d = call(env, 'decide', { appNo, chairmanDecision: 'Rejected' }, chairman).data;
   assert.equal(d.finalStatus, 'Rejected');
   assert.equal(d.permitStatus, 'Cancelled');

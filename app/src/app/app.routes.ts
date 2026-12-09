@@ -56,6 +56,16 @@ export const routes: Routes = [
           import('./features/applications/pages/application-detail.page').then((m) => m.ApplicationDetailPage),
       },
       {
+        path: 'applications/:appNo/receipt',
+        canActivate: [roleGuard(['resident', ...COMMITTEE_ROLES])],
+        loadComponent: () => import('./features/receipt/receipt.page').then((m) => m.ReceiptPage),
+      },
+      {
+        path: 'scan',
+        canActivate: [roleGuard(['security', 'admin'])],
+        loadComponent: () => import('./features/scan/scan.page').then((m) => m.ScanPage),
+      },
+      {
         path: 'stickers',
         canActivate: [roleGuard(['supervisor', 'admin'])],
         loadComponent: () => import('./features/stickers/stickers.page').then((m) => m.StickersPage),

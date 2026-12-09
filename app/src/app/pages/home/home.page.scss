@@ -200,3 +200,29 @@ h2 {
 .note {
   padding: 20px;
 }
+
+.scan-tile {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 16px;
+  text-decoration: none;
+  color: var(--ion-text-color);
+
+  > span:nth-child(2) {
+    flex: 1;
+  }
+
+  strong {
+    display: block;
+    font-size: 1.1rem;
+    color: var(--ion-color-primary);
+  }
+
+  .hint {
+    display: block;
+    margin: 2px 0 0;
+    color: var(--ion-color-medium-shade);
+    font-size: 0.9rem;
+  }
+}

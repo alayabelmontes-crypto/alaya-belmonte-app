@@ -71,7 +71,14 @@ var DEFAULT_SETTINGS = {
   approvalRule: 'ANY',
   /** 'true': anyone who signs in with Google and picks a flat becomes a resident at once (no admin approval). */
   autoApproveResidents: 'true',
-  liftPaymentRequired: 'false',
+  /** Lift deposit in rupees, collected before a lift permit is approved. '0' = no deposit. */
+  liftDeposit: '3000',
+  /**
+   * 'true': emails carry the application details (the applicant gets the
+   * approved details; the chairman and secretary get everything except
+   * documents). 'false': emails only say the number and status.
+   */
+  detailedEmails: 'true',
   photoRetentionDays: '365',
   maxUploadMb: '2',
   appUrl: ''

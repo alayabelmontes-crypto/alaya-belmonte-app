@@ -110,3 +110,32 @@ ion-tab-button {
   border-radius: var(--ab-radius);
   box-shadow: var(--ab-shadow);
 }
+
+/* Printing: only the receipt (.print-area) is printed, on a white page. */
+@media print {
+  @page {
+    size: A4;
+    margin: 12mm;
+  }
+
+  body * {
+    visibility: hidden !important;
+  }
+
+  .print-area,
+  .print-area * {
+    visibility: visible !important;
+  }
+
+  .print-area {
+    position: fixed !important;
+    inset: 0 auto auto 0;
+    width: 100%;
+    box-shadow: none !important;
+    border: 1px solid #d2dae6;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+}

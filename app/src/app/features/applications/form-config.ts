@@ -36,9 +36,21 @@ export interface FormType {
   description: string;
   icon: string;
   workflow: 'approval' | 'issue';
-  payment: 'required' | 'notRequired' | 'setting:liftPaymentRequired';
+  payment: 'required' | 'notRequired' | 'setting:liftDeposit';
+  /** What the payment is called, for example "Lift deposit". */
+  paymentLabel: string;
+  /** What the approval receipt shows (null: no receipt, e.g. complaints). */
+  receipt: ReceiptSpec | null;
   fields: FieldSpec[];
   files: FileSpec[];
+}
+
+export interface ReceiptSpec {
+  title: string;
+  /** Show the applicant's name (false for vehicle stickers: only vehicle details). */
+  showApplicant: boolean;
+  /** Field keys on the receipt and in the approval email. */
+  fields: string[];
 }
 
 export interface FormConfig {

@@ -46,7 +46,19 @@ If you find a security problem, do **not** open a public GitHub issue. Email the
 
 ## Emails
 
-Emails contain only the application number, type, status, the committee's remarks (on approval or rejection) and a link to the app. The supervisor's sticker email contains only the application number and flat number. No names, mobile numbers, emails, vehicle numbers or form details are ever emailed.
+Every email links straight to the application in the app; opening it still needs Google sign-in and the same permission checks. Documents are never attached or linked outside the app.
+
+With the setting `detailedEmails` = `true` (the default, chosen by the society):
+
+- **Chairman and secretary** get every detail of a new application (applicant name, flat, mobile, email and all form fields, but not the documents) and the outcome once it is decided.
+- **Applicant** gets, on approval, the same details as the receipt (for a vehicle sticker: only the vehicle) and the payment received. On rejection, the committee's reason.
+- **Supervisor** gets the flat and vehicle details of each approved sticker.
+
+Email is not encrypted end to end and stays in the recipients' mailboxes, so this personal data leaves the encrypted store. Committee members should protect their Gmail accounts (2-Step Verification). Set `detailedEmails` to `false` in the Settings tab to send only the application number, type, status and link.
+
+## Lift permits
+
+An approved lift application gets a permit. The receipt shows a QR code with `ABP1.<application number>.<signature>`, where the signature is HMAC-SHA256 with `PERMIT_KEY` over the application number and shifting date. The guard's check (`verifyPermit`, security and admin only) reads the application itself, so a copied, edited or old permit is refused: a changed code is "not valid", a re-opened or rejected application is "cancelled", and another date is "not today". The guard sees only the flat, date, time slot, direction and items, never names or phone numbers. Every check is written to the audit log.
 
 ## Sign-in and sessions
 
@@ -87,6 +99,7 @@ Emails contain only the application number, type, status, the committee's remark
   - **2-Step Verification**
   - printed **backup codes** kept in a safe place
   - no shared logins
+- **A permit shown on the right day by someone else:** the QR code proves the committee approved that flat's shifting on that date, not who is holding the phone.
 - **Someone claiming a flat that is not theirs.** Residents are approved automatically (setting `autoApproveResidents`), so any Google account can sign up as a resident of any flat. A resident only ever sees their own applications, and every application is still decided by the committee, but the admin should review new residents and block wrong ones. Set `autoApproveResidents` to `false` to go back to manual approval.
 - **A signed-in committee member's phone** in someone else's hands while the session is still valid.
 - **Excel exports** *(Phase 7)*: they are not encrypted. The app warns, and every export is logged.

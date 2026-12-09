@@ -28,8 +28,8 @@ docs/       SETUP.md, SECURITY.md, PRIVACY.md, ADMIN-GUIDE.md
 | 1 | Repo, responsive shell, Apps Script + clasp, `setupKeys()`, Sheet tabs | Done |
 | 2 | Encryption, Google login, sessions, roles, rate limits, audit log, user approval, transfer admin | Done |
 | 3 | Applications, uploads, decisions, approval workflow, emails; automatic resident sign-up, flat picker, input formats, supervisor sticker screen, new look | Done |
-| 4 | Lift permit with signed QR, security scanner | Next |
-| 5 | Society issues workflow | Planned |
+| 4 | One-step approval with payment, receipts (PDF / print), lift permit with signed QR, security scanner, detailed emails with links | Done |
+| 5 | Society issues workflow | Next |
 | 6 | Dashboard and charts | Planned |
 | 7 | Excel export, admin ZIP export | Planned |
 | 8 | Admin screens | Planned |
@@ -62,6 +62,10 @@ The full setup with Google, Apps Script and deployment is in [docs/SETUP.md](doc
 ## Contact
 
 Society account: **alayabelmontes@gmail.com** (owner of the Google, GitHub and Cloudflare accounts used by this app).
+
+## Open-source libraries used in the app
+
+Besides Angular, Ionic and Capacitor (MIT): pdf.js (Apache-2.0) to show PDFs, jsPDF (MIT) for receipt PDFs, qrcode (MIT) to draw permit QR codes, jsQR (Apache-2.0) to read them where the phone has no built-in reader, browser-image-compression (MIT) and CryptoJS (MIT, backend).
 
 ## Licence
 

@@ -142,7 +142,14 @@ Put the `/exec` address in `apiUrl` in both `app/src/environments/environment*.t
 3. **Account → Test as role:** while you are the only user, see the app as a resident, chairman, secretary, supervisor or security guard. Switch back to **Admin** when done.
 4. **To test applications as a resident with the admin account:** first give your own account a flat number (**Users** → your name → **Flat** → **Save**; an admin may change only their own flat number, nothing else). Then **Test as role → Resident**, apply from **Home**, switch to **Chairman** or **Admin** and decide on it under **Applications**.
 5. **Supervisor:** add the supervisor's Gmail with the role **Supervisor**. They see only the **Stickers** screen: approved vehicle stickers with flat number, vehicle number, type, make and colour (no names, phone numbers or documents). They mark each sticker as issued.
-6. The daily clean-up job for old documents (`runRetention`) creates its own trigger the first time someone uploads a file. You can see it under **Triggers** in the Apps Script editor.
+6. **Security guard:** add the guard's Gmail with the role **Security**. They see only **Check permit**: scan the QR code on a resident's lift permit (phone or paper) or type the application number.
+7. **Approving:** the chairman or the secretary opens an application and taps **Approve** or **Reject**. One approval is final (setting `approvalRule` = `ANY`; `BOTH` needs both). If a fee or deposit is due, the Approve dialog asks for the amount received, how it was paid and an optional reference; it then appears on the applicant's receipt. **Re-open** puts a decided application back to Pending (a lift permit stops working until it is approved again).
+8. **Settings tab** (in the Sheet; edit the value column):
+   - `liftDeposit`: lift deposit in rupees, `3000` by default. `0` means no deposit.
+   - `detailedEmails`: `true` (default) sends application details by email (see SECURITY.md, Emails); `false` sends only the number, status and link.
+   - `appUrl`: the app's address used in email links (empty = the default address).
+   - If your Settings tab still has a `liftPaymentRequired` row from an earlier version, you can delete it; it is no longer used.
+9. The daily clean-up job for old documents (`runRetention`) creates its own trigger the first time someone uploads a file. You can see it under **Triggers** in the Apps Script editor.
 
 ## 7. Run the app locally
 
@@ -175,7 +182,7 @@ In the repository, open **Settings → Code security** and turn on:
 | Apps Script triggers | 90 minutes per day in total | The daily retention job is short |
 | Simultaneous executions | 30 at a time | Enough for a single society |
 | URL Fetch | 20,000 calls per day | One call per login (token check) |
-| Email (MailApp) | about 100 recipients per day | One email per final-status change (and one to the supervisor per approved sticker). If the daily limit is used up, the change is still saved, the email is skipped and it is sent on the next change; the status is always visible in the app |
+| Email (MailApp) | about 100 recipients per day | Per application: one email to the chairman and secretary when it is submitted (2 recipients), one to the applicant per final-status change, one to the chairman and secretary when it is decided (2), and one to the supervisor per approved sticker. That is about 5 to 6 recipients per application, so roughly 15 applications a day. If the daily limit is used up, the change is still saved and the email is skipped (the applicant's email is retried on the next change); everything is always visible in the app |
 | Script Properties | 500 KB in total | Keys and settings use under 2 KB |
 | Google Sheets | 10 million cells per spreadsheet | Many years of applications |
 | Google Drive | 15 GB shared with Gmail | Photos are compressed to 300 KB or less; a retention job removes old files |

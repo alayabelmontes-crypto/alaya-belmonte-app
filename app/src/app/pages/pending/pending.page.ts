@@ -13,6 +13,7 @@ import { ApiRequestError } from '../../core/api/api.service';
 import { AuthService } from '../../core/auth/auth.service';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { TranslatePipe } from '../../core/i18n/translate.pipe';
+import { takeReturnUrl } from '../../core/guards/return-url';
 import { SessionStore } from '../../core/session/session.store';
 import { NAME_PATTERN, flatValidator, mobileValidator, normaliseMobile } from '../../core/society/formats';
 import { FlatPickerComponent } from '../../shared/flat-picker.component';
@@ -71,7 +72,7 @@ export class PendingPage {
       const v = this.form.getRawValue();
       const user = await this.auth.registerProfile({ name: v.name.trim(), mobile: normaliseMobile(v.mobile), flatNo: v.flatNo });
       if (user.status === 'approved') {
-        await this.router.navigateByUrl('/home', { replaceUrl: true });
+        await this.router.navigateByUrl(takeReturnUrl(), { replaceUrl: true });
       }
     } catch (err) {
       this.error.set(err instanceof ApiRequestError ? err.message : this.i18n.t('error.generic'));
@@ -85,7 +86,7 @@ export class PendingPage {
     try {
       const user = await this.auth.refreshMe();
       if (user.status === 'approved') {
-        await this.router.navigateByUrl('/home');
+        await this.router.navigateByUrl(takeReturnUrl());
       }
     } catch (err) {
       this.error.set(err instanceof ApiRequestError ? err.message : this.i18n.t('error.generic'));

@@ -22,6 +22,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
   { id: 'my-applications', labelKey: 'nav.myApplications', icon: 'document-text-outline', path: '/my-applications', roles: ['resident'] },
   { id: 'applications', labelKey: 'nav.applications', icon: 'file-tray-full-outline', path: '/applications', roles: COMMITTEE_ROLES },
   { id: 'stickers', labelKey: 'nav.stickers', icon: 'car-outline', path: '/stickers', roles: ['supervisor', 'admin'] },
+  { id: 'scan', labelKey: 'nav.scan', icon: 'qr-code-outline', path: '/scan', roles: ['security', 'admin'] },
   { id: 'admin-users', labelKey: 'nav.adminUsers', icon: 'people-outline', path: '/admin/users', roles: ['admin'] },
   { id: 'account', labelKey: 'nav.account', icon: 'person-circle-outline', path: '/account', roles: ROLES },
 ];

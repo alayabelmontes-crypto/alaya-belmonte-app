@@ -1,0 +1,106 @@
+<ion-header class="no-print">
+  <ion-toolbar>
+    <ion-buttons slot="start">
+      <ion-back-button [defaultHref]="'/applications/' + appNo()"></ion-back-button>
+    </ion-buttons>
+    <ion-title>{{ 'receipt.title' | t }}</ion-title>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content>
+  <main class="page-narrow ion-padding">
+    @if (loading() && !app()) {
+      <div class="center"><ion-spinner name="crescent"></ion-spinner></div>
+    } @else if (error()) {
+      <div class="center">
+        <p class="error" role="alert">{{ error() }}</p>
+        <ion-button (click)="load()">{{ 'common.retry' | t }}</ion-button>
+      </div>
+    } @else if (receipt(); as r) {
+      <div class="actions no-print">
+        <ion-button (click)="download()" [disabled]="downloading()" data-test="download">
+          @if (downloading()) {
+            <ion-spinner name="crescent" slot="start"></ion-spinner>
+          } @else {
+            <ion-icon slot="start" name="download-outline" aria-hidden="true"></ion-icon>
+          }
+          {{ 'receipt.download' | t }}
+        </ion-button>
+        <ion-button fill="outline" (click)="print()">
+          <ion-icon slot="start" name="print-outline" aria-hidden="true"></ion-icon>
+          {{ 'receipt.print' | t }}
+        </ion-button>
+      </div>
+
+      <article class="receipt print-area" aria-labelledby="receipt-title">
+        <header class="band">
+          <div>
+            <div class="society">{{ r.society }}</div>
+            <div class="type">{{ r.typeLabel }}</div>
+          </div>
+          <div class="no">
+            <div>{{ r.appNo }}</div>
+            <div class="stamp">{{ 'status.Approved' | t }}</div>
+          </div>
+        </header>
+
+        <div class="body">
+          <div class="top" [class.with-qr]="!!r.qrText">
+            <div>
+              <h1 id="receipt-title">{{ r.title }}</h1>
+              @if (r.approvedOn || r.approvedBy) {
+                <p class="meta">
+                  {{ 'receipt.approvedOn' | t }} {{ r.approvedOn }}
+                  @if (r.approvedBy) {
+                    · {{ 'receipt.by' | t: { role: r.approvedBy } }}
+                  }
+                </p>
+              }
+            </div>
+            @if (r.qrText) {
+              <figure class="qr">
+                @if (qrDataUrl(); as qr) {
+                  <img [src]="qr" width="168" height="168" [alt]="'receipt.qrAlt' | t" />
+                } @else {
+                  <div class="qr-wait"><ion-spinner name="crescent"></ion-spinner></div>
+                }
+                <figcaption>{{ 'receipt.qrCaption' | t }}</figcaption>
+              </figure>
+            }
+          </div>
+
+          <h2>{{ 'receipt.details' | t }}</h2>
+          <dl>
+            @for (line of r.details; track line.label) {
+              <dt>{{ line.label }}</dt>
+              <dd>{{ line.value }}</dd>
+            }
+          </dl>
+
+          @if (r.payment.length) {
+            <h2>{{ 'receipt.paymentReceived' | t }}</h2>
+            <dl>
+              @for (line of r.payment; track line.label) {
+                <dt>{{ line.label }}</dt>
+                <dd>{{ line.value }}</dd>
+              }
+            </dl>
+          }
+
+          @if (r.remarks) {
+            <h2>{{ 'detail.remarks' | t }}</h2>
+            <p class="pre">{{ r.remarks }}</p>
+          }
+
+          <p class="note">{{ r.note }}</p>
+        </div>
+      </article>
+    } @else if (app()) {
+      <div class="center">
+        <ion-icon name="time-outline" class="big" aria-hidden="true"></ion-icon>
+        <p>{{ 'receipt.notYet' | t }}</p>
+        <ion-button fill="outline" (click)="load()">{{ 'common.retry' | t }}</ion-button>
+      </div>
+    }
+  </main>
+</ion-content>

@@ -182,11 +182,21 @@ function paymentRequired_(type) {
   if (rule === 'required') {
     return true;
   }
-  if (rule === 'setting:liftPaymentRequired') {
-    return getSettings_().liftPaymentRequired;
+  if (rule === 'setting:liftDeposit') {
+    return getSettings_().liftDeposit > 0;
   }
   return false;
 }
+
+/** Amount (rupees) the applicant must pay, when the society fixes it; null when the committee enters it. */
+function paymentAmountDue_(type) {
+  if (formType_(type).payment === 'setting:liftDeposit') {
+    return getSettings_().liftDeposit || null;
+  }
+  return null;
+}
+
+var PAYMENT_MODES = ['Cash', 'UPI', 'Cheque', 'Bank transfer'];
 
 function isIssueType_(type) {
   return formType_(type).workflow === 'issue';

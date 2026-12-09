@@ -72,9 +72,18 @@
         } @else {
           <ion-button expand="block" routerLink="/applications" [queryParams]="{ status: 'Pending' }">{{ 'home.pending' | t }}</ion-button>
         }
+      } @else if (role() === 'security') {
+        <a class="scan-tile surface" routerLink="/scan" data-test="home-scan">
+          <span class="tile-icon tone-blue"><ion-icon name="qr-code-outline" aria-hidden="true"></ion-icon></span>
+          <span>
+            <strong>{{ 'scan.heading' | t }}</strong>
+            <span class="hint">{{ 'home.securityIntro' | t }}</span>
+          </span>
+          <ion-icon name="chevron-forward-outline" aria-hidden="true"></ion-icon>
+        </a>
       } @else {
         <div class="surface note">
-          <p>{{ (role() === 'security' ? 'home.securityIntro' : 'home.intro') | t }}</p>
+          <p>{{ 'home.intro' | t }}</p>
         </div>
       }
     </main>

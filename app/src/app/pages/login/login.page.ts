@@ -19,6 +19,7 @@ import { GoogleSignInService } from '../../core/auth/google-sign-in.service';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { TranslatePipe } from '../../core/i18n/translate.pipe';
 import { ROLES, Role } from '../../core/models/role';
+import { takeReturnUrl } from '../../core/guards/return-url';
 import { SessionStore } from '../../core/session/session.store';
 
 @Component({
@@ -71,7 +72,7 @@ export class LoginPage implements AfterViewInit {
     this.error.set(null);
     try {
       const user = await this.auth.loginWithGoogle(idToken);
-      await this.router.navigateByUrl(user.status === 'approved' ? '/home' : '/pending');
+      await this.router.navigateByUrl(user.status === 'approved' ? takeReturnUrl() : '/pending');
     } catch (err) {
       this.error.set(err instanceof ApiRequestError ? err.message : this.i18n.t('login.error'));
     } finally {

@@ -25,10 +25,10 @@
         <p class="meta">{{ a.appNo }} · {{ 'detail.submitted' | t }} {{ a.createdAt | date: 'd MMM y, h:mm a' }}</p>
         <div class="chips">
           <app-status-chip [status]="status()"></app-status-chip>
-          @if (a.chairmanDecision) {
+          @if (a.chairmanDecision && (a.chairmanDecision !== 'Pending' || a.finalStatus === 'Pending')) {
             <app-status-chip [status]="a.chairmanDecision" prefix="role.chairman" [outline]="true"></app-status-chip>
           }
-          @if (a.secretaryDecision) {
+          @if (a.secretaryDecision && (a.secretaryDecision !== 'Pending' || a.finalStatus === 'Pending')) {
             <app-status-chip [status]="a.secretaryDecision" prefix="role.secretary" [outline]="true"></app-status-chip>
           }
           @if (a.paymentStatus && a.paymentStatus !== 'Not Required') {
@@ -42,6 +42,58 @@
           }
         </div>
       </section>
+
+      @if (hasReceipt()) {
+        <ion-card class="approved" data-test="approved-banner">
+          <ion-card-content>
+            <div class="approved-head">
+              <ion-icon name="checkmark-circle-outline" aria-hidden="true"></ion-icon>
+              <div>
+                <strong>{{ 'detail.approvedBanner' | t }}</strong>
+                @if (a.approvedAt) {
+                  <span>{{ a.approvedAt | date: 'd MMM y, h:mm a' }}
+                    @if (a.decidedByRole) {
+                      · {{ 'receipt.by' | t: { role: ('role.' + a.decidedByRole | t) } }}
+                    }
+                  </span>
+                }
+              </div>
+            </div>
+            <ion-button expand="block" [routerLink]="['/applications', a.appNo, 'receipt']" data-test="open-receipt">
+              <ion-icon slot="start" [name]="a.permit ? 'qr-code-outline' : 'receipt-outline'" aria-hidden="true"></ion-icon>
+              {{ (a.permit ? 'detail.openPermit' : 'detail.openReceipt') | t }}
+            </ion-button>
+          </ion-card-content>
+        </ion-card>
+      } @else if (!isCommittee() && needsPayment() && a.finalStatus === 'Pending') {
+        <ion-card class="due-card">
+          <ion-card-content>
+            <p class="due">
+              <ion-icon name="cash-outline" aria-hidden="true"></ion-icon>
+              <span>
+                <strong>{{ paymentLabel() }}: {{ a.paymentDue ? (a.paymentDue | rupees) : ('detail.amountByCommittee' | t) }}</strong><br />
+                {{ 'detail.payToSociety' | t }}
+              </span>
+            </p>
+          </ion-card-content>
+        </ion-card>
+      }
+
+      @if (a.payment) {
+        <ion-card>
+          <ion-card-header><ion-card-title>{{ 'receipt.paymentReceived' | t }}</ion-card-title></ion-card-header>
+          <ion-card-content>
+            <dl>
+              <dt>{{ paymentLabel() }}</dt><dd>{{ a.payment.amount | rupees }}</dd>
+              <dt>{{ 'receipt.mode' | t }}</dt><dd>{{ 'paymentMode.' + a.payment.mode | t }}</dd>
+              @if (a.payment.reference) {
+                <dt>{{ 'receipt.reference' | t }}</dt><dd>{{ a.payment.reference }}</dd>
+              }
+              <dt>{{ 'receipt.receivedOn' | t }}</dt><dd>{{ a.payment.receivedAt | date: 'd MMM y, h:mm a' }}</dd>
+            </dl>
+          </ion-card-content>
+        </ion-card>
+      }
 
       @if (a.remarks) {
         <ion-card class="remarks">
@@ -108,44 +160,88 @@
       }
 
       @if (canDecide()) {
-        <ion-card class="decide">
+        <ion-card class="decide" data-test="decide">
           <ion-card-header><ion-card-title>{{ 'detail.decision' | t }}</ion-card-title></ion-card-header>
           <ion-card-content>
-            <form [formGroup]="decideForm" (ngSubmit)="saveDecision()">
-              @if (a.can.chairman) {
-                <ion-select formControlName="chairmanDecision" [label]="'detail.chairmanDecision' | t" labelPlacement="stacked" fill="outline" interface="popover">
-                  @for (d of decisions; track d) {
-                    <ion-select-option [value]="d">{{ 'status.' + d | t }}</ion-select-option>
-                  }
-                </ion-select>
+            @if (a.finalStatus === 'Pending') {
+              <p class="hint">{{ 'detail.oneApproval' | t }}</p>
+              @if (needsPayment()) {
+                <p class="due">
+                  <ion-icon name="cash-outline" aria-hidden="true"></ion-icon>
+                  {{ paymentLabel() }}:
+                  <strong>{{ a.paymentDue ? (a.paymentDue | rupees) : ('detail.amountByCommittee' | t) }}</strong>
+                  · {{ 'detail.collectFirst' | t }}
+                </p>
               }
-              @if (a.can.secretary) {
-                <ion-select formControlName="secretaryDecision" [label]="'detail.secretaryDecision' | t" labelPlacement="stacked" fill="outline" interface="popover">
-                  @for (d of decisions; track d) {
-                    <ion-select-option [value]="d">{{ 'status.' + d | t }}</ion-select-option>
-                  }
-                </ion-select>
-              }
-              @if (a.can.payment) {
-                <ion-select formControlName="paymentStatus" [label]="'detail.paymentStatus' | t" labelPlacement="stacked" fill="outline" interface="popover">
-                  @for (p of paymentStatuses; track p) {
-                    <ion-select-option [value]="p">{{ 'status.' + p | t }}</ion-select-option>
-                  }
-                </ion-select>
-              }
-              @if (a.can.remarks) {
-                <ion-textarea formControlName="remarks" [label]="'detail.remarks' | t" labelPlacement="stacked" fill="outline" [autoGrow]="true" rows="3" [counter]="true" maxlength="1000"></ion-textarea>
-                <p class="hint">{{ 'detail.remarksHelp' | t }}</p>
-              }
-              <ion-button type="submit" expand="block" [disabled]="saving()">
-                @if (saving()) {
-                  <ion-spinner name="crescent" slot="start"></ion-spinner>
+              <div class="decide-buttons">
+                <ion-button color="success" (click)="openDecision('approve')" data-test="approve">
+                  <ion-icon slot="start" name="checkmark-circle-outline" aria-hidden="true"></ion-icon>
+                  {{ 'detail.approve' | t }}
+                </ion-button>
+                <ion-button color="danger" fill="outline" (click)="openDecision('reject')" data-test="reject">
+                  <ion-icon slot="start" name="close-circle-outline" aria-hidden="true"></ion-icon>
+                  {{ 'detail.reject' | t }}
+                </ion-button>
+              </div>
+            } @else {
+              <p class="hint">
+                {{ 'detail.decidedAs' | t: { status: ('status.' + a.finalStatus | t) } }}
+                @if (a.decidedByRole) {
+                  {{ 'receipt.by' | t: { role: ('role.' + a.decidedByRole | t) } }}
                 }
-                {{ 'common.save' | t }}
+              </p>
+              <ion-button fill="outline" size="small" (click)="reopen()" [disabled]="saving()" data-test="reopen">
+                <ion-icon slot="start" name="refresh-outline" aria-hidden="true"></ion-icon>
+                {{ 'detail.reopen' | t }}
               </ion-button>
-            </form>
+            }
           </ion-card-content>
         </ion-card>
+
+        <ion-modal [isOpen]="!!dialog()" (didDismiss)="dialog.set(null)" class="decision-modal">
+          <ng-template>
+            <ion-header>
+              <ion-toolbar>
+                <ion-title>{{ (dialog() === 'approve' ? 'detail.approveTitle' : 'detail.rejectTitle') | t: { appNo: a.appNo } }}</ion-title>
+                <ion-buttons slot="end">
+                  <ion-button (click)="dialog.set(null)" [attr.aria-label]="'common.close' | t">
+                    <ion-icon slot="icon-only" name="close-outline" aria-hidden="true"></ion-icon>
+                  </ion-button>
+                </ion-buttons>
+              </ion-toolbar>
+            </ion-header>
+            <ion-content class="ion-padding">
+              <form [formGroup]="decisionForm" (ngSubmit)="submitDecision()" class="decision-form">
+                @if (dialog() === 'approve' && needsPayment()) {
+                  <p class="hint">{{ 'detail.paymentHelp' | t: { label: paymentLabel() } }}</p>
+                  <ion-input formControlName="amount" type="number" inputmode="numeric" min="1"
+                    [label]="'detail.amountReceived' | t: { label: paymentLabel() }" labelPlacement="stacked" fill="outline"
+                    [errorText]="'detail.amountError' | t" data-field="amount">
+                    <span slot="start" class="rupee">₹</span>
+                  </ion-input>
+                  <ion-select formControlName="mode" [label]="'detail.paymentMode' | t" labelPlacement="stacked" fill="outline" interface="popover" data-field="mode">
+                    @for (m of paymentModes; track m) {
+                      <ion-select-option [value]="m">{{ 'paymentMode.' + m | t }}</ion-select-option>
+                    }
+                  </ion-select>
+                  <ion-input formControlName="reference" [label]="'detail.paymentReference' | t" labelPlacement="stacked" fill="outline"
+                    maxlength="60" [helperText]="'detail.paymentReferenceHelp' | t" data-field="reference"></ion-input>
+                }
+                <ion-textarea formControlName="remarks"
+                  [label]="(dialog() === 'reject' ? 'detail.rejectReason' : 'detail.remarksOptional') | t" labelPlacement="stacked"
+                  fill="outline" [autoGrow]="true" rows="3" [counter]="true" maxlength="1000"
+                  [errorText]="'detail.reasonRequired' | t" data-field="remarks"></ion-textarea>
+                <p class="hint">{{ 'detail.remarksHelp' | t }}</p>
+                <ion-button type="submit" expand="block" [color]="dialog() === 'approve' ? 'success' : 'danger'" [disabled]="saving()" data-test="confirm-decision">
+                  @if (saving()) {
+                    <ion-spinner name="crescent" slot="start"></ion-spinner>
+                  }
+                  {{ (dialog() === 'approve' ? 'detail.confirmApprove' : 'detail.confirmReject') | t }}
+                </ion-button>
+              </form>
+            </ion-content>
+          </ng-template>
+        </ion-modal>
       }
 
       @if (a.history.length) {

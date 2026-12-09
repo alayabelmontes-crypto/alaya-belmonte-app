@@ -24,7 +24,8 @@ function getSettings_() {
   SETTINGS_CACHE_ = {
     approvalRule: values.approvalRule === 'BOTH' ? 'BOTH' : 'ANY',
     autoApproveResidents: values.autoApproveResidents !== 'false',
-    liftPaymentRequired: values.liftPaymentRequired === 'true',
+    liftDeposit: Math.min(100000, Math.max(0, Math.round(Number(values.liftDeposit)) || 0)),
+    detailedEmails: values.detailedEmails !== 'false',
     photoRetentionDays: Math.max(30, Number(values.photoRetentionDays) || 365),
     maxUploadMb: Math.min(2, Math.max(1, Number(values.maxUploadMb) || 2)),
     appUrl: values.appUrl || CONFIG.APP_URL

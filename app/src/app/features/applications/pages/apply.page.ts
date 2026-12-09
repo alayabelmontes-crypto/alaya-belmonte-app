@@ -36,6 +36,7 @@ import { PreparedFile } from '../application.model';
 import { ApplicationsService } from '../applications.service';
 import { FilePrepError, acceptAttribute, prepareFile } from '../file-prep';
 import { FIELD_PATTERNS, FieldSpec, FileSpec, FormType, addDays, formType, todayIst } from '../form-config';
+import { formatRupees } from '../../receipt/receipt';
 import { choosePhotosNative, nativePhotos, takePhotoNative } from '../photo-source';
 import {
   emailValidator,
@@ -103,6 +104,19 @@ export class ApplyPage implements OnDestroy {
   /** Route parameter :type. */
   readonly type = input.required<string>();
   readonly form = computed<FormType | null>(() => formType(this.type()));
+  /** What the resident pays and when (the lift deposit amount comes from the society settings). */
+  readonly paymentNote = computed(() => {
+    const f = this.form();
+    if (!f) return null;
+    const deposit = this.user()?.society?.liftDeposit;
+    if (f.payment === 'setting:liftDeposit') {
+      if (deposit === 0) return null;
+      return deposit
+        ? this.i18n.t('apply.depositNote', { label: f.paymentLabel, amount: formatRupees(deposit) })
+        : this.i18n.t('apply.feeNote', { label: f.paymentLabel });
+    }
+    return f.payment === 'required' ? this.i18n.t('apply.feeNote', { label: f.paymentLabel }) : null;
+  });
   readonly group = signal<FormGroup | null>(null);
   readonly files = signal<Record<string, PreparedFile[]>>({});
   readonly fileErrors = signal<Record<string, string>>({});

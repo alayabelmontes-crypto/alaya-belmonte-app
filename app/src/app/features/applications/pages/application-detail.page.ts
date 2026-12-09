@@ -1,7 +1,9 @@
 import { DatePipe } from '@angular/common';
 import { Component, computed, inject, input, signal } from '@angular/core';
-import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
+import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import {
+  AlertController,
   IonBackButton,
   IonButton,
   IonButtons,
@@ -12,9 +14,11 @@ import {
   IonContent,
   IonHeader,
   IonIcon,
+  IonInput,
   IonItem,
   IonLabel,
   IonList,
+  IonModal,
   IonRefresher,
   IonRefresherContent,
   IonSelect,
@@ -34,14 +38,13 @@ import { I18nService } from '../../../core/i18n/i18n.service';
 import { TranslatePipe } from '../../../core/i18n/translate.pipe';
 import { COMMITTEE_ROLES } from '../../../core/models/role';
 import { SessionStore } from '../../../core/session/session.store';
+import { RupeesPipe } from '../../../shared/rupees.pipe';
 import {
   ApplicationDetail,
   ApplicationFile,
-  DECISIONS,
   DecideRequest,
-  Decision,
-  PAYMENT_STATUSES,
-  PaymentStatus,
+  PAYMENT_MODES,
+  PaymentMode,
   mainStatus,
 } from '../application.model';
 import { ApplicationsService } from '../applications.service';
@@ -54,6 +57,7 @@ import { fieldLabel, formType } from '../form-config';
   imports: [
     DatePipe,
     ReactiveFormsModule,
+    RouterLink,
     IonHeader,
     IonToolbar,
     IonButtons,
@@ -75,8 +79,11 @@ import { fieldLabel, formType } from '../form-config';
     IonSelect,
     IonSelectOption,
     IonTextarea,
+    IonInput,
+    IonModal,
     StatusChipComponent,
     TranslatePipe,
+    RupeesPipe,
   ],
   templateUrl: './application-detail.page.html',
   styleUrl: './application-detail.page.scss',
@@ -88,6 +95,7 @@ export class ApplicationDetailPage implements ViewWillEnter {
   private readonly toasts = inject(ToastController);
   private readonly i18n = inject(I18nService);
   private readonly fb = inject(FormBuilder);
+  private readonly alerts = inject(AlertController);
 
   /** Route parameter :appNo. */
   readonly appNo = input.required<string>();
@@ -95,8 +103,9 @@ export class ApplicationDetailPage implements ViewWillEnter {
   readonly loading = signal(false);
   readonly error = signal<string | null>(null);
   readonly saving = signal(false);
-  readonly decisions = DECISIONS;
-  readonly paymentStatuses = PAYMENT_STATUSES.filter((p) => p !== 'Not Required');
+  readonly paymentModes = PAYMENT_MODES;
+  /** Open decision dialog. */
+  readonly dialog = signal<'approve' | 'reject' | null>(null);
 
   readonly isCommittee = computed(() => COMMITTEE_ROLES.includes(this.session.role() ?? 'resident'));
   readonly backHref = computed(() => (this.isCommittee() ? '/applications' : '/my-applications'));
@@ -108,16 +117,26 @@ export class ApplicationDetailPage implements ViewWillEnter {
     const order = formType(a.type)?.fields.map((f) => f.key) ?? Object.keys(a.fields);
     return order.filter((k) => a.fields[k]).map((k) => ({ label: fieldLabel(a.type, k), value: a.fields[k] }));
   });
+  /** The chairman, secretary or admin can approve or reject (one approval is final). */
   readonly canDecide = computed(() => {
     const c = this.app()?.can;
-    return !!c && (c.chairman || c.secretary || c.payment || c.remarks);
+    return !!c && (c.chairman || c.secretary);
+  });
+  readonly needsPayment = computed(() => {
+    const a = this.app();
+    return !!a && a.paymentApplicable && (a.paymentStatus === 'Pending' || a.paymentStatus === 'Rejected');
+  });
+  readonly paymentLabel = computed(() => formType(this.app()?.type ?? '')?.paymentLabel || this.i18n.t('detail.payment'));
+  readonly hasReceipt = computed(() => {
+    const a = this.app();
+    return !!a && a.finalStatus === 'Approved' && !!formType(a.type)?.receipt;
   });
 
-  readonly decideForm = this.fb.nonNullable.group({
-    chairmanDecision: ['Pending' as Decision],
-    secretaryDecision: ['Pending' as Decision],
-    paymentStatus: ['Pending' as PaymentStatus],
-    remarks: [''],
+  readonly decisionForm = this.fb.group({
+    amount: this.fb.control<number | null>(null),
+    mode: this.fb.nonNullable.control<PaymentMode>('Cash'),
+    reference: this.fb.nonNullable.control('', [Validators.maxLength(60)]),
+    remarks: this.fb.nonNullable.control('', [Validators.maxLength(1000)]),
   });
 
   ionViewWillEnter(): void {
@@ -143,12 +162,6 @@ export class ApplicationDetailPage implements ViewWillEnter {
 
   private setApp(app: ApplicationDetail): void {
     this.app.set(app);
-    this.decideForm.reset({
-      chairmanDecision: (app.chairmanDecision as Decision) || 'Pending',
-      secretaryDecision: (app.secretaryDecision as Decision) || 'Pending',
-      paymentStatus: (app.paymentStatus as PaymentStatus) || 'Pending',
-      remarks: app.remarks || '',
-    });
   }
 
   fileLabel(file: ApplicationFile): string {
@@ -164,22 +177,60 @@ export class ApplicationDetailPage implements ViewWillEnter {
     await modal.present();
   }
 
-  async saveDecision(): Promise<void> {
+  /** Opens the approve or reject dialog. Approving asks for the payment received when it is still due. */
+  openDecision(kind: 'approve' | 'reject'): void {
     const a = this.app();
-    if (!a || this.saving()) return;
-    const v = this.decideForm.getRawValue();
-    const req: DecideRequest = { appNo: a.appNo };
-    if (a.can.chairman && v.chairmanDecision !== a.chairmanDecision) req.chairmanDecision = v.chairmanDecision;
-    if (a.can.secretary && v.secretaryDecision !== a.secretaryDecision) req.secretaryDecision = v.secretaryDecision;
-    if (a.can.payment && v.paymentStatus !== a.paymentStatus) req.paymentStatus = v.paymentStatus;
-    if (a.can.remarks && v.remarks.trim() !== (a.remarks || '')) req.remarks = v.remarks.trim();
-    if (Object.keys(req).length === 1) {
-      await this.toast(this.i18n.t('detail.nothingChanged'), 'medium');
+    if (!a) return;
+    const f = this.decisionForm.controls;
+    // A rejection always needs a fresh reason; an approval starts from the current remarks.
+    this.decisionForm.reset({ amount: a.paymentDue ?? null, mode: 'Cash', reference: '', remarks: kind === 'reject' ? '' : a.remarks || '' });
+    f.amount.setValidators(
+      kind === 'approve' && this.needsPayment() ? [Validators.required, Validators.min(1), Validators.max(1000000), Validators.pattern(/^\d+$/)] : [],
+    );
+    f.remarks.setValidators(kind === 'reject' ? [Validators.required, Validators.maxLength(1000)] : [Validators.maxLength(1000)]);
+    f.amount.updateValueAndValidity();
+    f.remarks.updateValueAndValidity();
+    this.dialog.set(kind);
+  }
+
+  async submitDecision(): Promise<void> {
+    const a = this.app();
+    const kind = this.dialog();
+    if (!a || !kind || this.saving()) return;
+    if (this.decisionForm.invalid) {
+      this.decisionForm.markAllAsTouched();
       return;
     }
+    const v = this.decisionForm.getRawValue();
+    const req: DecideRequest = { appNo: a.appNo, decision: kind === 'approve' ? 'Approved' : 'Rejected' };
+    if (kind === 'approve' && this.needsPayment()) {
+      req.payment = { amount: Number(v.amount), mode: v.mode, reference: v.reference.trim() };
+    }
+    if (v.remarks.trim() !== (a.remarks || '')) req.remarks = v.remarks.trim();
+    if (await this.send(req)) this.dialog.set(null);
+  }
+
+  /** Re-opens a decided application (back to Pending). A lift permit is cancelled until it is approved again. */
+  async reopen(): Promise<void> {
+    const a = this.app();
+    if (!a) return;
+    const alert = await this.alerts.create({
+      header: this.i18n.t('detail.reopenTitle'),
+      message: this.i18n.t(a.permit ? 'detail.reopenPermit' : 'detail.reopenMessage'),
+      buttons: [
+        { text: this.i18n.t('common.cancel'), role: 'cancel' },
+        { text: this.i18n.t('detail.reopen'), role: 'confirm' },
+      ],
+    });
+    await alert.present();
+    const { role } = await alert.onDidDismiss();
+    if (role === 'confirm') await this.send({ appNo: a.appNo, decision: 'Pending' });
+  }
+
+  private async send(req: DecideRequest): Promise<boolean> {
+    const before = this.app()?.finalStatus;
     this.saving.set(true);
     try {
-      const before = a.finalStatus;
       const updated = await this.apps.decide(req);
       this.setApp(updated);
       const changed = before !== updated.finalStatus;
@@ -187,8 +238,10 @@ export class ApplicationDetailPage implements ViewWillEnter {
         changed ? this.i18n.t('detail.savedStatus', { status: this.i18n.t('status.' + updated.finalStatus) }) : this.i18n.t('common.saved'),
         'success',
       );
+      return true;
     } catch (err) {
       await this.toast(err instanceof ApiRequestError ? err.message : this.i18n.t('error.generic'), 'danger');
+      return false;
     } finally {
       this.saving.set(false);
     }

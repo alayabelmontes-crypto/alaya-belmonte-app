@@ -16,6 +16,8 @@ export interface SessionUser {
   testRole: Role | null;
   status: UserStatus;
   profileComplete: boolean;
+  /** Society settings the app needs (lift deposit in rupees; 0 = none). */
+  society?: { liftDeposit: number };
 }
 
 /** A user as the admin screen sees them. */

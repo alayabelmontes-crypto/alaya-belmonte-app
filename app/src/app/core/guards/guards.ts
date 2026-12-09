@@ -2,16 +2,22 @@ import { inject } from '@angular/core';
 import { CanActivateFn, Router } from '@angular/router';
 import { Role } from '../models/role';
 import { SessionStore } from '../session/session.store';
+import { rememberReturnUrl } from './return-url';
 
-/** Requires a signed-in AND approved user. Pending/blocked users go to /pending. */
-export const authGuard: CanActivateFn = () => {
+/**
+ * Requires a signed-in AND approved user. Pending/blocked users go to /pending.
+ * The page asked for is remembered, so a link from an email opens after sign-in.
+ */
+export const authGuard: CanActivateFn = (_route, state) => {
   const session = inject(SessionStore);
   const router = inject(Router);
   const user = session.user();
   if (!user) {
+    rememberReturnUrl(state.url);
     return router.parseUrl('/login');
   }
   if (user.status !== 'approved') {
+    rememberReturnUrl(state.url);
     return router.parseUrl('/pending');
   }
   return true;

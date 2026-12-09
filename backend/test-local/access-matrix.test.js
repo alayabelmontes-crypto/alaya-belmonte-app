@@ -30,6 +30,7 @@ const MATRIX = {
   downloadFile:          [A,       A,       A,        D,         D,       A,     D,      D],
   supervisorList:        [D,       D,       D,        A,         D,       A,     D,      D],
   updateSticker:         [D,       D,       D,        A,         D,       A,     D,      D],
+  verifyPermit:          [D,       D,       D,        D,         A,       A,     D,      D],
 };
 const SUBJECTS = ['resident', 'chairman', 'secretary', 'supervisor', 'security', 'admin', 'pending', 'blocked'];
 
@@ -45,6 +46,7 @@ function sampleData(action, env, ctx = {}) {
     case 'getFileToken': return { fileId: ctx.fileId };
     case 'downloadFile': return { token: ctx.fileToken || 'not.valid' };
     case 'supervisorList': return {};
+    case 'verifyPermit': return { code: 'AB-00001' };
     case 'updateSticker': return { appNo: ctx.appNo, stickerStatus: 'Issued', remarks: 'Given at gate' };
     case 'registerProfile': return { name: 'Some Person', mobile: '9876543210', flatNo: 'A-101' };
     case 'switchTestRole': return { role: 'resident' };

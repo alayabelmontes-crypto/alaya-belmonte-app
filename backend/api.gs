@@ -142,6 +142,8 @@ function actionTable_() {
         chairmanDecision: { type: 'string', enumValues: DECISIONS },
         secretaryDecision: { type: 'string', enumValues: DECISIONS },
         paymentStatus: { type: 'string', enumValues: PAYMENT_STATUSES },
+        decision: { type: 'string', enumValues: DECISIONS },
+        payment: { type: 'object', maxKeys: 3 },
         remarks: { type: 'string', max: 1000, label: 'Remarks' }
       },
       handler: decide_
@@ -155,6 +157,13 @@ function actionTable_() {
       roles: ['resident', 'chairman', 'secretary', 'admin'],
       schema: { token: { type: 'string', required: true, max: 400, trim: false } },
       handler: downloadFile_
+    },
+
+    /* Security: check a lift permit (scanned QR code or typed application number). */
+    verifyPermit: {
+      roles: ['security', 'admin'],
+      schema: { code: { type: 'string', required: true, max: 200, label: 'Permit code' } },
+      handler: verifyPermit_
     },
 
     /* Supervisor: approved vehicle stickers only (flat and vehicle details). */

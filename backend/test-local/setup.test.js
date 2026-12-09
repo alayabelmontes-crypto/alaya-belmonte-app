@@ -57,7 +57,8 @@ test('setupSheets creates every tab with headers, frozen row, default settings',
   assert.deepEqual(Object.fromEntries(settings), {
     approvalRule: 'ANY',
     autoApproveResidents: 'true',
-    liftPaymentRequired: 'false',
+    liftDeposit: '3000',
+    detailedEmails: 'true',
     photoRetentionDays: '365',
     maxUploadMb: '2',
     appUrl: '',
@@ -70,7 +71,7 @@ test('setupSheets is idempotent and keeps changed settings', () => {
   const settings = gas.SpreadsheetApp.openById(id).getSheetByName('Settings');
   settings._rows[1][1] = 'BOTH';
   assert.equal(ctx.setupSheets(), id);
-  assert.equal(settings._rows.length, 1 + 6);
+  assert.equal(settings._rows.length, 1 + 7);
   assert.equal(settings._rows[1][1], 'BOTH');
 });
 
