@@ -55,6 +55,10 @@ The full setup with Google, Apps Script and deployment is in [docs/SETUP.md](doc
 - **Laptop/desktop** (screen at least 1200 px wide, with a mouse or trackpad): a sidebar menu.
 - **Phones and all tablets**: bottom tabs. Items that do not fit go under **More**.
 
+## Contact
+
+Society account: **alayabelmontes@gmail.com** (owner of the Google, GitHub and Cloudflare accounts used by this app).
+
 ## Licence
 
 [MIT](LICENSE)

@@ -4,7 +4,7 @@ This document explains, honestly, what the app protects against and what it does
 
 ## Reporting a problem
 
-If you find a security problem, do **not** open a public GitHub issue. Email the society account (see the repository's GitHub profile) with the details. You can also use GitHub's **Report a vulnerability** button (Security tab) on the repository.
+If you find a security problem, do **not** open a public GitHub issue. Email the society account, **alayabelmontes@gmail.com**, with the details. You can also use GitHub's **Report a vulnerability** button (Security tab) on the repository.
 
 ## How data is stored
 

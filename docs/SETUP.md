@@ -1,6 +1,6 @@
 # Setup guide
 
-This guide sets up the app from nothing. Everything is free. Do every step while signed in as the **society Google account** (for example `alayabelmonte.society@gmail.com`), never a personal account.
+This guide sets up the app from nothing. Everything is free. Do every step while signed in as the **society Google account, `alayabelmontes@gmail.com`**, never a personal account. The account that runs `setupAll` becomes the owner of the data and the first admin of the app.
 
 > This guide grows with each build phase. Steps marked *(Phase N)* are needed only once that phase is delivered.
 
