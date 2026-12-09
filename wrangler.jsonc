@@ -1,0 +1,11 @@
+// Cloudflare Workers (static assets) configuration for hosting the web app.
+// Build first: cd app && npm ci && npm run build:prod
+{
+  "name": "alaya-belmonte-app",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./app/dist/app/browser",
+    // Angular routes such as /admin/users are served by index.html.
+    "not_found_handling": "single-page-application"
+  }
+}
