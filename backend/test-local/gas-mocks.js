@@ -94,6 +94,7 @@ function createGas() {
   const fetches = [];
   const cache = new Map();
   const triggers = [];
+  const mails = [];
   let seq = 0;
 
   function newSpreadsheet(name) {
@@ -133,7 +134,12 @@ function createGas() {
       base64Decode: (s) => toSigned(Buffer.from(s, 'base64')),
       base64EncodeWebSafe: (value) => toBuffer(value).toString('base64').replace(/\+/g, '-').replace(/\//g, '_'),
       base64DecodeWebSafe: (s) => toSigned(Buffer.from(s.replace(/-/g, '+').replace(/_/g, '/'), 'base64')),
-      newBlob: (data) => ({ getDataAsString: () => toBuffer(data).toString('utf8'), getBytes: () => toSigned(toBuffer(data)) }),
+      newBlob: (data, contentType, name) => ({
+        getDataAsString: () => toBuffer(data).toString('utf8'),
+        getBytes: () => toSigned(toBuffer(data)),
+        getContentType: () => contentType || null,
+        getName: () => name || null,
+      }),
     },
     SpreadsheetApp: {
       create: (name) => newSpreadsheet(name),
@@ -148,6 +154,19 @@ function createGas() {
       createFolder(name) {
         const id = 'folder_' + ++seq;
         const f = createDriveItem(id, name);
+        f.createFile = (blob) => {
+          const fid = 'file_' + ++seq;
+          const file = createDriveItem(fid, blob.getName());
+          let content = blob.getDataAsString();
+          file._trashed = false;
+          file._parent = id;
+          file.getBlob = () => gas.Utilities.newBlob(content, blob.getContentType(), blob.getName());
+          file.setContent = (c) => { content = String(c); return file; };
+          file.setTrashed = (t) => { file._trashed = !!t; return file; };
+          file._content = () => content;
+          driveItems.set(fid, file);
+          return file;
+        };
         driveItems.set(id, f);
         return f;
       },
@@ -213,6 +232,14 @@ function createGas() {
         return builder;
       },
     },
+    MailApp: {
+      getRemainingDailyQuota: () => gas.__mailQuota,
+      sendEmail(message) {
+        if (gas.__mailQuota < 1) throw new Error('Service invoked too many times for one day: email.');
+        gas.__mailQuota -= 1;
+        mails.push(message);
+      },
+    },
     Session: { getEffectiveUser: () => ({ getEmail: () => gas.__ownerEmail }) },
     Logger: { log: (...a) => logs.push(a.join(' ')) },
     console: {
@@ -229,6 +256,8 @@ function createGas() {
     __fetches: fetches,
     __cache: cache,
     __triggers: triggers,
+    __mails: mails,
+    __mailQuota: 100,
     __ownerEmail: 'owner@example.invalid',
     __fetchHandler: () => ({ code: 500, body: 'no handler' }),
   };

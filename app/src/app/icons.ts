@@ -15,11 +15,29 @@ import {
   logOutOutline,
   personCircleOutline,
   shieldCheckmarkOutline,
+  attachOutline,
+  cameraOutline,
+  carOutline,
+  constructOutline,
+  documentTextOutline,
+  fileTrayFullOutline,
+  imageOutline,
+  imagesOutline,
+  swapVerticalOutline,
 } from 'ionicons/icons';
 
 /** Registers only the icons the app uses (keeps the bundle small). */
 export function registerIcons(): void {
   addIcons({
+    'attach-outline': attachOutline,
+    'camera-outline': cameraOutline,
+    'car-outline': carOutline,
+    'construct-outline': constructOutline,
+    'document-text-outline': documentTextOutline,
+    'file-tray-full-outline': fileTrayFullOutline,
+    'image-outline': imageOutline,
+    'images-outline': imagesOutline,
+    'swap-vertical-outline': swapVerticalOutline,
     'add-circle-outline': addCircleOutline,
     'alert-circle-outline': alertCircleOutline,
     'checkmark-circle-outline': checkmarkCircleOutline,

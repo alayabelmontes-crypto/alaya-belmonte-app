@@ -1,0 +1,78 @@
+import config from './form-config.json';
+
+/**
+ * Typed access to form-config.json, the single definition of every
+ * application form. The backend validates against a generated copy of the
+ * same file (scripts/gen-forms.js), so the app and server always agree.
+ */
+
+export type FieldType = 'select' | 'textarea' | 'text' | 'date' | 'mobile' | 'vehicleNo' | 'personName';
+export type FileKind = 'image' | 'pdf';
+
+export interface FieldSpec {
+  key: string;
+  label: string;
+  type: FieldType;
+  required: boolean;
+  options?: string[];
+  maxLength?: number;
+  minDaysFromToday?: number;
+  after?: string;
+  notBefore?: string;
+  hint?: string;
+}
+
+export interface FileSpec {
+  key: string;
+  label: string;
+  accept: FileKind[];
+  required: boolean;
+  max: number;
+}
+
+export interface FormType {
+  label: string;
+  description: string;
+  icon: string;
+  workflow: 'approval' | 'issue';
+  payment: 'required' | 'notRequired' | 'setting:liftPaymentRequired';
+  fields: FieldSpec[];
+  files: FileSpec[];
+}
+
+export interface FormConfig {
+  version: number;
+  limits: { filesPerApplication: number; imageMaxKb: number; pdfMaxMb: number };
+  types: Record<string, FormType>;
+}
+
+export const FORM_CONFIG = config as FormConfig;
+
+export const APPLICATION_TYPES = Object.keys(FORM_CONFIG.types);
+
+export function formType(type: string): FormType | null {
+  return Object.prototype.hasOwnProperty.call(FORM_CONFIG.types, type) ? FORM_CONFIG.types[type] : null;
+}
+
+/** Label of a field, for showing stored values on the detail screen. */
+export function fieldLabel(type: string, key: string): string {
+  return formType(type)?.fields.find((f) => f.key === key)?.label ?? key;
+}
+
+/** Same patterns the server uses. */
+export const FIELD_PATTERNS: Partial<Record<FieldType, RegExp>> = {
+  mobile: /^[6-9][0-9]{9}$/,
+  vehicleNo: /^[A-Za-z]{2}[\s-]?[0-9]{1,2}[\s-]?[A-Za-z]{0,3}[\s-]?[0-9]{1,4}$/,
+  personName: /^[\p{L}\p{M}][\p{L}\p{M} .'-]{1,79}$/u,
+};
+
+/** Today's date in India as yyyy-MM-dd (the server uses the same rule). */
+export function todayIst(now: number = Date.now()): string {
+  return new Date(now + 330 * 60 * 1000).toISOString().slice(0, 10);
+}
+
+export function addDays(isoDate: string, days: number): string {
+  const d = new Date(isoDate + 'T00:00:00Z');
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}

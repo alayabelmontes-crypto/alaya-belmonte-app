@@ -31,10 +31,13 @@
     "@angular/platform-browser": "^20.3.0",
     "@angular/router": "^20.3.0",
     "@capacitor/app": "^8.1.2",
+    "@capacitor/camera": "^8.2.7",
     "@capacitor/core": "^8.6.3",
     "@capacitor/preferences": "^8.0.1",
     "@ionic/angular": "^8.8.21",
+    "browser-image-compression": "^2.0.2",
     "ionicons": "^8.1.1",
+    "pdfjs-dist": "^6.5.438",
     "rxjs": "~7.8.0",
     "tslib": "^2.3.0",
     "zone.js": "~0.15.0"

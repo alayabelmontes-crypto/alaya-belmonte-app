@@ -1,0 +1,116 @@
+.intro {
+  font-size: 1.05rem;
+  margin-top: 0;
+}
+
+.flat {
+  color: var(--ion-color-medium-shade);
+  font-weight: 600;
+}
+
+.field {
+  margin-top: 16px;
+}
+
+.field-error {
+  margin: 4px 0 0;
+}
+
+.error {
+  color: var(--ion-color-danger);
+  font-weight: 500;
+}
+
+.files {
+  margin: 24px 0 8px;
+
+  h2 {
+    font-size: 1.05rem;
+    margin: 0 0 4px;
+    color: var(--ion-color-primary);
+  }
+}
+
+.hint,
+.privacy {
+  color: var(--ion-color-medium-shade);
+  font-size: 0.95rem;
+  margin: 4px 0;
+}
+
+.privacy {
+  margin: 20px 0 8px;
+}
+
+.file-list {
+  list-style: none;
+  padding: 0;
+  margin: 8px 0;
+
+  li {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 6px 0;
+    border-bottom: 1px solid var(--ion-color-light-shade);
+  }
+
+  img.thumb,
+  ion-icon {
+    width: 56px;
+    height: 56px;
+    min-width: 56px;
+    max-width: 56px;
+    object-fit: cover;
+    border-radius: 6px;
+    flex: none;
+  }
+
+  ion-icon {
+    color: var(--ion-color-secondary);
+  }
+
+  .name {
+    flex: 1;
+    word-break: break-word;
+  }
+}
+
+.file-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+/* A file input styled as an outline button (keyboard accessible: the input is focusable). */
+.file-button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 16px;
+  border: 2px solid var(--ion-color-primary);
+  border-radius: 6px;
+  color: var(--ion-color-primary);
+  font-weight: 600;
+  cursor: pointer;
+
+  input {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    cursor: pointer;
+  }
+
+  &:focus-within {
+    outline: 3px solid #2f75b5;
+    outline-offset: 2px;
+  }
+
+  &.disabled {
+    opacity: 0.5;
+    pointer-events: none;
+  }
+}

@@ -1,0 +1,116 @@
+export type Decision = 'Pending' | 'Approved' | 'Rejected';
+export type PaymentStatus = 'Pending' | 'Verified' | 'Rejected' | 'Not Required';
+
+export const DECISIONS: readonly Decision[] = ['Pending', 'Approved', 'Rejected'];
+export const PAYMENT_STATUSES: readonly PaymentStatus[] = ['Pending', 'Verified', 'Rejected', 'Not Required'];
+export const LIST_STATUSES = ['Pending', 'Approved', 'Rejected', 'In Progress', 'Resolved', 'Not Resolved'] as const;
+
+export interface ApplicationSummary {
+  appNo: string;
+  type: string;
+  createdAt: string;
+  updatedAt?: string;
+  finalStatus?: string;
+  chairmanDecision?: string;
+  secretaryDecision?: string;
+  paymentStatus?: string;
+  issueStatus?: string;
+  stickerStatus?: string;
+  permitStatus?: string;
+  applicantName?: string;
+  flatNo?: string;
+  tampered?: boolean;
+}
+
+export interface ApplicationFile {
+  id: string;
+  fieldKey: string;
+  name: string;
+  mimeType: string;
+  sizeBytes: number;
+  deleted: boolean;
+}
+
+export interface HistoryEntry {
+  ts: string;
+  role: string;
+  by: string;
+  action: string;
+  note: string;
+}
+
+export interface ApplicationDetail extends ApplicationSummary {
+  applicant: { name: string; email: string; mobile: string; flatNo: string };
+  fields: Record<string, string>;
+  remarks: string;
+  feedback: string;
+  closedAt: string;
+  daysTaken: string;
+  history: HistoryEntry[];
+  files: ApplicationFile[];
+  paymentApplicable: boolean;
+  can: { chairman: boolean; secretary: boolean; payment: boolean; remarks: boolean };
+}
+
+export interface ListFilters {
+  type?: string;
+  status?: string;
+  flatNo?: string;
+  appNo?: string;
+  from?: string;
+  to?: string;
+  page?: number;
+  pageSize?: number;
+}
+
+export interface ListResult {
+  items: ApplicationSummary[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+export interface DecideRequest {
+  appNo: string;
+  chairmanDecision?: Decision;
+  secretaryDecision?: Decision;
+  paymentStatus?: PaymentStatus;
+  remarks?: string;
+}
+
+/** A document ready to upload (already compressed). */
+export interface PreparedFile {
+  name: string;
+  mimeType: string;
+  dataBase64: string;
+  sizeBytes: number;
+  /** Object URL for a thumbnail (images only); revoke when removed. */
+  previewUrl?: string;
+}
+
+/** The colour of a status chip. */
+export function statusColor(status: string | undefined): string {
+  switch (status) {
+    case 'Approved':
+    case 'Resolved':
+    case 'Verified':
+    case 'Issued':
+    case 'Active':
+      return 'success';
+    case 'Rejected':
+    case 'Not Resolved':
+    case 'Cancelled':
+      return 'danger';
+    case 'In Progress':
+      return 'secondary';
+    case 'Pending':
+      return 'warning';
+    default:
+      return 'medium';
+  }
+}
+
+/** The status a resident cares about: final status, or issue status for complaints. */
+export function mainStatus(a: ApplicationSummary): string {
+  return a.finalStatus || a.issueStatus || 'Pending';
+}

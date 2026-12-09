@@ -1,0 +1,198 @@
+<ion-header>
+  <ion-toolbar>
+    <ion-buttons slot="start">
+      <ion-back-button defaultHref="/home"></ion-back-button>
+    </ion-buttons>
+    <ion-title>{{ form()?.label ?? ('apply.unknown' | t) }}</ion-title>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content class="ion-padding">
+  <main class="page-narrow">
+    @if (!form()) {
+      <ion-card>
+        <ion-card-content>
+          <p>{{ 'apply.unknown' | t }}</p>
+          <ion-button routerLink="/home">{{ 'notFound.home' | t }}</ion-button>
+        </ion-card-content>
+      </ion-card>
+    } @else if (!user()?.flatNo) {
+      <ion-card>
+        <ion-card-content>
+          <p class="error" role="alert">{{ 'apply.noFlat' | t }}</p>
+        </ion-card-content>
+      </ion-card>
+    } @else if (group(); as g) {
+      <p class="intro">{{ form()!.description }}</p>
+      <p class="flat">{{ 'apply.forFlat' | t: { flat: user()!.flatNo } }}</p>
+
+      <form [formGroup]="g" (ngSubmit)="submit()" novalidate>
+        <div class="fields">
+          @for (f of form()!.fields; track f.key) {
+            <div class="field" [attr.data-field]="f.key">
+              @switch (f.type) {
+                @case ('select') {
+                  <ion-select
+                    [formControlName]="f.key"
+                    [label]="label(type(), f) + (f.required ? ' *' : '')"
+                    labelPlacement="stacked"
+                    fill="outline"
+                    interface="action-sheet"
+                    [placeholder]="'apply.choose' | t"
+                    [cancelText]="'common.cancel' | t"
+                  >
+                    @for (o of f.options; track o) {
+                      <ion-select-option [value]="o">{{ o }}</ion-select-option>
+                    }
+                  </ion-select>
+                }
+                @case ('textarea') {
+                  <ion-textarea
+                    [formControlName]="f.key"
+                    [label]="label(type(), f) + (f.required ? ' *' : '')"
+                    labelPlacement="stacked"
+                    fill="outline"
+                    [autoGrow]="true"
+                    rows="4"
+                    [counter]="true"
+                    [maxlength]="f.maxLength ?? 1000"
+                  ></ion-textarea>
+                }
+                @case ('date') {
+                  <ion-input
+                    type="date"
+                    [formControlName]="f.key"
+                    [label]="label(type(), f) + (f.required ? ' *' : '')"
+                    labelPlacement="stacked"
+                    fill="outline"
+                    [min]="minDate(f)"
+                  ></ion-input>
+                }
+                @case ('mobile') {
+                  <ion-input
+                    type="tel"
+                    inputmode="numeric"
+                    autocomplete="off"
+                    [formControlName]="f.key"
+                    [label]="label(type(), f) + (f.required ? ' *' : '')"
+                    labelPlacement="stacked"
+                    fill="outline"
+                    maxlength="10"
+                    [helperText]="'apply.hint.mobile' | t"
+                  ></ion-input>
+                }
+                @case ('vehicleNo') {
+                  <ion-input
+                    autocapitalize="characters"
+                    autocomplete="off"
+                    [formControlName]="f.key"
+                    [label]="label(type(), f) + (f.required ? ' *' : '')"
+                    labelPlacement="stacked"
+                    fill="outline"
+                    maxlength="15"
+                    [helperText]="'apply.hint.vehicleNo' | t"
+                  ></ion-input>
+                }
+                @default {
+                  <ion-input
+                    autocomplete="off"
+                    [formControlName]="f.key"
+                    [label]="label(type(), f) + (f.required ? ' *' : '')"
+                    labelPlacement="stacked"
+                    fill="outline"
+                    [maxlength]="f.maxLength ?? 200"
+                  ></ion-input>
+                }
+              }
+            </div>
+            @if (fieldError(f); as msg) {
+              <p class="error field-error" role="alert">{{ msg }}</p>
+            }
+          }
+        </div>
+
+        @for (spec of form()!.files; track spec.key) {
+          <section class="files" [attr.aria-labelledby]="'files-' + spec.key">
+            <h2 [id]="'files-' + spec.key">{{ label(type(), spec) }}{{ spec.required ? ' *' : '' }}</h2>
+            <p class="hint">
+              {{ (spec.accept.includes('pdf') ? 'apply.file.hintPdf' : 'apply.file.hintPhoto') | t: { max: spec.max } }}
+            </p>
+
+            @if (filesFor(spec.key).length) {
+              <ul class="file-list">
+                @for (file of filesFor(spec.key); track $index) {
+                  <li>
+                    @if (file.previewUrl) {
+                      <img class="thumb" [src]="file.previewUrl" alt="" width="56" height="56" />
+                    } @else {
+                      <ion-icon name="document-text-outline" aria-hidden="true"></ion-icon>
+                    }
+                    <span class="name">{{ file.name }} <small>({{ sizeLabel(file.sizeBytes) }})</small></span>
+                    <ion-button fill="clear" color="danger" (click)="removeFile(spec, $index)" [disabled]="submitting()">
+                      {{ 'apply.file.remove' | t }}
+                    </ion-button>
+                  </li>
+                }
+              </ul>
+            }
+
+            @if (filesFor(spec.key).length < spec.max) {
+              <div class="file-actions">
+                @if (native && spec.accept.includes('image')) {
+                  <ion-button fill="outline" (click)="takePhoto(spec)" [disabled]="!!preparing() || submitting()">
+                    <ion-icon slot="start" name="camera-outline" aria-hidden="true"></ion-icon>
+                    {{ 'apply.file.camera' | t }}
+                  </ion-button>
+                  <ion-button fill="outline" (click)="chooseFromGallery(spec)" [disabled]="!!preparing() || submitting()">
+                    <ion-icon slot="start" name="images-outline" aria-hidden="true"></ion-icon>
+                    {{ 'apply.file.gallery' | t }}
+                  </ion-button>
+                }
+                @if (!native || spec.accept.includes('pdf')) {
+                  <label class="file-button" [class.disabled]="!!preparing() || submitting()">
+                    <input
+                      type="file"
+                      [accept]="accept(spec)"
+                      [multiple]="spec.max > 1"
+                      [disabled]="!!preparing() || submitting()"
+                      (change)="onFilesChosen(spec, $event)"
+                    />
+                    <ion-icon name="attach-outline" aria-hidden="true"></ion-icon>
+                    {{ (spec.accept.includes('pdf') ? 'apply.file.choose' : 'apply.file.choosePhoto') | t }}
+                  </label>
+                }
+              </div>
+            }
+            @if (preparing() === spec.key) {
+              <p class="hint"><ion-spinner name="dots"></ion-spinner> {{ 'apply.file.preparing' | t }}</p>
+            }
+            @if (fileErrors()[spec.key]; as msg) {
+              <p class="error" role="alert">{{ msg }}</p>
+            }
+          </section>
+        }
+
+        @if (error()) {
+          <p class="error submit-error" role="alert">{{ error() }}</p>
+        }
+        <p class="privacy">{{ 'apply.privacy' | t }}</p>
+        <ion-button type="submit" expand="block" size="large" [disabled]="submitting() || !!preparing()">
+          @if (submitting()) {
+            <ion-spinner name="crescent" slot="start"></ion-spinner>
+            @if (progress(); as p) {
+              @if (p.done < p.total) {
+                {{ 'apply.uploading' | t: { done: p.done + 1, total: p.total } }}
+              } @else {
+                {{ 'apply.sending' | t }}
+              }
+            } @else {
+              {{ 'apply.sending' | t }}
+            }
+          } @else {
+            {{ 'apply.submit' | t }}
+          }
+        </ion-button>
+      </form>
+    }
+  </main>
+</ion-content>

@@ -1,0 +1,101 @@
+import { Injectable, inject } from '@angular/core';
+
+import { ApiService } from '../../core/api/api.service';
+import {
+  ApplicationDetail,
+  ApplicationSummary,
+  DecideRequest,
+  ListFilters,
+  ListResult,
+  PreparedFile,
+} from './application.model';
+
+export interface SubmitProgress {
+  /** Files uploaded so far, and in total. */
+  done: number;
+  total: number;
+}
+
+/** Applications API. The server checks every permission again. */
+@Injectable({ providedIn: 'root' })
+export class ApplicationsService {
+  private readonly api = inject(ApiService);
+
+  /**
+   * Uploads each document (staged to this user on the server), then submits
+   * the form with the file ids. Returns the new application number.
+   */
+  async submit(
+    type: string,
+    fields: Record<string, string>,
+    files: Record<string, PreparedFile[]>,
+    onProgress?: (p: SubmitProgress) => void,
+  ): Promise<ApplicationDetail & { appNo: string }> {
+    const total = Object.values(files).reduce((n, list) => n + list.length, 0);
+    let done = 0;
+    onProgress?.({ done, total });
+    const ids: Record<string, string[]> = {};
+    for (const [fieldKey, list] of Object.entries(files)) {
+      if (list.length === 0) {
+        continue;
+      }
+      ids[fieldKey] = [];
+      for (const file of list) {
+        const res = await this.api.call<{ fileId: string }>('uploadFile', {
+          type,
+          fieldKey,
+          mimeType: file.mimeType,
+          fileName: file.name.slice(0, 120),
+          dataBase64: file.dataBase64,
+        });
+        ids[fieldKey].push(res.fileId);
+        done++;
+        onProgress?.({ done, total });
+      }
+    }
+    const res = await this.api.call<{ appNo: string; application: ApplicationDetail }>('submitApplication', {
+      type,
+      fields,
+      files: ids,
+    });
+    return { ...res.application, appNo: res.appNo };
+  }
+
+  async mine(): Promise<ApplicationSummary[]> {
+    return (await this.api.call<{ applications: ApplicationSummary[] }>('myApplications')).applications;
+  }
+
+  get(appNo: string): Promise<ApplicationDetail> {
+    return this.api.call<ApplicationDetail>('getApplication', { appNo });
+  }
+
+  list(filters: ListFilters): Promise<ListResult> {
+    const clean: Record<string, string | number> = {};
+    for (const [k, v] of Object.entries(filters)) {
+      if (v !== undefined && v !== null && v !== '') {
+        clean[k] = typeof v === 'string' ? v.trim() : v;
+      }
+    }
+    return this.api.call<ListResult>('listApplications', clean);
+  }
+
+  decide(request: DecideRequest): Promise<ApplicationDetail> {
+    return this.api.call<ApplicationDetail>('decide', request);
+  }
+
+  /** Gets a one-time token and downloads the decrypted document as a Blob. */
+  async openFile(fileId: string): Promise<{ blob: Blob; name: string; mimeType: string }> {
+    const { token } = await this.api.call<{ token: string }>('getFileToken', { fileId });
+    const file = await this.api.call<{ mimeType: string; name: string; dataBase64: string }>('downloadFile', { token });
+    return { blob: base64ToBlob(file.dataBase64, file.mimeType), name: file.name, mimeType: file.mimeType };
+  }
+}
+
+export function base64ToBlob(base64: string, mimeType: string): Blob {
+  const binary = atob(base64);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return new Blob([bytes], { type: mimeType });
+}

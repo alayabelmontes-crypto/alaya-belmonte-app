@@ -139,6 +139,8 @@ Put the `/exec` address in `apiUrl` in both `app/src/environments/environment*.t
    - **Add user by email:** pre-approve someone with a role (for example the security guard's or chairman's Gmail) before they ever sign in.
    - **Transfer admin:** make another Google account an admin in one step, for example the society account. You can choose to remove your own access at the same time.
 3. **Account → Test as role:** while you are the only user, see the app as a resident, chairman, secretary, supervisor or security guard. Switch back to **Admin** when done.
+4. **To test applications as a resident with the admin account:** first give your own account a flat number (**Users** → your name → **Flat** → **Save**; an admin may change only their own flat number, nothing else). Then **Test as role → Resident**, apply from **Home**, switch to **Chairman** or **Admin** and decide on it under **Applications**.
+5. The daily clean-up job for old documents (`runRetention`) creates its own trigger the first time someone uploads a file. You can see it under **Triggers** in the Apps Script editor.
 
 ## 7. Run the app locally
 
@@ -171,8 +173,9 @@ In the repository, open **Settings → Code security** and turn on:
 | Apps Script triggers | 90 minutes per day in total | The daily retention job is short |
 | Simultaneous executions | 30 at a time | Enough for a single society |
 | URL Fetch | 20,000 calls per day | One call per login (token check) |
-| Email (MailApp) | about 100 recipients per day | Emails go only on status changes; the app also shows status in-app |
+| Email (MailApp) | about 100 recipients per day | One email per final-status change (and one to the supervisor per approved sticker). If the daily limit is used up, the change is still saved, the email is skipped and it is sent on the next change; the status is always visible in the app |
 | Script Properties | 500 KB in total | Keys and settings use under 2 KB |
 | Google Sheets | 10 million cells per spreadsheet | Many years of applications |
 | Google Drive | 15 GB shared with Gmail | Photos are compressed to 300 KB or less; a retention job removes old files |
-| Request size | Apps Script accepts about 50 MB, the API allows 4 MB | Enough for a 2 MB PDF in base64 |
+| Request size | Apps Script accepts about 50 MB, the API allows 4 MB | Enough for a 2 MB PDF in base64. Each document is uploaded in its own request |
+| Upload speed | Encrypting a 2 MB PDF takes a few seconds in Apps Script | Photos (300 KB) are quick; the app shows "Uploading document 1 of 2" |

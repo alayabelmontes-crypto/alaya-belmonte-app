@@ -1,0 +1,164 @@
+<ion-header>
+  <ion-toolbar>
+    <ion-buttons slot="start">
+      <ion-back-button [defaultHref]="backHref()"></ion-back-button>
+    </ion-buttons>
+    <ion-title>{{ appNo() }}</ion-title>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content>
+  <ion-refresher slot="fixed" (ionRefresh)="refresh($event)">
+    <ion-refresher-content></ion-refresher-content>
+  </ion-refresher>
+  <main class="page-narrow ion-padding">
+    @if (loading() && !app()) {
+      <div class="center"><ion-spinner name="crescent"></ion-spinner></div>
+    } @else if (error()) {
+      <div class="center">
+        <p class="error" role="alert">{{ error() }}</p>
+        <ion-button (click)="load()">{{ 'common.retry' | t }}</ion-button>
+      </div>
+    } @else if (app(); as a) {
+      <section class="summary">
+        <h1>{{ typeLabel() }}</h1>
+        <p class="meta">{{ a.appNo }} · {{ 'detail.submitted' | t }} {{ a.createdAt | date: 'd MMM y, h:mm a' }}</p>
+        <div class="chips">
+          <app-status-chip [status]="status()"></app-status-chip>
+          @if (a.chairmanDecision) {
+            <app-status-chip [status]="a.chairmanDecision" prefix="role.chairman" [outline]="true"></app-status-chip>
+          }
+          @if (a.secretaryDecision) {
+            <app-status-chip [status]="a.secretaryDecision" prefix="role.secretary" [outline]="true"></app-status-chip>
+          }
+          @if (a.paymentStatus && a.paymentStatus !== 'Not Required') {
+            <app-status-chip [status]="a.paymentStatus" prefix="detail.payment" [outline]="true"></app-status-chip>
+          }
+          @if (a.stickerStatus) {
+            <app-status-chip [status]="a.stickerStatus" prefix="detail.sticker" [outline]="true"></app-status-chip>
+          }
+          @if (a.permitStatus && a.permitStatus !== 'None') {
+            <app-status-chip [status]="a.permitStatus" prefix="app.permit" [outline]="true"></app-status-chip>
+          }
+        </div>
+      </section>
+
+      @if (a.remarks) {
+        <ion-card class="remarks">
+          <ion-card-header><ion-card-title>{{ 'detail.remarks' | t }}</ion-card-title></ion-card-header>
+          <ion-card-content><p class="pre">{{ a.remarks }}</p></ion-card-content>
+        </ion-card>
+      }
+      @if (a.feedback) {
+        <ion-card class="remarks">
+          <ion-card-header><ion-card-title>{{ 'detail.feedback' | t }}</ion-card-title></ion-card-header>
+          <ion-card-content><p class="pre">{{ a.feedback }}</p></ion-card-content>
+        </ion-card>
+      }
+
+      @if (isCommittee()) {
+        <ion-card>
+          <ion-card-header><ion-card-title>{{ 'detail.applicant' | t }}</ion-card-title></ion-card-header>
+          <ion-card-content>
+            <dl>
+              <dt>{{ 'account.name' | t }}</dt><dd>{{ a.applicant.name }}</dd>
+              <dt>{{ 'account.flat' | t }}</dt><dd>{{ a.applicant.flatNo }}</dd>
+              <dt>{{ 'account.mobile' | t }}</dt>
+              <dd>@if (a.applicant.mobile) {<a [href]="'tel:' + a.applicant.mobile">{{ a.applicant.mobile }}</a>}</dd>
+              <dt>{{ 'account.email' | t }}</dt><dd>{{ a.applicant.email }}</dd>
+            </dl>
+          </ion-card-content>
+        </ion-card>
+      }
+
+      <ion-card>
+        <ion-card-header><ion-card-title>{{ 'detail.details' | t }}</ion-card-title></ion-card-header>
+        <ion-card-content>
+          <dl>
+            @for (row of fieldRows(); track row.label) {
+              <dt>{{ row.label }}</dt>
+              <dd class="pre">{{ row.value }}</dd>
+            }
+          </dl>
+        </ion-card-content>
+      </ion-card>
+
+      @if (a.files.length) {
+        <ion-card>
+          <ion-card-header><ion-card-title>{{ 'detail.documents' | t }}</ion-card-title></ion-card-header>
+          <ion-list lines="full">
+            @for (f of a.files; track f.id) {
+              <ion-item [button]="!f.deleted" [detail]="!f.deleted" (click)="!f.deleted && openFile(f)" [disabled]="f.deleted">
+                <ion-icon slot="start" [name]="f.mimeType === 'application/pdf' ? 'document-text-outline' : 'image-outline'" aria-hidden="true"></ion-icon>
+                <ion-label>
+                  <h3>{{ fileLabel(f) }}</h3>
+                  <p>{{ f.deleted ? ('detail.fileDeleted' | t) : f.name }}</p>
+                </ion-label>
+              </ion-item>
+            }
+          </ion-list>
+        </ion-card>
+      }
+
+      @if (canDecide()) {
+        <ion-card class="decide">
+          <ion-card-header><ion-card-title>{{ 'detail.decision' | t }}</ion-card-title></ion-card-header>
+          <ion-card-content>
+            <form [formGroup]="decideForm" (ngSubmit)="saveDecision()">
+              @if (a.can.chairman) {
+                <ion-select formControlName="chairmanDecision" [label]="'detail.chairmanDecision' | t" labelPlacement="stacked" fill="outline" interface="popover">
+                  @for (d of decisions; track d) {
+                    <ion-select-option [value]="d">{{ 'status.' + d | t }}</ion-select-option>
+                  }
+                </ion-select>
+              }
+              @if (a.can.secretary) {
+                <ion-select formControlName="secretaryDecision" [label]="'detail.secretaryDecision' | t" labelPlacement="stacked" fill="outline" interface="popover">
+                  @for (d of decisions; track d) {
+                    <ion-select-option [value]="d">{{ 'status.' + d | t }}</ion-select-option>
+                  }
+                </ion-select>
+              }
+              @if (a.can.payment) {
+                <ion-select formControlName="paymentStatus" [label]="'detail.paymentStatus' | t" labelPlacement="stacked" fill="outline" interface="popover">
+                  @for (p of paymentStatuses; track p) {
+                    <ion-select-option [value]="p">{{ 'status.' + p | t }}</ion-select-option>
+                  }
+                </ion-select>
+              }
+              @if (a.can.remarks) {
+                <ion-textarea formControlName="remarks" [label]="'detail.remarks' | t" labelPlacement="stacked" fill="outline" [autoGrow]="true" rows="3" [counter]="true" maxlength="1000"></ion-textarea>
+                <p class="hint">{{ 'detail.remarksHelp' | t }}</p>
+              }
+              <ion-button type="submit" expand="block" [disabled]="saving()">
+                @if (saving()) {
+                  <ion-spinner name="crescent" slot="start"></ion-spinner>
+                }
+                {{ 'common.save' | t }}
+              </ion-button>
+            </form>
+          </ion-card-content>
+        </ion-card>
+      }
+
+      @if (a.history.length) {
+        <ion-card>
+          <ion-card-header><ion-card-title>{{ 'detail.history' | t }}</ion-card-title></ion-card-header>
+          <ion-card-content>
+            <ol class="history">
+              @for (h of a.history; track $index) {
+                <li>
+                  <span class="when">{{ h.ts | date: 'd MMM y, h:mm a' }}</span>
+                  <span class="what">{{ 'history.' + h.action | t }} · {{ 'role.' + h.role | t }}</span>
+                  @if (h.note) {
+                    <span class="note">{{ h.note }}</span>
+                  }
+                </li>
+              }
+            </ol>
+          </ion-card-content>
+        </ion-card>
+      }
+    }
+  </main>
+</ion-content>

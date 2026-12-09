@@ -26,6 +26,8 @@ var ALL_STATUSES_ = ['approved', 'pending', 'blocked'];
  */
 function actionTable_() {
   var bool = { type: 'boolean' };
+  var appNoRule = { type: 'string', required: true, pattern: APP_NO_PATTERN, max: 20, upper: true, label: 'Application number' };
+  var dateRule = { type: 'string', pattern: /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/, max: 10 };
   return {
     ping: { public: true, handler: function () { return { pong: true, apiVersion: CONFIG.API_VERSION }; } },
     login: {
@@ -87,6 +89,72 @@ function actionTable_() {
         removeMe: bool
       },
       handler: adminTransferAdmin_
+    },
+
+    /* Phase 3: applications and documents */
+    submitApplication: {
+      roles: ['resident'],
+      lock: true,
+      schema: {
+        type: { type: 'string', required: true, enumValues: applicationTypes_() },
+        fields: { type: 'object', required: true, maxKeys: 20 },
+        files: { type: 'object', maxKeys: 5 }
+      },
+      handler: submitApplication_
+    },
+    uploadFile: {
+      roles: ['resident'],
+      rate: 'upload',
+      schema: {
+        type: { type: 'string', required: true, enumValues: applicationTypes_() },
+        fieldKey: { type: 'string', required: true, max: 40, pattern: /^[A-Za-z]+$/ },
+        mimeType: { type: 'string', required: true, enumValues: ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'] },
+        fileName: { type: 'string', max: 120 },
+        dataBase64: { type: 'string', required: true, max: 3 * 1024 * 1024, trim: false, pattern: /^[A-Za-z0-9+\/]+={0,2}$/ }
+      },
+      handler: uploadFile_
+    },
+    myApplications: { roles: ['resident'], handler: myApplications_ },
+    getApplication: {
+      roles: ['resident', 'chairman', 'secretary', 'admin'],
+      schema: { appNo: appNoRule },
+      handler: getApplication_
+    },
+    listApplications: {
+      roles: ['chairman', 'secretary', 'admin'],
+      schema: {
+        type: { type: 'string', enumValues: applicationTypes_() },
+        status: { type: 'string', enumValues: ['Pending', 'Approved', 'Rejected', 'In Progress', 'Resolved', 'Not Resolved'] },
+        flatNo: { type: 'string', pattern: PATTERNS.flatNo, max: 12, upper: true },
+        appNo: { type: 'string', pattern: APP_NO_PATTERN, max: 20, upper: true },
+        from: dateRule,
+        to: dateRule,
+        page: { type: 'integer', min: 1, max: 100000 },
+        pageSize: { type: 'integer', min: 1, max: PAGE_SIZE_MAX_ }
+      },
+      handler: listApplications_
+    },
+    decide: {
+      roles: ['chairman', 'secretary', 'admin'],
+      lock: true,
+      schema: {
+        appNo: appNoRule,
+        chairmanDecision: { type: 'string', enumValues: DECISIONS },
+        secretaryDecision: { type: 'string', enumValues: DECISIONS },
+        paymentStatus: { type: 'string', enumValues: PAYMENT_STATUSES },
+        remarks: { type: 'string', max: 1000, label: 'Remarks' }
+      },
+      handler: decide_
+    },
+    getFileToken: {
+      roles: ['resident', 'chairman', 'secretary', 'admin'],
+      schema: { fileId: { type: 'string', required: true, pattern: FILE_ID_PATTERN } },
+      handler: getFileToken_
+    },
+    downloadFile: {
+      roles: ['resident', 'chairman', 'secretary', 'admin'],
+      schema: { token: { type: 'string', required: true, max: 400, trim: false } },
+      handler: downloadFile_
     }
   };
 }
@@ -94,6 +162,7 @@ function actionTable_() {
 function doPost(e) {
   var ctx = null;
   var actionName = null;
+  clearSettingsCache_();
   try {
     var request = parseRequest_(e);
     actionName = request.action;

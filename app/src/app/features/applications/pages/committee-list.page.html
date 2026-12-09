@@ -1,0 +1,93 @@
+<ion-header>
+  <ion-toolbar>
+    <ion-title>{{ 'nav.applications' | t }}</ion-title>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content>
+  <ion-refresher slot="fixed" (ionRefresh)="refresh($event)">
+    <ion-refresher-content></ion-refresher-content>
+  </ion-refresher>
+  <main class="page-narrow">
+    <form class="filters ion-padding" [formGroup]="filters" (ngSubmit)="search()">
+      <ion-input
+        formControlName="search"
+        [label]="'list.search' | t"
+        labelPlacement="stacked"
+        fill="outline"
+        [placeholder]="'list.searchHint' | t"
+        autocapitalize="characters"
+        enterkeyhint="search"
+        [clearInput]="true"
+      ></ion-input>
+      <div class="row">
+        <ion-select formControlName="type" [label]="'list.type' | t" labelPlacement="stacked" fill="outline" interface="popover" (ionChange)="search()">
+          <ion-select-option value="">{{ 'list.all' | t }}</ion-select-option>
+          @for (t of types; track t) {
+            <ion-select-option [value]="t">{{ typeLabel(t) }}</ion-select-option>
+          }
+        </ion-select>
+        <ion-select formControlName="status" [label]="'list.status' | t" labelPlacement="stacked" fill="outline" interface="popover" (ionChange)="search()">
+          <ion-select-option value="">{{ 'list.all' | t }}</ion-select-option>
+          @for (s of statuses; track s) {
+            <ion-select-option [value]="s">{{ 'status.' + s | t }}</ion-select-option>
+          }
+        </ion-select>
+      </div>
+      <div class="row">
+        <ion-input type="date" formControlName="from" [label]="'list.from' | t" labelPlacement="stacked" fill="outline"></ion-input>
+        <ion-input type="date" formControlName="to" [label]="'list.to' | t" labelPlacement="stacked" fill="outline"></ion-input>
+      </div>
+      <div class="actions">
+        <ion-button type="submit">{{ 'list.apply' | t }}</ion-button>
+        <ion-button type="button" fill="clear" (click)="clear()">{{ 'list.clear' | t }}</ion-button>
+      </div>
+    </form>
+
+    @if (error()) {
+      <div class="center">
+        <p class="error" role="alert">{{ error() }}</p>
+        <ion-button (click)="load()">{{ 'common.retry' | t }}</ion-button>
+      </div>
+    } @else if (loading() && items().length === 0) {
+      <div class="center"><ion-spinner name="crescent"></ion-spinner></div>
+    } @else if (items().length === 0) {
+      <div class="center"><p>{{ 'list.none' | t }}</p></div>
+    } @else {
+      <p class="count ion-padding-horizontal" aria-live="polite">{{ 'list.count' | t: { total: total() } }}</p>
+      <ion-list>
+        @for (a of items(); track a.appNo) {
+          @if (a.tampered) {
+            <ion-item>
+              <ion-icon slot="start" name="warning-outline" color="danger" aria-hidden="true"></ion-icon>
+              <ion-label class="ion-text-wrap">
+                <h2>{{ a.appNo }}</h2>
+                <p class="error">{{ 'list.tampered' | t }}</p>
+              </ion-label>
+            </ion-item>
+          } @else {
+            <ion-item [button]="true" [detail]="true" (click)="open(a)">
+              <ion-icon slot="start" [name]="icon(a.type)" color="primary" aria-hidden="true"></ion-icon>
+              <ion-label class="ion-text-wrap">
+                <h2>{{ a.appNo }} · {{ typeLabel(a.type) }}</h2>
+                <p>{{ 'account.flat' | t }} {{ a.flatNo }} · {{ a.applicantName }}</p>
+                <p>{{ a.createdAt | date: 'd MMM y' }}</p>
+                <app-status-chip [status]="statusOf(a)"></app-status-chip>
+                @if (a.paymentStatus === 'Pending' && a.finalStatus === 'Pending') {
+                  <app-status-chip status="Pending" prefix="detail.payment" [outline]="true"></app-status-chip>
+                }
+              </ion-label>
+            </ion-item>
+          }
+        }
+      </ion-list>
+      @if (pages() > 1) {
+        <nav class="pager" [attr.aria-label]="'list.pages' | t">
+          <ion-button fill="outline" [disabled]="page() <= 1 || loading()" (click)="go(page() - 1)">{{ 'list.prev' | t }}</ion-button>
+          <ion-note>{{ 'list.page' | t: { page: page(), pages: pages() } }}</ion-note>
+          <ion-button fill="outline" [disabled]="page() >= pages() || loading()" (click)="go(page() + 1)">{{ 'list.next' | t }}</ion-button>
+        </nav>
+      }
+    }
+  </main>
+</ion-content>

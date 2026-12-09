@@ -138,6 +138,33 @@ function selfTests_() {
       var swapped = JSON.parse(JSON.stringify(row));
       swapped.enc_profile = encryptJson({ name: 'B' });
       assertTrue_(!verifyRowMac_('Users', swapped), 'profile swapped');
+    },
+
+    finalStatusRules: function () {
+      assertTrue_(computeFinalStatus_('Approved', 'Pending', 'Verified', 'ANY') === 'Approved', 'ANY approves');
+      assertTrue_(computeFinalStatus_('Approved', 'Pending', 'Verified', 'BOTH') === 'Pending', 'BOTH waits');
+      assertTrue_(computeFinalStatus_('Approved', 'Approved', 'Pending', 'BOTH') === 'Pending', 'payment gates');
+      assertTrue_(computeFinalStatus_('Approved', 'Rejected', 'Verified', 'ANY') === 'Rejected', 'reject wins');
+      assertTrue_(computeFinalStatus_('Approved', 'Approved', 'Rejected', 'ANY') === 'Rejected', 'payment rejected');
+    },
+
+    fileSignatures: function () {
+      var png = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0].map(function (b) { return b > 127 ? b - 256 : b; });
+      var pdf = utf8Bytes_('%PDF-1.7 hello');
+      assertTrue_(magicBytesMatch_(png, 'image/png'), 'png');
+      assertTrue_(!magicBytesMatch_(png, 'image/jpeg'), 'png is not jpeg');
+      assertTrue_(magicBytesMatch_(pdf, 'application/pdf'), 'pdf');
+      assertTrue_(!magicBytesMatch_(utf8Bytes_('<html></html>'), 'application/pdf'), 'html is not pdf');
+    },
+
+    formConfigMatchesServer: function () {
+      applicationTypes_().forEach(function (type) {
+        var form = formType_(type);
+        assertTrue_(form.fields.length > 0, type + ' has fields');
+        (form.files || []).forEach(function (f) {
+          f.accept.forEach(function (kind) { assertTrue_(!!MIME_BY_KIND_[kind], type + ' accept ' + kind); });
+        });
+      });
     }
   };
 }

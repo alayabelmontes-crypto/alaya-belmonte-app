@@ -6,7 +6,7 @@
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { setupBackend, call, login, makeUser } = require('./helpers');
+const { setupBackend, call, login, makeUser, submit, upload } = require('./helpers');
 
 const A = 'allow';
 const D = 'deny';
@@ -20,12 +20,28 @@ const MATRIX = {
   adminSetUser:          [D,       D,       D,        D,         D,       A,     D,      D],
   adminAddUser:          [D,       D,       D,        D,         D,       A,     D,      D],
   adminTransferAdmin:    [D,       D,       D,        D,         D,       A,     D,      D],
+  submitApplication:     [A,       D,       D,        D,         D,       D,     D,      D],
+  uploadFile:            [A,       D,       D,        D,         D,       D,     D,      D],
+  myApplications:        [A,       D,       D,        D,         D,       D,     D,      D],
+  getApplication:        [A,       A,       A,        D,         D,       A,     D,      D],
+  listApplications:      [D,       A,       A,        D,         D,       A,     D,      D],
+  decide:                [D,       A,       A,        D,         D,       A,     D,      D],
+  getFileToken:          [A,       A,       A,        D,         D,       A,     D,      D],
+  downloadFile:          [A,       A,       A,        D,         D,       A,     D,      D],
 };
 const SUBJECTS = ['resident', 'chairman', 'secretary', 'supervisor', 'security', 'admin', 'pending', 'blocked'];
 
 /** Valid input for each action, so "allow" really means the call succeeds. */
-function sampleData(action, env) {
+function sampleData(action, env, ctx = {}) {
   switch (action) {
+    case 'submitApplication': return { type: 'liftUsage', fields: require('./helpers').sampleFields('liftUsage') };
+    case 'uploadFile': return { type: 'issue', fieldKey: 'photos', mimeType: 'image/jpeg', dataBase64: require('./helpers').SAMPLE_FILES['image/jpeg'] };
+    case 'myApplications': return {};
+    case 'listApplications': return { page: 1 };
+    case 'getApplication': return { appNo: ctx.appNo };
+    case 'decide': return { appNo: ctx.appNo, remarks: 'Checked' };
+    case 'getFileToken': return { fileId: ctx.fileId };
+    case 'downloadFile': return { token: ctx.fileToken || 'not.valid' };
     case 'registerProfile': return { name: 'Some Person', mobile: '9876543210', flatNo: 'A-1' };
     case 'switchTestRole': return { role: 'resident' };
     case 'adminListUsers': return {};
@@ -53,7 +69,23 @@ for (const action of Object.keys(MATRIX)) {
       else if (subject === 'blocked') token = makeUser(env, 'subject@example.invalid', 'resident', 'blocked').token;
       else token = makeUser(env, 'subject@example.invalid', subject).token;
 
-      const res = call(env, action, sampleData(action, env), token);
+      // Records the subject may legitimately use: a resident gets their own,
+      // everyone else gets another resident's application.
+      const owner = subject === 'resident' ? token : login(env, 'target@example.invalid').token;
+      const extra = {};
+      if (['getApplication', 'decide', 'getFileToken', 'downloadFile'].includes(action)) {
+        const sub = submit(env, owner, 'vehicleSticker');
+        assert.equal(sub.ok, true, JSON.stringify(sub));
+        extra.appNo = sub.data.appNo;
+        extra.fileId = sub.data.application.files[0].id;
+        if (action === 'downloadFile' && MATRIX[action][col] === A) {
+          const t = call(env, 'getFileToken', { fileId: extra.fileId }, token);
+          assert.equal(t.ok, true, JSON.stringify(t));
+          extra.fileToken = t.data.token;
+        }
+      }
+
+      const res = call(env, action, sampleData(action, env, extra), token);
       const where = `${action} as ${subject}: ${JSON.stringify(res)}`;
       if (MATRIX[action][col] === A) {
         assert.equal(res.ok, true, where);
@@ -62,7 +94,7 @@ for (const action of Object.keys(MATRIX)) {
         assert.equal(res.error.code, 403, where);
       }
       // Without any session every protected action is 401.
-      assert.equal(call(env, action, sampleData(action, env)).error.code, 401, `${action} without session`);
+      assert.equal(call(env, action, sampleData(action, env, extra)).error.code, 401, `${action} without session`);
     });
   });
 }

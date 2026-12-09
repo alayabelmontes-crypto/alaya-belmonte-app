@@ -1,0 +1,260 @@
+'use strict';
+/** Applications: submission rules, numbering, ownership, approval workflow, emails, tamper checks. */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const {
+  setupBackend, call, login, makeUser, auditRows, sheetRows, sampleFields, dateFromToday, submit,
+} = require('./helpers');
+
+function world() {
+  const env = setupBackend({ owner: 'admin@example.invalid' });
+  const admin = login(env, 'admin@example.invalid').token;
+  const resident = makeUser(env, 'res@example.invalid', 'resident').token;
+  const other = makeUser(env, 'other@example.invalid', 'resident').token;
+  const chairman = makeUser(env, 'chair@example.invalid', 'chairman').token;
+  const secretary = makeUser(env, 'sec@example.invalid', 'secretary').token;
+  const supervisor = makeUser(env, 'sup@example.invalid', 'supervisor').token;
+  env.gas.__mails.length = 0;
+  return { env, admin, resident, other, chairman, secretary, supervisor };
+}
+
+function setSetting(env, key, value) {
+  const rows = sheetRows(env, 'Settings');
+  const row = rows.find((r) => r[0] === key);
+  row[1] = value;
+}
+
+test('submission: numbering AB-00001.., plain columns, encrypted payload', () => {
+  const { env, resident } = world();
+  const a = submit(env, resident, 'maintenance');
+  const b = submit(env, resident, 'issue');
+  assert.equal(a.ok, true, JSON.stringify(a));
+  assert.equal(a.data.appNo, 'AB-00001');
+  assert.equal(b.data.appNo, 'AB-00002');
+  assert.equal(a.data.application.finalStatus, 'Pending');
+  assert.equal(a.data.application.paymentStatus, 'Pending');
+  assert.equal(b.data.application.issueStatus, 'Pending');
+  assert.equal(b.data.application.finalStatus, '');
+
+  const rows = sheetRows(env, 'Applications');
+  const flat = JSON.stringify(rows);
+  assert.ok(!flat.includes('Paint the bedroom'), 'form text must not be stored in plain text');
+  assert.ok(!flat.includes('res@example.invalid'), 'email must not be stored in plain text');
+  assert.ok(!flat.includes('A-101'), 'flat number must not be stored in plain text');
+  assert.match(rows[1][15], /^v1:/);
+  assert.ok(auditRows(env).some((r) => r[3] === 'submit' && r[4] === 'AB-00001'));
+});
+
+test('submission: vehicle number normalised, rent agreement needs no payment', () => {
+  const { env, resident } = world();
+  const v = submit(env, resident, 'vehicleSticker');
+  assert.equal(v.data.application.fields.vehicleNumber, 'GJ01AB1234');
+  assert.equal(v.data.application.stickerStatus, 'Pending');
+  const r = submit(env, resident, 'rentAgreement');
+  assert.equal(r.data.application.paymentStatus, 'Not Required');
+  const l = submit(env, resident, 'liftUsage');
+  assert.equal(l.data.application.paymentStatus, 'Not Required');
+  assert.equal(l.data.application.permitStatus, 'None');
+});
+
+test('submission: lift payment follows the setting', () => {
+  const { env, resident } = world();
+  setSetting(env, 'liftPaymentRequired', 'true');
+  assert.equal(submit(env, resident, 'liftUsage').data.application.paymentStatus, 'Pending');
+});
+
+test('submission: field validation', () => {
+  const { env, resident } = world();
+  const bad = (type, fields, files) => call(env, 'submitApplication', { type, fields, files }, resident);
+  const f = sampleFields('maintenance');
+  assert.equal(bad('maintenance', { ...f, workType: 'Demolition' }).error.code, 400);
+  assert.equal(bad('maintenance', { ...f, description: '' }).error.code, 400);
+  assert.equal(bad('maintenance', { ...f, description: 'x'.repeat(1001) }).error.code, 400);
+  assert.equal(bad('maintenance', { ...f, startDate: dateFromToday(-1) }).error.code, 400);
+  assert.equal(bad('maintenance', { ...f, startDate: '2026-02-30' }).error.code, 400);
+  assert.equal(bad('maintenance', { ...f, endDate: dateFromToday(1) }).error.code, 400, 'end before start');
+  assert.equal(bad('maintenance', { ...f, contractorMobile: '12345' }).error.code, 400);
+  assert.equal(bad('maintenance', { ...f, extra: 'x' }).error.code, 400, 'unknown field');
+  assert.equal(bad('maintenance', { ...f, description: { a: 1 } }).error.code, 400, 'non-string');
+  const r = sampleFields('rentAgreement');
+  assert.equal(bad('rentAgreement', { ...r, periodTo: r.periodFrom }).error.code, 400, 'to must be after from');
+  assert.equal(bad('rentAgreement', { ...r, tenantName: '=HYPERLINK("x")' }).error.code, 400);
+  assert.equal(bad('vehicleSticker', sampleFields('vehicleSticker')).error.code, 400, 'RC book required');
+  assert.equal(bad('nope', {}).error.code, 400);
+});
+
+test('submission: a resident without a flat cannot apply', () => {
+  const { env, admin } = world();
+  const t = call(env, 'switchTestRole', { role: 'resident' }, admin).data.token;
+  const res = submit(env, t, 'liftUsage');
+  assert.equal(res.error.code, 409);
+  // The admin may set their OWN flat (only that), then test as a resident.
+  const me = call(env, 'me', {}, admin).data;
+  assert.equal(call(env, 'adminSetUser', { userId: me.id, flatNo: 'B-202' }, admin).ok, true);
+  assert.equal(call(env, 'adminSetUser', { userId: me.id, role: 'resident' }, admin).error.code, 409);
+  const t2 = call(env, 'switchTestRole', { role: 'resident' }, admin).data.token;
+  assert.equal(submit(env, t2, 'liftUsage').ok, true);
+});
+
+test('ownership: residents see only their own; others get 404', () => {
+  const { env, resident, other, chairman } = world();
+  const appNo = submit(env, resident, 'maintenance').data.appNo;
+  submit(env, other, 'issue');
+  const mine = call(env, 'myApplications', {}, resident).data.applications;
+  assert.deepEqual(mine.map((a) => a.appNo), [appNo]);
+  assert.equal(call(env, 'getApplication', { appNo }, other).error.code, 404);
+  assert.equal(call(env, 'getApplication', { appNo: 'AB-99999' }, resident).error.code, 404);
+  const own = call(env, 'getApplication', { appNo }, resident).data;
+  assert.equal(own.applicant.email, 'res@example.invalid');
+  assert.equal(own.can.chairman, false);
+  const c = call(env, 'getApplication', { appNo }, chairman).data;
+  assert.equal(c.can.chairman, true);
+  assert.equal(c.can.secretary, false);
+  assert.ok(auditRows(env).some((r) => r[3] === 'access_denied' && r[4] === appNo));
+});
+
+test('committee list: filters and paging', () => {
+  const { env, resident, other, secretary } = world();
+  for (let i = 0; i < 3; i++) submit(env, resident, 'liftUsage');
+  submit(env, other, 'issue');
+  const all = call(env, 'listApplications', {}, secretary).data;
+  assert.equal(all.total, 4);
+  assert.equal(all.items[0].appNo, 'AB-00004', 'newest first');
+  assert.equal(call(env, 'listApplications', { type: 'issue' }, secretary).data.total, 1);
+  assert.equal(call(env, 'listApplications', { flatNo: 'a-101' }, secretary).data.total, 4);
+  assert.equal(call(env, 'listApplications', { flatNo: 'Z-9' }, secretary).data.total, 0);
+  assert.equal(call(env, 'listApplications', { appNo: 'ab-00002' }, secretary).data.items[0].appNo, 'AB-00002');
+  const p2 = call(env, 'listApplications', { page: 2, pageSize: 3 }, secretary).data;
+  assert.equal(p2.items.length, 1);
+  assert.equal(call(env, 'listApplications', { pageSize: 51 }, secretary).error.code, 400);
+  assert.equal(call(env, 'listApplications', { status: 'Pending', type: 'liftUsage' }, secretary).data.total, 3);
+  assert.equal(call(env, 'listApplications', { from: dateFromToday(1) }, secretary).data.total, 0);
+});
+
+test('workflow ANY: one approval + payment verified = Approved; one email per change', () => {
+  const { env, resident, chairman, secretary } = world();
+  const appNo = submit(env, resident, 'maintenance').data.appNo;
+  let d = call(env, 'decide', { appNo, chairmanDecision: 'Approved' }, chairman).data;
+  assert.equal(d.finalStatus, 'Pending', 'payment still pending');
+  assert.equal(env.gas.__mails.length, 0);
+  d = call(env, 'decide', { appNo, paymentStatus: 'Verified', remarks: 'Work hours 10 to 6' }, secretary).data;
+  assert.equal(d.finalStatus, 'Approved');
+  assert.equal(env.gas.__mails.length, 1);
+  const mail = env.gas.__mails[0];
+  assert.equal(mail.to, 'res@example.invalid');
+  assert.match(mail.subject, /AB-00001 is Approved/);
+  assert.match(mail.body, /Work hours 10 to 6/);
+  assert.ok(!mail.body.includes('Paint the bedroom'), 'no form data in emails');
+  // Same status again: no new email.
+  call(env, 'decide', { appNo, remarks: 'Updated remark' }, secretary);
+  assert.equal(env.gas.__mails.length, 1);
+  assert.ok(auditRows(env).filter((r) => r[3] === 'decide').length >= 3);
+});
+
+test('workflow BOTH: needs both approvals', () => {
+  const { env, resident, chairman, secretary } = world();
+  setSetting(env, 'approvalRule', 'BOTH');
+  const appNo = submit(env, resident, 'rentAgreement').data.appNo;
+  assert.equal(call(env, 'decide', { appNo, chairmanDecision: 'Approved' }, chairman).data.finalStatus, 'Pending');
+  assert.equal(call(env, 'decide', { appNo, secretaryDecision: 'Approved' }, secretary).data.finalStatus, 'Approved');
+});
+
+test('workflow: reject wins; payment rejected rejects', () => {
+  const { env, resident, chairman, secretary } = world();
+  const a = submit(env, resident, 'rentAgreement').data.appNo;
+  call(env, 'decide', { appNo: a, chairmanDecision: 'Approved' }, chairman);
+  assert.equal(call(env, 'decide', { appNo: a, secretaryDecision: 'Rejected' }, secretary).data.finalStatus, 'Rejected');
+  const b = submit(env, resident, 'maintenance').data.appNo;
+  call(env, 'decide', { appNo: b, chairmanDecision: 'Approved' }, chairman);
+  assert.equal(call(env, 'decide', { appNo: b, paymentStatus: 'Rejected' }, chairman).data.finalStatus, 'Rejected');
+});
+
+test('workflow: computeFinalStatus_ truth table', () => {
+  const { env } = world();
+  const f = env.ctx.computeFinalStatus_;
+  assert.equal(f('Approved', 'Pending', 'Not Required', 'ANY'), 'Approved');
+  assert.equal(f('Pending', 'Approved', 'Verified', 'ANY'), 'Approved');
+  assert.equal(f('Approved', 'Pending', 'Pending', 'ANY'), 'Pending');
+  assert.equal(f('Approved', 'Pending', 'Verified', 'BOTH'), 'Pending');
+  assert.equal(f('Approved', 'Approved', 'Verified', 'BOTH'), 'Approved');
+  assert.equal(f('Approved', 'Rejected', 'Verified', 'ANY'), 'Rejected');
+  assert.equal(f('Approved', 'Approved', 'Rejected', 'ANY'), 'Rejected');
+  assert.equal(f('Pending', 'Pending', 'Not Required', 'ANY'), 'Pending');
+});
+
+test('decide: role limits and payment rules', () => {
+  const { env, resident, chairman, secretary, admin } = world();
+  const appNo = submit(env, resident, 'rentAgreement').data.appNo;
+  assert.equal(call(env, 'decide', { appNo, secretaryDecision: 'Approved' }, chairman).error.code, 403);
+  assert.equal(call(env, 'decide', { appNo, chairmanDecision: 'Approved' }, secretary).error.code, 403);
+  assert.equal(call(env, 'decide', { appNo, paymentStatus: 'Verified' }, chairman).error.code, 400, 'no payment for rent agreement');
+  assert.equal(call(env, 'decide', { appNo }, chairman).error.code, 400, 'nothing to change');
+  assert.equal(call(env, 'decide', { appNo, finalStatus: 'Approved' }, admin).error.code, 400, 'client cannot send final status');
+  const m = submit(env, resident, 'maintenance').data.appNo;
+  assert.equal(call(env, 'decide', { appNo: m, paymentStatus: 'Not Required' }, admin).error.code, 400);
+  const i = submit(env, resident, 'issue').data.appNo;
+  assert.equal(call(env, 'decide', { appNo: i, chairmanDecision: 'Approved' }, chairman).error.code, 400);
+  const both = call(env, 'decide', { appNo, chairmanDecision: 'Approved', secretaryDecision: 'Approved' }, admin).data;
+  assert.equal(both.finalStatus, 'Approved');
+});
+
+test('workflow: sticker approval notifies the supervisor with app no and flat only', () => {
+  const { env, resident, chairman } = world();
+  const appNo = submit(env, resident, 'vehicleSticker').data.appNo;
+  call(env, 'decide', { appNo, paymentStatus: 'Verified', chairmanDecision: 'Approved' }, chairman);
+  const sup = env.gas.__mails.find((m) => m.to === 'sup@example.invalid');
+  assert.ok(sup, 'supervisor email sent');
+  assert.match(sup.body, /AB-00001/);
+  assert.match(sup.body, /A-101/);
+  assert.ok(!/GJ01AB1234|res@example|Swift/.test(sup.body), 'no personal or vehicle data');
+});
+
+test('workflow: an approved application changed later loses its permit', () => {
+  const { env, resident, chairman } = world();
+  const appNo = submit(env, resident, 'liftUsage').data.appNo;
+  call(env, 'decide', { appNo, chairmanDecision: 'Approved' }, chairman);
+  // Simulate an issued permit (Phase 4 creates it), through the backend so the MAC is valid.
+  env.ctx.withLock_(() => {
+    const app = env.ctx.loadApp_(appNo);
+    app.row.permit_status = 'Active';
+    env.ctx.saveApp_(app);
+  });
+  const d = call(env, 'decide', { appNo, chairmanDecision: 'Rejected' }, chairman).data;
+  assert.equal(d.finalStatus, 'Rejected');
+  assert.equal(d.permitStatus, 'Cancelled');
+});
+
+test('email quota used up: the decision is still saved, email retried on next change', () => {
+  const { env, resident, chairman } = world();
+  env.gas.__mailQuota = 0;
+  const appNo = submit(env, resident, 'rentAgreement').data.appNo;
+  assert.equal(call(env, 'decide', { appNo, chairmanDecision: 'Approved' }, chairman).data.finalStatus, 'Approved');
+  assert.equal(env.gas.__mails.length, 0);
+  env.gas.__mailQuota = 10;
+  call(env, 'decide', { appNo, remarks: 'ok' }, chairman);
+  assert.equal(env.gas.__mails.length, 1, 'the missed email is sent on the next change');
+  call(env, 'decide', { appNo, remarks: 'ok again' }, chairman);
+  assert.equal(env.gas.__mails.length, 1, 'and only once');
+});
+
+test('tamper: a hand-edited Applications row is refused and logged', () => {
+  const { env, resident, chairman } = world();
+  const appNo = submit(env, resident, 'maintenance').data.appNo;
+  const rows = sheetRows(env, 'Applications');
+  rows[1][9] = 'Approved'; // final_status edited in the Sheet
+  const res = call(env, 'getApplication', { appNo }, chairman);
+  assert.equal(res.ok, false);
+  assert.equal(res.error.code, 500);
+  assert.ok(auditRows(env).some((r) => r[3] === 'tamper'));
+  const list = call(env, 'listApplications', {}, chairman).data;
+  assert.equal(list.items[0].tampered, true);
+});
+
+test('formula injection: free text stays encrypted, plain cells are safe', () => {
+  const { env, resident } = world();
+  const f = { ...sampleFields('issue'), description: '=IMPORTXML("http://x")', location: '+1 lobby' };
+  const res = call(env, 'submitApplication', { type: 'issue', fields: f }, resident);
+  assert.equal(res.ok, true);
+  const flat = JSON.stringify(sheetRows(env, 'Applications'));
+  assert.ok(!flat.includes('IMPORTXML'));
+});

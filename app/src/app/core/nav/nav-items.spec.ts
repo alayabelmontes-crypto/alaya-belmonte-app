@@ -24,6 +24,13 @@ describe('nav-items', () => {
     }
   });
 
+  it('shows applications screens to the right roles', () => {
+    expect(navForRole('resident', NAV_ITEMS).map((i) => i.id)).toEqual(['home', 'my-applications', 'account']);
+    expect(navForRole('chairman', NAV_ITEMS).map((i) => i.id)).toEqual(['home', 'applications', 'account']);
+    expect(navForRole('admin', NAV_ITEMS).map((i) => i.id)).toEqual(['home', 'applications', 'admin-users', 'account']);
+    expect(navForRole('security', NAV_ITEMS).map((i) => i.id)).toEqual(['home', 'account']);
+  });
+
   it('keeps all items as tabs when they fit', () => {
     const items = [1, 2, 3, 4, 5].map((n) => item('i' + n));
     const split = splitForTabs(items);

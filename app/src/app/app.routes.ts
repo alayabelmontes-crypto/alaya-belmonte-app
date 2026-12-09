@@ -1,5 +1,6 @@
 import { Routes } from '@angular/router';
 import { authGuard, guestGuard, pendingGuard, roleGuard } from './core/guards/guards';
+import { COMMITTEE_ROLES } from './core/models/role';
 
 export const routes: Routes = [
   {
@@ -30,6 +31,29 @@ export const routes: Routes = [
         path: 'admin/users',
         canActivate: [roleGuard(['admin'])],
         loadComponent: () => import('./pages/admin-users/admin-users.page').then((m) => m.AdminUsersPage),
+      },
+      {
+        path: 'apply/:type',
+        canActivate: [roleGuard(['resident'])],
+        loadComponent: () => import('./features/applications/pages/apply.page').then((m) => m.ApplyPage),
+      },
+      {
+        path: 'my-applications',
+        canActivate: [roleGuard(['resident'])],
+        loadComponent: () =>
+          import('./features/applications/pages/my-applications.page').then((m) => m.MyApplicationsPage),
+      },
+      {
+        path: 'applications',
+        canActivate: [roleGuard(COMMITTEE_ROLES)],
+        loadComponent: () =>
+          import('./features/applications/pages/committee-list.page').then((m) => m.CommitteeListPage),
+      },
+      {
+        path: 'applications/:appNo',
+        canActivate: [roleGuard(['resident', ...COMMITTEE_ROLES])],
+        loadComponent: () =>
+          import('./features/applications/pages/application-detail.page').then((m) => m.ApplicationDetailPage),
       },
       {
         path: 'more',

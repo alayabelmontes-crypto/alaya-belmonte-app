@@ -1,4 +1,4 @@
-import { Role, ROLES } from '../models/role';
+import { COMMITTEE_ROLES, Role, ROLES } from '../models/role';
 
 export interface NavItem {
   /** Stable id, also used as the tab id. */
@@ -19,6 +19,8 @@ export interface NavItem {
  */
 export const NAV_ITEMS: readonly NavItem[] = [
   { id: 'home', labelKey: 'nav.home', icon: 'home-outline', path: '/home', roles: ROLES },
+  { id: 'my-applications', labelKey: 'nav.myApplications', icon: 'document-text-outline', path: '/my-applications', roles: ['resident'] },
+  { id: 'applications', labelKey: 'nav.applications', icon: 'file-tray-full-outline', path: '/applications', roles: COMMITTEE_ROLES },
   { id: 'admin-users', labelKey: 'nav.adminUsers', icon: 'people-outline', path: '/admin/users', roles: ['admin'] },
   { id: 'account', labelKey: 'nav.account', icon: 'person-circle-outline', path: '/account', roles: ROLES },
 ];

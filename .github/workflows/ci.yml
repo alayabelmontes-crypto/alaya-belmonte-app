@@ -39,6 +39,9 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: backend/package-lock.json
+      - name: Form config copy is up to date
+        working-directory: .
+        run: node scripts/gen-forms.js --check
       - run: npm ci
       - name: Backend tests (Apps Script mocks)
         run: npm test

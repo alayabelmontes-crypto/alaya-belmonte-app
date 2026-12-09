@@ -11,7 +11,7 @@ If you find a security problem, do **not** open a public GitHub issue. Email the
 | Where | What is in plain text | What is encrypted |
 |---|---|---|
 | Google Sheet (private, shared with nobody) | Application number, type, dates, decisions and statuses, key version, and blind indexes (keyed hashes) of emails and flat numbers | Names, emails, mobile numbers, flat numbers, every form field, remarks, feedback and audit details |
-| Google Drive folder (private) | Nothing useful: random file names, no extensions | The file bytes *(Phase 3)* |
+| Google Drive folder (private) | Nothing useful: each file is named `<random id>.bin` | The file bytes, encrypted with the same AES + MAC scheme. The original file name is encrypted in the Sheet |
 | Script Properties (Apps Script project settings) | **The keys** | — |
 | Your phone or browser | The session token (sessionStorage on the web, app storage on Android) | Offline drafts *(Phase 10)* |
 
@@ -33,6 +33,20 @@ If you find a security problem, do **not** open a public GitHub issue. Email the
   | `FILE_TOKEN_KEY` | One-time download tokens |
 
   `setupKeys()` refuses to overwrite existing keys.
+
+## Documents and photos
+
+- **Upload checks (server):** allowed types are JPEG, PNG, WebP and PDF; the real file signature (magic bytes) must match the type; photos must be 300 KB or less (the app compresses them first), PDFs 2 MB or less; at most 3 files per application and the per-field limits from `form-config.json`; at most 10 uploads per hour per person.
+- **Staging:** a file is first stored for the person who uploaded it and is attached to an application only when that same person submits it. Files never submitted are deleted after one day.
+- **Storage:** the bytes are encrypted before they reach Drive. Opening the Drive folder shows only `v1:...` text. Nothing is ever shared from Drive and no public link is ever made.
+- **Integrity:** the Files row repeats its application number, owner and Drive file inside its encrypted part, and a SHA-256 of the original bytes is kept. A file moved to another application in the Sheet, or bytes changed in Drive, are refused and logged as `tamper`.
+- **Opening a document:** the app asks for a one-time token (`getFileToken`). Residents get tokens only for their own applications; chairman, secretary and admin for all; supervisor and security never. The token is signed with `FILE_TOKEN_KEY`, is valid for 2 minutes, works only for the person it was made for, and can be used once. `downloadFile` checks the permission again, decrypts, and writes `download_file` to the audit log.
+- **In the app:** photos are shown from a `blob:` address that is revoked when the viewer closes. PDFs are drawn page by page with pdf.js (Apache-2.0), with no scripting, so the document is never saved to the phone.
+- **Retention:** a daily job (created automatically on the first upload) deletes the files of closed applications after `photoRetentionDays` (365 by default) and marks them deleted.
+
+## Emails
+
+Emails contain only the application number, type, status, the committee's remarks (on approval or rejection) and a link to the app. The supervisor's sticker email contains only the application number and flat number. No names, mobile numbers, emails, vehicle numbers or form details are ever emailed.
 
 ## Sign-in and sessions
 

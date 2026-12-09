@@ -3,7 +3,8 @@
  * transfer admin. Every change is written to the audit log.
  *
  * Safety rules:
- *  - an admin cannot change their own account here (use transfer admin);
+ *  - an admin cannot change their own account here (use transfer admin),
+ *    except their own flat number;
  *  - there is always at least one approved admin;
  *  - a role change or block ends the user's sessions (session_version + 1).
  */
@@ -28,7 +29,9 @@ function adminSetUser_(data, ctx) {
   if (!target) {
     throw new ApiError(404, 'User not found.');
   }
-  if (target.idx === ctx.idx) {
+  var onlyFlat = data.flatNo !== undefined && data.status === undefined && data.role === undefined && !data.forceLogout;
+  if (target.idx === ctx.idx && !onlyFlat) {
+    // An admin may set their own flat number (to test resident screens), nothing else.
     throw new ApiError(409, 'You cannot change your own account here. Use "Transfer admin" instead.');
   }
   var newRole = data.role || target.role;

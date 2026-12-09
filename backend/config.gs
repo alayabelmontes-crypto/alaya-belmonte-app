@@ -33,7 +33,11 @@ var CONFIG = {
   SPREADSHEET_NAME: 'Alaya Belmonte - Data (PRIVATE - do not share)',
   FOLDER_NAME: 'Alaya Belmonte - Files (PRIVATE - do not share)',
   /** Largest request body accepted by doPost (base64 upload of a 2 MB PDF is about 2.7 MB). */
-  MAX_BODY_BYTES: 4 * 1024 * 1024
+  MAX_BODY_BYTES: 4 * 1024 * 1024,
+  /** Link used in emails when the appUrl setting is empty. Public by design. */
+  APP_URL: 'https://alaya-belmonte-app.alayabelmontes.workers.dev',
+  /** Next application number (AB-00001, ...). Kept in Script Properties, changed only under the lock. */
+  APP_COUNTER_PROP: 'NEXT_APP_NO'
 };
 
 /**

@@ -2,7 +2,7 @@
  * Input validation. Every action declares a schema; unknown fields are
  * rejected, strings are trimmed and length-checked, enums are enforced.
  *
- * Rule fields: type ('string' | 'boolean' | 'integer'), required, min, max,
+ * Rule fields: type ('string' | 'boolean' | 'integer' | 'object'), required, min, max,
  * pattern (RegExp), enumValues (array), trim (default true), lower (boolean).
  */
 
@@ -38,7 +38,12 @@ function validate_(data, schema) {
       }
       return;
     }
-    if (rule.type === 'boolean') {
+    if (rule.type === 'object') {
+      // Plain object; its contents are checked by the handler (e.g. form fields).
+      if (typeof value !== 'object' || Array.isArray(value) || Object.keys(value).length > (rule.maxKeys || 20)) {
+        throw new ApiError(400, label + ' is not valid.');
+      }
+    } else if (rule.type === 'boolean') {
       if (typeof value !== 'boolean') {
         throw new ApiError(400, label + ' is not valid.');
       }
