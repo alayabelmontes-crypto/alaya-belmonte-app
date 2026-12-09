@@ -16,7 +16,7 @@ keys/
 key-backup*
 
 # ---- Exports and personal data ----
-exports/
+/exports/
 *.xlsx
 *.xls
 *.csv
