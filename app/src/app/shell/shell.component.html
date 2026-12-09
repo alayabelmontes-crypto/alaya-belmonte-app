@@ -1,0 +1,55 @@
+<ion-split-pane contentId="main" [when]="desktopQuery">
+  @if (isDesktop()) {
+    <ion-menu contentId="main" menuId="main-menu" type="overlay" [attr.aria-label]="'nav.menu' | t">
+      <ion-header>
+        <ion-toolbar>
+          <ion-title>{{ 'app.name' | t }}</ion-title>
+        </ion-toolbar>
+      </ion-header>
+      <ion-content>
+        <nav [attr.aria-label]="'nav.menu' | t">
+          <ion-list lines="none" class="side-nav">
+            @for (item of items(); track item.id) {
+              <ion-item
+                button
+                detail="false"
+                [routerLink]="item.path"
+                routerLinkActive="active"
+                #rla="routerLinkActive"
+                [attr.aria-current]="rla.isActive ? 'page' : null"
+              >
+                <ion-icon slot="start" [name]="item.icon" aria-hidden="true"></ion-icon>
+                <ion-label>{{ item.labelKey | t }}</ion-label>
+              </ion-item>
+            }
+          </ion-list>
+        </nav>
+        @if (user(); as u) {
+          <p class="side-user">{{ u.name }}<br /><small>{{ 'role.' + u.role | t }}</small></p>
+        }
+      </ion-content>
+    </ion-menu>
+  }
+
+  <div class="ion-page" id="main">
+    <div class="outlet-host">
+      <ion-router-outlet></ion-router-outlet>
+    </div>
+    @if (!isDesktop()) {
+      <ion-tab-bar [selectedTab]="selectedTab()">
+        @for (item of split().tabs; track item.id) {
+          <ion-tab-button [tab]="item.id" [routerLink]="item.path">
+            <ion-icon [name]="item.icon" aria-hidden="true"></ion-icon>
+            <ion-label>{{ item.labelKey | t }}</ion-label>
+          </ion-tab-button>
+        }
+        @if (split().overflow.length > 0) {
+          <ion-tab-button tab="more" routerLink="/more">
+            <ion-icon name="ellipsis-horizontal-outline" aria-hidden="true"></ion-icon>
+            <ion-label>{{ 'nav.more' | t }}</ion-label>
+          </ion-tab-button>
+        }
+      </ion-tab-bar>
+    }
+  </div>
+</ion-split-pane>

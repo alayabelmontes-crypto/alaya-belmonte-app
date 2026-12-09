@@ -1,0 +1,41 @@
+.login-wrap {
+  max-width: 480px;
+  margin: 24px auto;
+}
+
+h1,
+h2 {
+  margin: 0;
+  font-size: 1.4rem;
+  color: var(--ion-color-primary);
+}
+
+.logo {
+  font-size: 48px;
+  color: var(--ion-color-primary);
+}
+
+.notice {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  padding: 12px;
+  margin: 12px 0;
+  border-radius: 8px;
+  background: #fff4e0;
+  color: #5c3c00;
+}
+
+.small {
+  font-size: 0.9rem;
+}
+
+.preview {
+  border: 2px dashed var(--ion-color-secondary);
+}
+
+.roles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}

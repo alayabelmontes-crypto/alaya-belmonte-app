@@ -1,0 +1,166 @@
+# Setup guide
+
+This guide sets up the app from nothing. Everything is free. Do every step while signed in as the **society Google account** (for example `alayabelmonte.society@gmail.com`), never a personal account.
+
+> This guide grows with each build phase. Steps marked *(Phase N)* are needed only once that phase is delivered.
+
+## 1. Society accounts
+
+1. Create the society Gmail account.
+2. Turn on **2-Step Verification** (myaccount.google.com → Security). Print the **backup codes** and keep them with the committee's sealed records.
+3. Create a **GitHub** account with the same email. Later, create a **Cloudflare** account with it too *(Phase 10)*.
+
+Anyone who controls the society Google account can read the encryption keys. Protect it. See `docs/SECURITY.md`.
+
+## 2. Tools on the developer's computer
+
+- Node.js 22 or newer: https://nodejs.org
+- Git
+
+```bash
+git clone https://github.com/<society-github-account>/alaya-belmonte-app.git
+```
+
+## 3. Backend: Apps Script project
+
+1. Open https://script.google.com/home/usersettings and turn **Google Apps Script API** on.
+2. Open https://script.google.com, click **New project**, and name it `Alaya Belmonte API`. This creates a **standalone** project (not bound to a Sheet).
+3. In the project, open **Project Settings** (gear icon) and copy the **Script ID**.
+4. Install the tools and log in to clasp:
+
+   ```bash
+   cd backend
+   ```
+
+   ```bash
+   npm ci
+   ```
+
+   ```bash
+   npx clasp login
+   ```
+
+   A browser opens. Choose the **society account**. clasp stores its login in `~/.clasprc.json` in your home folder, outside the repository. Never copy that file into the repo.
+
+5. Point clasp at the project. `.clasp.json` is git-ignored.
+
+   ```bash
+   cp .clasp.json.example .clasp.json
+   ```
+
+   Edit `.clasp.json` and replace `PASTE_YOUR_SCRIPT_ID_HERE` with the Script ID.
+
+6. Upload the code. Only `*.gs` files and `appsscript.json` are pushed; run `npx clasp status` to see the list.
+
+   ```bash
+   npx clasp push
+   ```
+
+7. Open the project in the Apps Script editor. Choose **setup.gs**, select the function **`setupAll`**, and click **Run**. Google asks you to allow these permissions:
+
+   | Permission | Why |
+   |---|---|
+   | Google Sheets | Read and write the private data Sheet |
+   | Google Drive | Store encrypted files in the private folder, and read old uploads during migration |
+   | Connect to an external service | Verify Google sign-in tokens |
+   | Send email as you | Status emails to residents (about 100 per day on a free account) |
+   | Run when you are not present | The daily clean-up trigger |
+
+   Google may say "Google hasn't verified this app". That is expected for your own script: click **Advanced → Go to Alaya Belmonte API**.
+
+   `setupAll` does the following:
+   - creates six random 256-bit keys in **Script Properties** (only if none exist; it refuses to overwrite keys)
+   - creates the private spreadsheet **"Alaya Belmonte - Data (PRIVATE - do not share)"** with the tabs Applications, Users, Files, Permits, AuditLog and Settings
+   - creates the private Drive folder **"Alaya Belmonte - Files (PRIVATE - do not share)"**
+   - checks that neither the Sheet nor the folder is shared
+
+   It is safe to run again. It never overwrites keys, data or changed settings.
+
+8. Run **`checkSetup`**. The log shows which items are present. Key values are never printed.
+
+9. **Back up the keys now.** In Phase 2, `exportKeyBackup()` shows them once. Until then, open **Project Settings → Script properties** and copy the six `*_KEY*` values into a password manager, or print them and seal the copy. **If the keys are lost, the encrypted data is lost permanently.**
+
+**Never share the spreadsheet or the folder** with anyone, including committee members. Everyone uses the app.
+
+## 4. Google sign-in client ID *(Phase 2)*
+
+1. Open https://console.cloud.google.com and create a project named `alaya-belmonte` (free; no billing account needed).
+2. **APIs & Services → OAuth consent screen**: choose **External**, set the app name to "Alaya Belmonte", and use the society email as the support email. Add only the scopes `openid`, `email` and `profile`. Then **Publish app**. These basic scopes do not need Google verification.
+3. **Credentials → Create credentials → OAuth client ID → Web application**.
+   - Authorised JavaScript origins: `http://localhost:4200`, and later your Cloudflare Pages address (for example `https://alaya-belmonte.pages.dev`).
+4. Copy the **Client ID**. It is public, not a secret. Put it in two places:
+   - Apps Script **Project Settings → Script properties**: add `OAUTH_CLIENT_ID`.
+   - `app/src/environments/environment.ts` and `environment.development.ts`: set `googleClientId`.
+
+## 5. Deploy the API
+
+```bash
+npx clasp deploy --description "Alaya Belmonte API"
+```
+
+The output shows a deployment ID. The API address is:
+
+```
+https://script.google.com/macros/s/<deployment-id>/exec
+```
+
+The manifest (`appsscript.json`) sets **Execute as: Me** and **Who has access: Anyone**. Anyone can reach the address; all protection comes from the session token checks inside the API (Phase 2).
+
+The first time, open **Deploy → Manage deployments** in the editor and check that it says *Execute as: Me* and *Who has access: Anyone*.
+
+Test it:
+
+```bash
+curl -sL -H 'Content-Type: text/plain' -d '{"action":"ping"}' 'https://script.google.com/macros/s/<deployment-id>/exec'
+```
+
+The expected answer is `{"ok":true,"data":{"pong":true,"apiVersion":"1"}}`.
+
+To publish new code **without changing the address**, push, then redeploy the same deployment:
+
+```bash
+npx clasp push
+```
+
+```bash
+npx clasp redeploy <deployment-id> --description "update"
+```
+
+Put the `/exec` address in `apiUrl` in both `app/src/environments/environment*.ts` files. The address is public, not a secret.
+
+## 6. Run the app locally
+
+```bash
+cd app
+```
+
+```bash
+npm ci
+```
+
+```bash
+npm start
+```
+
+Open http://localhost:4200.
+
+## 7. GitHub repository settings
+
+In the repository, open **Settings → Code security** and turn on:
+
+- **Secret scanning** and **Push protection**
+- **Dependabot alerts** and **Dependabot security updates** (the version updates are configured in `.github/dependabot.yml`)
+
+## Free-tier limits that matter
+
+| Service | Limit (free Google account) | Effect on this app |
+|---|---|---|
+| Apps Script execution time | 6 minutes per run | Long jobs (key rotation, migration, retention) work in resumable batches |
+| Apps Script triggers | 90 minutes per day in total | The daily retention job is short |
+| Simultaneous executions | 30 at a time | Enough for a single society |
+| URL Fetch | 20,000 calls per day | One call per login (token check) |
+| Email (MailApp) | about 100 recipients per day | Emails go only on status changes; the app also shows status in-app |
+| Script Properties | 500 KB in total | Keys and settings use under 2 KB |
+| Google Sheets | 10 million cells per spreadsheet | Many years of applications |
+| Google Drive | 15 GB shared with Gmail | Photos are compressed to 300 KB or less; a retention job removes old files |
+| Request size | Apps Script accepts about 50 MB, the API allows 4 MB | Enough for a 2 MB PDF in base64 |

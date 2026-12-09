@@ -1,0 +1,56 @@
+// Alaya Belmonte light theme. Society colours: navy #17365D, blue #2F75B5.
+// All text/background pairs below meet WCAG AA contrast (4.5:1 or better).
+:root {
+  --ion-color-primary: #17365d;
+  --ion-color-primary-rgb: 23, 54, 93;
+  --ion-color-primary-contrast: #ffffff;
+  --ion-color-primary-contrast-rgb: 255, 255, 255;
+  --ion-color-primary-shade: #142f52;
+  --ion-color-primary-tint: #2e4a6d;
+
+  --ion-color-secondary: #2f75b5;
+  --ion-color-secondary-rgb: 47, 117, 181;
+  --ion-color-secondary-contrast: #ffffff;
+  --ion-color-secondary-contrast-rgb: 255, 255, 255;
+  --ion-color-secondary-shade: #29679f;
+  --ion-color-secondary-tint: #4483bc;
+
+  // Status colours chosen for AA contrast with white text.
+  --ion-color-success: #1e7b34;
+  --ion-color-success-rgb: 30, 123, 52;
+  --ion-color-success-contrast: #ffffff;
+  --ion-color-success-contrast-rgb: 255, 255, 255;
+  --ion-color-success-shade: #1a6c2e;
+  --ion-color-success-tint: #358848;
+
+  --ion-color-warning: #8a5a00;
+  --ion-color-warning-rgb: 138, 90, 0;
+  --ion-color-warning-contrast: #ffffff;
+  --ion-color-warning-contrast-rgb: 255, 255, 255;
+  --ion-color-warning-shade: #794f00;
+  --ion-color-warning-tint: #966b1a;
+
+  --ion-color-danger: #b3261e;
+  --ion-color-danger-rgb: 179, 38, 30;
+  --ion-color-danger-contrast: #ffffff;
+  --ion-color-danger-contrast-rgb: 255, 255, 255;
+  --ion-color-danger-shade: #9e211a;
+  --ion-color-danger-tint: #bb3c35;
+
+  --ion-color-medium: #5f6368;
+  --ion-color-medium-rgb: 95, 99, 104;
+  --ion-color-medium-contrast: #ffffff;
+  --ion-color-medium-contrast-rgb: 255, 255, 255;
+  --ion-color-medium-shade: #54575c;
+  --ion-color-medium-tint: #6f7377;
+
+  --ion-background-color: #f5f7fa;
+  --ion-text-color: #1b1f24;
+  --ion-toolbar-background: #17365d;
+  --ion-toolbar-color: #ffffff;
+  --ion-tab-bar-background: #ffffff;
+  --ion-tab-bar-color: #4a5560;
+  --ion-tab-bar-color-selected: #17365d;
+  --ion-item-background: #ffffff;
+  --ion-font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans Gujarati', sans-serif;
+}

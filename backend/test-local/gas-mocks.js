@@ -1,0 +1,185 @@
+'use strict';
+/**
+ * In-memory mocks of the Apps Script services the backend uses, so the .gs
+ * files can be unit-tested with Node in CI. Behaviour follows the Apps Script
+ * documentation (e.g. byte arrays are Java-style signed bytes, -128..127).
+ */
+const nodeCrypto = require('node:crypto');
+
+const toSigned = (buf) => Array.from(buf, (b) => (b > 127 ? b - 256 : b));
+const toBuffer = (value) =>
+  typeof value === 'string' ? Buffer.from(value, 'utf8') : Buffer.from(value.map((b) => (b < 0 ? b + 256 : b)));
+
+function createPropertiesStore() {
+  let data = {};
+  return {
+    getProperty: (k) => (Object.prototype.hasOwnProperty.call(data, k) ? data[k] : null),
+    setProperty(k, v) { data[k] = String(v); return this; },
+    setProperties(obj, deleteAllOthers) {
+      if (deleteAllOthers) data = {};
+      for (const k of Object.keys(obj)) data[k] = String(obj[k]);
+      return this;
+    },
+    getProperties: () => ({ ...data }),
+    deleteProperty(k) { delete data[k]; return this; },
+    getKeys: () => Object.keys(data),
+  };
+}
+
+function createSheet(name) {
+  const rows = []; // array of arrays
+  let frozen = 0;
+  const width = () => rows.reduce((m, r) => Math.max(m, r.length), 0);
+  const sheet = {
+    getName: () => name,
+    getLastRow: () => rows.length,
+    getLastColumn: () => width(),
+    getFrozenRows: () => frozen,
+    setFrozenRows(n) { frozen = n; return sheet; },
+    appendRow(values) { rows.push([...values]); return sheet; },
+    getRange(row, col, numRows = 1, numCols = 1) {
+      return {
+        getValues() {
+          const out = [];
+          for (let r = 0; r < numRows; r++) {
+            const src = rows[row - 1 + r] || [];
+            const line = [];
+            for (let c = 0; c < numCols; c++) {
+              const v = src[col - 1 + c];
+              line.push(v === undefined ? '' : v);
+            }
+            out.push(line);
+          }
+          return out;
+        },
+        setValues(values) {
+          if (values.length !== numRows || values.some((v) => v.length !== numCols)) {
+            throw new Error('The number of rows or columns in the data does not match the range.');
+          }
+          for (let r = 0; r < numRows; r++) {
+            const target = rows[row - 1 + r] || (rows[row - 1 + r] = []);
+            for (let c = 0; c < numCols; c++) target[col - 1 + c] = values[r][c];
+          }
+          return this;
+        },
+      };
+    },
+    _rows: rows,
+  };
+  return sheet;
+}
+
+function createDriveItem(id, name) {
+  return {
+    _access: 'PRIVATE',
+    _editors: [],
+    _viewers: [],
+    getId: () => id,
+    getName: () => name,
+    getSharingAccess() { return this._access; },
+    getEditors() { return this._editors; },
+    getViewers() { return this._viewers; },
+  };
+}
+
+function createGas() {
+  const props = createPropertiesStore();
+  const spreadsheets = new Map();
+  const driveItems = new Map();
+  const logs = [];
+  let seq = 0;
+
+  function newSpreadsheet(name) {
+    const id = 'ss_' + ++seq;
+    const sheets = [createSheet('Sheet1')];
+    const ss = {
+      getId: () => id,
+      getName: () => name,
+      getSheets: () => [...sheets],
+      getSheetByName: (n) => sheets.find((s) => s.getName() === n) || null,
+      insertSheet(n) {
+        if (sheets.some((s) => s.getName() === n)) throw new Error('A sheet with the name "' + n + '" already exists.');
+        const s = createSheet(n);
+        sheets.push(s);
+        return s;
+      },
+      deleteSheet(s) {
+        if (sheets.length === 1) throw new Error('You can\'t remove all the sheets in a document.');
+        sheets.splice(sheets.indexOf(s), 1);
+      },
+    };
+    spreadsheets.set(id, ss);
+    driveItems.set(id, createDriveItem(id, name));
+    return ss;
+  }
+
+  const gas = {
+    PropertiesService: { getScriptProperties: () => props },
+    Utilities: {
+      DigestAlgorithm: { SHA_256: 'sha256', MD5: 'md5' },
+      Charset: { UTF_8: 'utf8' },
+      getUuid: () => nodeCrypto.randomUUID(),
+      computeDigest: (alg, value) => toSigned(nodeCrypto.createHash(alg).update(toBuffer(value)).digest()),
+      computeHmacSha256Signature: (value, key) =>
+        toSigned(nodeCrypto.createHmac('sha256', toBuffer(key)).update(toBuffer(value)).digest()),
+      base64Encode: (value) => toBuffer(value).toString('base64'),
+      base64Decode: (s) => toSigned(Buffer.from(s, 'base64')),
+      base64EncodeWebSafe: (value) => toBuffer(value).toString('base64').replace(/\+/g, '-').replace(/\//g, '_'),
+      base64DecodeWebSafe: (s) => toSigned(Buffer.from(s.replace(/-/g, '+').replace(/_/g, '/'), 'base64')),
+      newBlob: (data) => ({ getDataAsString: () => toBuffer(data).toString('utf8'), getBytes: () => toSigned(toBuffer(data)) }),
+    },
+    SpreadsheetApp: {
+      create: (name) => newSpreadsheet(name),
+      openById(id) {
+        const ss = spreadsheets.get(id);
+        if (!ss) throw new Error('Unexpected error while getting the method or property openById on object SpreadsheetApp.');
+        return ss;
+      },
+    },
+    DriveApp: {
+      Access: { PRIVATE: 'PRIVATE', ANYONE: 'ANYONE', ANYONE_WITH_LINK: 'ANYONE_WITH_LINK', DOMAIN: 'DOMAIN' },
+      createFolder(name) {
+        const id = 'folder_' + ++seq;
+        const f = createDriveItem(id, name);
+        driveItems.set(id, f);
+        return f;
+      },
+      getFolderById(id) {
+        const f = driveItems.get(id);
+        if (!f) throw new Error('No item with the given ID could be found.');
+        return f;
+      },
+      getFileById(id) {
+        const f = driveItems.get(id);
+        if (!f) throw new Error('No item with the given ID could be found.');
+        return f;
+      },
+    },
+    ContentService: {
+      MimeType: { JSON: 'application/json', TEXT: 'text/plain' },
+      createTextOutput(content) {
+        return {
+          _mime: 'text/plain',
+          setMimeType(m) { this._mime = m; return this; },
+          getContent: () => content,
+          getMimeType() { return this._mime; },
+        };
+      },
+    },
+    Logger: { log: (...a) => logs.push(a.join(' ')) },
+    console: {
+      log: (...a) => logs.push(a.join(' ')),
+      info: (...a) => logs.push(a.join(' ')),
+      warn: (...a) => logs.push(a.join(' ')),
+      error: (...a) => logs.push(a.join(' ')),
+    },
+    // Test-only handles (not part of Apps Script).
+    __props: props,
+    __spreadsheets: spreadsheets,
+    __drive: driveItems,
+    __logs: logs,
+  };
+  return gas;
+}
+
+module.exports = { createGas, toSigned, toBuffer };

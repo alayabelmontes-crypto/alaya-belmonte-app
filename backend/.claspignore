@@ -1,0 +1,4 @@
+# Only the Apps Script sources and the manifest are pushed.
+**/**
+!*.gs
+!appsscript.json

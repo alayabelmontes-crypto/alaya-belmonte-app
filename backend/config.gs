@@ -1,0 +1,68 @@
+/**
+ * Alaya Belmonte API - shared configuration.
+ *
+ * Nothing in this file is secret. Keys live ONLY in Script Properties
+ * (Project Settings -> Script properties), created by setupKeys().
+ */
+
+var CONFIG = {
+  API_VERSION: '1',
+  /** Script Property names for non-secret configuration. */
+  PROP: {
+    SHEET_ID: 'SHEET_ID',
+    FOLDER_ID: 'DRIVE_FOLDER_ID',
+    OAUTH_CLIENT_ID: 'OAUTH_CLIENT_ID',
+    CURRENT_KEY_VERSION: 'CURRENT_KEY_VERSION'
+  },
+  /** Names of the secret keys (values are 256-bit, base64). */
+  KEYS: {
+    ENC: 'ENC_KEY_v1',
+    MAC: 'MAC_KEY_v1',
+    INDEX: 'INDEX_KEY',
+    SESSION: 'SESSION_KEY',
+    PERMIT: 'PERMIT_KEY',
+    FILE_TOKEN: 'FILE_TOKEN_KEY'
+  },
+  SPREADSHEET_NAME: 'Alaya Belmonte - Data (PRIVATE - do not share)',
+  FOLDER_NAME: 'Alaya Belmonte - Files (PRIVATE - do not share)',
+  /** Largest request body accepted by doPost (base64 upload of a 2 MB PDF is about 2.7 MB). */
+  MAX_BODY_BYTES: 4 * 1024 * 1024
+};
+
+/**
+ * Sheet tabs and their header rows. Only columns needed for counting,
+ * filtering and workflow are plain text; personal data is in enc_* columns.
+ * key_version / row_mac are included wherever encrypted or security-relevant
+ * data is stored, for key rotation and tamper detection.
+ */
+var SHEETS = {
+  Applications: [
+    'app_no', 'type', 'created_at', 'updated_at', 'applicant_idx', 'flat_idx',
+    'chairman_decision', 'secretary_decision', 'payment_status', 'final_status',
+    'issue_status', 'closed_at', 'days_taken', 'sticker_status', 'permit_status',
+    'enc_payload', 'key_version', 'row_mac'
+  ],
+  Users: [
+    'user_idx', 'role', 'status', 'session_version', 'enc_profile', 'created_at',
+    'approved_by_idx', 'key_version', 'row_mac'
+  ],
+  Files: [
+    'file_id', 'app_no', 'drive_file_id', 'mime_type', 'size_bytes', 'sha256',
+    'enc_original_name', 'uploaded_by_idx', 'created_at', 'deleted', 'key_version'
+  ],
+  Permits: ['permit_no', 'valid_date', 'time_slot', 'status', 'signature', 'created_at'],
+  AuditLog: ['ts', 'actor_idx', 'role', 'action', 'app_no', 'result', 'enc_details', 'key_version'],
+  Settings: ['key', 'value', 'updated_at']
+};
+
+/** Default settings (non-personal, plain text). */
+var DEFAULT_SETTINGS = {
+  approvalRule: 'ANY',
+  liftPaymentRequired: 'false',
+  photoRetentionDays: '365',
+  maxUploadMb: '2',
+  appUrl: ''
+};
+
+var ROLES = ['resident', 'chairman', 'secretary', 'supervisor', 'security', 'admin'];
+var USER_STATUSES = ['pending', 'approved', 'blocked'];

@@ -1,0 +1,60 @@
+# Alaya Belmonte Society App
+
+A free, open-source society management app for the **Alaya Belmonte** housing society (Gujarat, India).
+
+Residents apply for maintenance, vehicle stickers, rent agreements and lift usage, and report society issues, from their own phones. The committee reviews and decides. The supervisor issues stickers, and the security guard checks lift permits by scanning a QR code.
+
+- **Zero cost.** Every service runs on a free tier: Google Apps Script, Google Sheets and Drive, Cloudflare Pages and GitHub.
+- **Private by design.** Personal data is encrypted *inside* the Google Sheet, and documents are encrypted in Google Drive. Files can only be opened through the app. See [docs/SECURITY.md](docs/SECURITY.md) (added in Phase 2).
+- **MIT licence.** No secrets are ever committed to this repository.
+
+## Repository layout
+
+```
+app/        Ionic 8 + Angular 20 (standalone) + Capacitor 8: web app, PWA and Android APK
+backend/    Google Apps Script API (deployed with clasp) and local tests with Apps Script mocks
+docs/       SETUP.md, SECURITY.md, PRIVACY.md, ADMIN-GUIDE.md
+.github/    CI (tests, build, dependency audit, secret check) and Dependabot
+```
+
+## Build status by phase
+
+| Phase | Scope | Status |
+|---|---|---|
+| 1 | Repo, responsive shell, Apps Script + clasp, `setupKeys()`, Sheet tabs | Done |
+| 2 | Encryption, Google login, sessions, roles, rate limits, audit log | Next |
+| 3 | Applications, uploads, decisions, approval workflow, emails | Planned |
+| 4 | Lift permit with signed QR, security scanner | Planned |
+| 5 | Society issues workflow | Planned |
+| 6 | Supervisor screen, dashboard and charts | Planned |
+| 7 | Excel export, admin ZIP export | Planned |
+| 8 | Admin screens | Planned |
+| 9 | Migration from the current Google Form | Planned |
+| 10 | PWA, offline queue, Android APK, security headers, deployment, docs | Planned |
+
+## Quick start for developers
+
+```bash
+cd app && npm ci && npm start
+```
+
+Open http://localhost:4200. In development, the login page has a **layout preview** that shows the screens for each role without a backend. It is not included in production builds.
+
+```bash
+cd app && npm run test:ci
+```
+
+```bash
+cd backend && npm ci && npm test
+```
+
+The full setup with Google, Apps Script and deployment is in [docs/SETUP.md](docs/SETUP.md).
+
+## Layout
+
+- **Laptop/desktop** (screen at least 1200 px wide, with a mouse or trackpad): a sidebar menu.
+- **Phones and all tablets**: bottom tabs. Items that do not fit go under **More**.
+
+## Licence
+
+[MIT](LICENSE)

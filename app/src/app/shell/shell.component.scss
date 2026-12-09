@@ -1,0 +1,33 @@
+#main {
+  display: flex;
+  flex-direction: column;
+}
+
+/* Same structure Ionic uses inside ion-tabs: the outlet fills the space above the tab bar. */
+.outlet-host {
+  position: relative;
+  flex: 1;
+  contain: layout size style;
+}
+
+ion-split-pane {
+  --side-width: 260px;
+  --side-max-width: 260px;
+}
+
+.side-nav ion-item {
+  --border-radius: 8px;
+  margin: 4px 8px;
+  font-size: 1rem;
+}
+
+.side-nav ion-item.active {
+  --background: rgba(47, 117, 181, 0.12);
+  --color: var(--ion-color-primary);
+  font-weight: 600;
+}
+
+.side-user {
+  margin: 24px 16px;
+  color: var(--ion-color-medium);
+}

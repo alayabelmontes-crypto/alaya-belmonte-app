@@ -1,0 +1,40 @@
+# ---- Secrets: never commit ----
+.env
+.env.*
+*.env
+.clasprc.json
+.clasp.json
+**/.clasprc.json
+**/.clasp.json
+!backend/.clasp.json.example
+*.key
+*.pem
+*.p12
+*.jks
+*.keystore
+keys/
+key-backup*
+
+# ---- Exports and personal data ----
+exports/
+*.xlsx
+*.xls
+*.csv
+*.zip
+
+# ---- Build output and dependencies ----
+node_modules/
+dist/
+coverage/
+.angular/
+app/android/app/build/
+app/android/.gradle/
+app/android/local.properties
+*.apk
+*.aab
+
+# ---- OS / editor ----
+.DS_Store
+Thumbs.db
+.idea/
+*.swp
