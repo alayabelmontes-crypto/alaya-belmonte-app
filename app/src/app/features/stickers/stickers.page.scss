@@ -1,0 +1,112 @@
+ion-toolbar.sub {
+  --background: #fff;
+  --color: var(--ion-text-color);
+  --min-height: 52px;
+}
+
+ion-badge {
+  margin-left: 6px;
+  vertical-align: middle;
+}
+
+.list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 14px;
+  padding: 16px;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 16px;
+  background: #fff;
+  border-radius: 16px;
+  box-shadow: 0 2px 10px rgba(23, 54, 93, 0.08);
+  border-top: 4px solid var(--ion-color-warning);
+
+  &.issued {
+    border-top-color: var(--ion-color-success);
+  }
+}
+
+.top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+}
+
+.flat {
+  display: flex;
+  flex-direction: column;
+}
+
+.flat-label {
+  font-size: 0.8rem;
+  color: var(--ion-color-medium-shade);
+}
+
+.flat-no {
+  font-size: 1.7rem;
+  font-weight: 800;
+  color: var(--ion-color-primary);
+  line-height: 1.1;
+}
+
+.kind {
+  font-size: 34px;
+  color: var(--ion-color-secondary);
+}
+
+/* Looks like an Indian number plate: white, black border and text. */
+.plate {
+  align-self: flex-start;
+  padding: 6px 14px;
+  border: 2px solid #1b1f24;
+  border-radius: 8px;
+  background: #fff;
+  font-family: ui-monospace, 'Roboto Mono', monospace;
+  font-size: 1.35rem;
+  font-weight: 700;
+  letter-spacing: 1px;
+  color: #1b1f24;
+}
+
+.vehicle {
+  margin: 2px 0 0;
+  font-size: 1rem;
+}
+
+.meta {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--ion-color-medium-shade);
+}
+
+.remark {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: #f1f5f9;
+  font-size: 0.95rem;
+}
+
+.center {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 48px 16px;
+  text-align: center;
+  color: var(--ion-color-medium-shade);
+}
+
+.empty ion-icon {
+  font-size: 56px;
+  color: var(--ion-color-success);
+}
+
+.error {
+  color: var(--ion-color-danger);
+}

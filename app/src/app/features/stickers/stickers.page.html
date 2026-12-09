@@ -1,0 +1,84 @@
+<ion-header>
+  <ion-toolbar>
+    <ion-title>{{ 'stickers.title' | t }}</ion-title>
+  </ion-toolbar>
+  <ion-toolbar class="sub">
+    <ion-segment [value]="tab()" (ionChange)="tab.set($any($event.detail.value))">
+      <ion-segment-button value="Pending">
+        <ion-label>
+          {{ 'stickers.toIssue' | t }}
+          @if (pendingCount()) {
+            <ion-badge color="warning">{{ pendingCount() }}</ion-badge>
+          }
+        </ion-label>
+      </ion-segment-button>
+      <ion-segment-button value="Issued">
+        <ion-label>{{ 'stickers.issued' | t }}</ion-label>
+      </ion-segment-button>
+    </ion-segment>
+  </ion-toolbar>
+  <ion-toolbar class="sub">
+    <ion-searchbar
+      [value]="query()"
+      (ionInput)="query.set($any($event.target).value ?? '')"
+      [placeholder]="'stickers.search' | t"
+      [debounce]="0"
+    ></ion-searchbar>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content>
+  <ion-refresher slot="fixed" (ionRefresh)="refresh($event)">
+    <ion-refresher-content></ion-refresher-content>
+  </ion-refresher>
+  <main class="page-narrow list">
+    @if (loading() && items().length === 0) {
+      <div class="center"><ion-spinner name="crescent"></ion-spinner></div>
+    } @else if (error()) {
+      <div class="center">
+        <p class="error" role="alert">{{ error() }}</p>
+        <ion-button (click)="load()">{{ 'common.retry' | t }}</ion-button>
+      </div>
+    } @else {
+      @for (s of visible(); track s.appNo) {
+        <article class="card" [class.issued]="s.stickerStatus === 'Issued'">
+          <div class="top">
+            <div class="flat">
+              <span class="flat-label">{{ 'account.flat' | t }}</span>
+              <span class="flat-no">{{ s.flatNo }}</span>
+            </div>
+            <ion-icon [name]="s.vehicleType === '2-wheeler' ? 'bicycle-outline' : 'car-outline'" class="kind" aria-hidden="true"></ion-icon>
+          </div>
+          <div class="plate" [attr.aria-label]="s.vehicleNumber">{{ plate(s) }}</div>
+          <p class="vehicle">{{ s.vehicleType }} · {{ s.makeModel }} · {{ s.colour }}</p>
+          <p class="meta">
+            {{ s.appNo }} ·
+            @if (s.stickerStatus === 'Issued') {
+              {{ 'stickers.issuedOn' | t: { date: (s.issuedAt | date: 'd MMM y') ?? '' } }}
+            } @else {
+              {{ 'stickers.approvedOn' | t: { date: (s.approvedAt | date: 'd MMM y') ?? '' } }}
+            }
+          </p>
+          @if (s.supervisorRemarks) {
+            <p class="remark">{{ s.supervisorRemarks }}</p>
+          }
+          @if (s.stickerStatus === 'Pending') {
+            <ion-button expand="block" (click)="markIssued(s)" [disabled]="busyAppNo() === s.appNo">
+              <ion-icon slot="start" name="checkmark-circle-outline" aria-hidden="true"></ion-icon>
+              {{ 'stickers.markIssued' | t }}
+            </ion-button>
+          } @else {
+            <ion-button expand="block" fill="clear" color="medium" (click)="markPending(s)" [disabled]="busyAppNo() === s.appNo">
+              {{ 'stickers.markPending' | t }}
+            </ion-button>
+          }
+        </article>
+      } @empty {
+        <div class="center empty">
+          <ion-icon name="checkmark-done-outline" aria-hidden="true"></ion-icon>
+          <p>{{ 'stickers.none' | t }}</p>
+        </div>
+      }
+    }
+  </main>
+</ion-content>

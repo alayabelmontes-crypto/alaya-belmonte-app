@@ -4,6 +4,21 @@
  */
 var FORM_CONFIG = {
   "version": 1,
+  "society": {
+    "name": "Alaya Belmonte",
+    "blocks": [
+      "A",
+      "B",
+      "C"
+    ],
+    "floors": 14,
+    "flatsPerFloor": 4
+  },
+  "limits": {
+    "filesPerApplication": 3,
+    "imageMaxKb": 300,
+    "pdfMaxMb": 2
+  },
   "types": {
     "maintenance": {
       "label": "Maintenance / Renovation work",
@@ -92,9 +107,10 @@ var FORM_CONFIG = {
         },
         {
           "key": "vehicleNumber",
-          "label": "Vehicle number (e.g. GJ01AB1234)",
+          "label": "Vehicle number",
           "type": "vehicleNo",
-          "required": true
+          "required": true,
+          "hint": "For example GJ 01 AB 1234 or 22 BH 1234 AB"
         },
         {
           "key": "makeModel",
@@ -142,6 +158,13 @@ var FORM_CONFIG = {
           "label": "Tenant mobile",
           "type": "mobile",
           "required": true
+        },
+        {
+          "key": "tenantEmail",
+          "label": "Tenant email (optional)",
+          "type": "email",
+          "required": false,
+          "maxLength": 120
         },
         {
           "key": "periodFrom",
@@ -277,10 +300,5 @@ var FORM_CONFIG = {
         }
       ]
     }
-  },
-  "limits": {
-    "filesPerApplication": 3,
-    "imageMaxKb": 300,
-    "pdfMaxMb": 2
   }
 };

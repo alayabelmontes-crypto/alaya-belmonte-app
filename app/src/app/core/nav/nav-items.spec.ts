@@ -27,7 +27,8 @@ describe('nav-items', () => {
   it('shows applications screens to the right roles', () => {
     expect(navForRole('resident', NAV_ITEMS).map((i) => i.id)).toEqual(['home', 'my-applications', 'account']);
     expect(navForRole('chairman', NAV_ITEMS).map((i) => i.id)).toEqual(['home', 'applications', 'account']);
-    expect(navForRole('admin', NAV_ITEMS).map((i) => i.id)).toEqual(['home', 'applications', 'admin-users', 'account']);
+    expect(navForRole('admin', NAV_ITEMS).map((i) => i.id)).toEqual(['home', 'applications', 'stickers', 'admin-users', 'account']);
+    expect(navForRole('supervisor', NAV_ITEMS).map((i) => i.id)).toEqual(['home', 'stickers', 'account']);
     expect(navForRole('security', NAV_ITEMS).map((i) => i.id)).toEqual(['home', 'account']);
   });
 

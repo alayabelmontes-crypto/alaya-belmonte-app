@@ -1,64 +1,68 @@
-<ion-header>
-  <ion-toolbar>
-    <ion-title>{{ 'app.name' | t }}</ion-title>
-  </ion-toolbar>
-</ion-header>
-<ion-content class="ion-padding">
-  <main class="page-narrow">
+<ion-content>
+  <div class="hero">
+    <div class="brand">
+      <span class="mark" aria-hidden="true">AB</span>
+      <span>{{ 'app.name' | t }}</span>
+    </div>
+  </div>
+  <main class="sheet">
     @if (blocked()) {
-      <section class="ion-text-center" role="status">
+      <section class="state" role="status">
         <ion-icon name="close-circle-outline" class="big blocked" aria-hidden="true"></ion-icon>
         <h1>{{ 'pending.blocked' | t }}</h1>
       </section>
     } @else if (showForm()) {
-      <ion-card>
-        <ion-card-content>
-          <h1>{{ 'pending.formTitle' | t }}</h1>
-          <p>{{ 'pending.formIntro' | t }}</p>
-          <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
-            <ion-list lines="full">
-              <ion-item>
-                <ion-input
-                  formControlName="name"
-                  [label]="'pending.name' | t"
-                  labelPlacement="stacked"
-                  autocomplete="name"
-                  maxlength="80"
-                  [errorText]="'pending.name' | t"
-                ></ion-input>
-              </ion-item>
-              <ion-item>
-                <ion-input
-                  formControlName="mobile"
-                  [label]="'pending.mobile' | t"
-                  labelPlacement="stacked"
-                  type="tel"
-                  inputmode="numeric"
-                  autocomplete="tel-national"
-                  maxlength="10"
-                  [errorText]="'pending.mobile' | t"
-                ></ion-input>
-              </ion-item>
-              <ion-item>
-                <ion-input
-                  formControlName="flatNo"
-                  [label]="'pending.flat' | t"
-                  labelPlacement="stacked"
-                  autocapitalize="characters"
-                  maxlength="12"
-                  [errorText]="'pending.flat' | t"
-                ></ion-input>
-              </ion-item>
-            </ion-list>
-            @if (error(); as message) {
-              <p class="error" role="alert">{{ message }}</p>
-            }
-            <ion-button type="submit" expand="block" [disabled]="busy()">{{ 'pending.submit' | t }}</ion-button>
-          </form>
-        </ion-card-content>
-      </ion-card>
+      <h1>{{ 'pending.formTitle' | t }}</h1>
+      <p class="intro">{{ 'pending.formIntro' | t }}</p>
+      <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+        <ion-input
+          formControlName="name"
+          [label]="('pending.name' | t) + ' *'"
+          labelPlacement="stacked"
+          fill="outline"
+          autocomplete="name"
+          maxlength="80"
+        ></ion-input>
+        @if (showError('name')) {
+          <p class="error" role="alert">{{ 'pending.nameError' | t }}</p>
+        }
+        <ion-input
+          formControlName="mobile"
+          [label]="('pending.mobile' | t) + ' *'"
+          labelPlacement="stacked"
+          fill="outline"
+          type="tel"
+          inputmode="tel"
+          autocomplete="tel-national"
+          maxlength="16"
+          [helperText]="'apply.hint.mobile' | t"
+        ></ion-input>
+        @if (showError('mobile')) {
+          <p class="error" role="alert">{{ 'pending.mobileError' | t }}</p>
+        }
+        <app-flat-picker
+          formControlName="flatNo"
+          [label]="'pending.flat' | t"
+          [required]="true"
+          [invalid]="showError('flatNo')"
+        ></app-flat-picker>
+        @if (showError('flatNo')) {
+          <p class="error" role="alert">{{ 'flat.required' | t }}</p>
+        }
+        @if (error(); as message) {
+          <p class="error banner" role="alert">{{ message }}</p>
+        }
+        <p class="privacy">
+          <ion-icon name="lock-closed-outline" aria-hidden="true"></ion-icon>
+          {{ 'pending.privacy' | t }}
+        </p>
+        <ion-button type="submit" expand="block" size="large" [disabled]="busy()">
+          {{ 'pending.submit' | t }}
+          <ion-icon slot="end" name="arrow-forward-outline" aria-hidden="true"></ion-icon>
+        </ion-button>
+      </form>
     } @else {
-      <section class="ion-text-center" role="status">
+      <section class="state" role="status">
         <ion-icon name="hourglass-outline" class="big" aria-hidden="true"></ion-icon>
         <h1>{{ 'pending.title' | t }}</h1>
         <p>{{ 'pending.body' | t }}</p>
@@ -72,7 +76,7 @@
       </section>
     }
     <div class="ion-text-center">
-      <ion-button fill="clear" (click)="signOut()">
+      <ion-button fill="clear" color="medium" (click)="signOut()">
         <ion-icon slot="start" name="log-out-outline" aria-hidden="true"></ion-icon>
         {{ 'pending.signOut' | t }}
       </ion-button>

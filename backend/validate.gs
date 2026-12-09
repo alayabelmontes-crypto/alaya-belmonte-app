@@ -3,7 +3,9 @@
  * rejected, strings are trimmed and length-checked, enums are enforced.
  *
  * Rule fields: type ('string' | 'boolean' | 'integer' | 'object'), required, min, max,
- * pattern (RegExp), enumValues (array), trim (default true), lower (boolean).
+ * pattern (RegExp), enumValues (array), trim (default true), lower (boolean),
+ * flat (must be one of the society's flats; normalised to "A-101"),
+ * mobile (normalised from "+91 98765 43210" to "9876543210" before the pattern check).
  */
 
 var PATTERNS = {
@@ -64,6 +66,15 @@ function validate_(data, schema) {
       }
       if (rule.upper) {
         value = value.toUpperCase();
+      }
+      if (rule.mobile) {
+        value = normaliseMobile_(value);
+      }
+      if (rule.flat) {
+        value = normaliseFlat_(value);
+        if (!isFlat_(value)) {
+          throw new ApiError(400, 'Please choose your flat from the list (for example A-101).');
+        }
       }
       if ((rule.min !== undefined && value.length < rule.min) || value.length > (rule.max || 500)) {
         throw new ApiError(400, label + ' has the wrong length.');

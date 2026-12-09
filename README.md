@@ -27,10 +27,10 @@ docs/       SETUP.md, SECURITY.md, PRIVACY.md, ADMIN-GUIDE.md
 |---|---|---|
 | 1 | Repo, responsive shell, Apps Script + clasp, `setupKeys()`, Sheet tabs | Done |
 | 2 | Encryption, Google login, sessions, roles, rate limits, audit log, user approval, transfer admin | Done |
-| 3 | Applications, uploads, decisions, approval workflow, emails | Done |
+| 3 | Applications, uploads, decisions, approval workflow, emails; automatic resident sign-up, flat picker, input formats, supervisor sticker screen, new look | Done |
 | 4 | Lift permit with signed QR, security scanner | Next |
 | 5 | Society issues workflow | Planned |
-| 6 | Supervisor screen, dashboard and charts | Planned |
+| 6 | Dashboard and charts | Planned |
 | 7 | Excel export, admin ZIP export | Planned |
 | 8 | Admin screens | Planned |
 | 9 | Migration from the current Google Form | Planned |

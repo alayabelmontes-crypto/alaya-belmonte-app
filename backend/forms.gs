@@ -5,9 +5,59 @@
 
 var FIELD_PATTERNS_ = {
   mobile: /^[6-9][0-9]{9}$/,
-  vehicleNo: /^[A-Z]{2}[0-9]{1,2}[A-Z]{0,3}[0-9]{1,4}$/,
+  /**
+   * Indian registration numbers, without spaces:
+   *   state series  GJ01AB1234, GJ1A1234, GJ011234   (state, RTO, 0-3 letters, 4 digits)
+   *   Bharat series 22BH1234AB                       (year, BH, 4 digits, 1-2 letters)
+   */
+  vehicleNo: /^(?:[A-Z]{2}[0-9]{1,2}[A-Z]{0,3}[0-9]{4}|[0-9]{2}BH[0-9]{4}[A-Z]{1,2})$/,
   date: /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/
 };
+
+/* ------------------------------------------------------------------ */
+/* Flats: blocks x floors x flats per floor, from FORM_CONFIG.society.  */
+/* Flat numbers are "<block>-<floor><unit>", e.g. A-101 ... C-1404.     */
+/* ------------------------------------------------------------------ */
+
+var FLATS_CACHE_ = null;
+
+function flatNumbers_() {
+  if (!FLATS_CACHE_) {
+    var s = FORM_CONFIG.society;
+    var list = [];
+    s.blocks.forEach(function (block) {
+      for (var floor = 1; floor <= s.floors; floor++) {
+        for (var unit = 1; unit <= s.flatsPerFloor; unit++) {
+          list.push(block + '-' + floor + (unit < 10 ? '0' : '') + unit);
+        }
+      }
+    });
+    FLATS_CACHE_ = list;
+  }
+  return FLATS_CACHE_;
+}
+
+/** "a 101", "A101", "a-101" -> "A-101" (not checked against the list). */
+function normaliseFlat_(value) {
+  var v = String(value || '').toUpperCase().replace(/\s+/g, '');
+  var m = /^([A-Z])-?([0-9]{3,4})$/.exec(v);
+  return m ? m[1] + '-' + m[2] : v;
+}
+
+function isFlat_(value) {
+  return flatNumbers_().indexOf(value) >= 0;
+}
+
+/** "+91 98765-43210", "098765 43210" -> "9876543210" (not checked). */
+function normaliseMobile_(value) {
+  var digits = String(value || '').replace(/[\s\-()]/g, '').replace(/^\+/, '');
+  if (digits.length === 12 && digits.indexOf('91') === 0) {
+    digits = digits.slice(2);
+  } else if (digits.length === 11 && digits.charAt(0) === '0') {
+    digits = digits.slice(1);
+  }
+  return digits;
+}
 
 /** Application type keys (a function: files load in any order). */
 function applicationTypes_() {
@@ -78,14 +128,21 @@ function validateApplicationFields_(type, fields) {
         }
         break;
       case 'mobile':
+        value = normaliseMobile_(value);
         if (!FIELD_PATTERNS_.mobile.test(value)) {
           throw new ApiError(400, f.label + ' must be a 10-digit mobile number.');
         }
         break;
       case 'vehicleNo':
-        value = value.toUpperCase().replace(/[\s\-]/g, '');
+        value = value.toUpperCase().replace(/[\s\-.]/g, '');
         if (!FIELD_PATTERNS_.vehicleNo.test(value)) {
-          throw new ApiError(400, f.label + ' is not valid.');
+          throw new ApiError(400, f.label + ' is not valid. Use a number like GJ01AB1234 or 22BH1234AB.');
+        }
+        break;
+      case 'email':
+        value = value.toLowerCase();
+        if (!PATTERNS.email.test(value)) {
+          throw new ApiError(400, f.label + ' is not a valid email address.');
         }
         break;
       case 'personName':

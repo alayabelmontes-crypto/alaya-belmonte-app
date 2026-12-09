@@ -133,6 +133,7 @@ function detailView_(app, ctx) {
   view.fields = p.fields;
   view.remarks = p.remarks || '';
   view.feedback = p.feedback || '';
+  view.supervisorRemarks = p.supervisorRemarks || '';
   view.closedAt = app.row.closed_at;
   view.daysTaken = app.row.days_taken;
   view.history = p.history || [];

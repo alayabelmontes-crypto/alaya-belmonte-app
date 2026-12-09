@@ -16,8 +16,8 @@ ion-split-pane {
 }
 
 .side-nav ion-item {
-  --border-radius: 8px;
-  margin: 4px 8px;
+  --border-radius: 12px;
+  margin: 4px 10px;
   font-size: 1rem;
 }
 
@@ -27,7 +27,55 @@ ion-split-pane {
   font-weight: 600;
 }
 
+.brand-bar {
+  --background: var(--ab-gradient);
+  --color: #fff;
+  --min-height: 64px;
+  --border-width: 0;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 16px;
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+
+.mark {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.2);
+  font-size: 0.9rem;
+  font-weight: 800;
+}
+
 .side-user {
+  display: flex;
+  align-items: center;
+  gap: 12px;
   margin: 24px 16px;
-  color: var(--ion-color-medium);
+  color: var(--ion-text-color);
+  font-weight: 600;
+
+  small {
+    color: var(--ion-color-medium-shade);
+    font-weight: 400;
+  }
+}
+
+.avatar {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--ab-gradient);
+  color: #fff;
+  font-weight: 700;
+  text-transform: uppercase;
 }

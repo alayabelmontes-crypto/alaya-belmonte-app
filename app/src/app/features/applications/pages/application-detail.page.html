@@ -56,6 +56,13 @@
         </ion-card>
       }
 
+      @if (a.supervisorRemarks) {
+        <ion-card class="remarks">
+          <ion-card-header><ion-card-title>{{ 'detail.supervisorRemarks' | t }}</ion-card-title></ion-card-header>
+          <ion-card-content><p class="pre">{{ a.supervisorRemarks }}</p></ion-card-content>
+        </ion-card>
+      }
+
       @if (isCommittee()) {
         <ion-card>
           <ion-card-header><ion-card-title>{{ 'detail.applicant' | t }}</ion-card-title></ion-card-header>

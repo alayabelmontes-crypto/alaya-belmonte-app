@@ -38,10 +38,10 @@ import { I18nService } from '../../core/i18n/i18n.service';
 import { TranslatePipe } from '../../core/i18n/translate.pipe';
 import { ROLES, Role, UserStatus } from '../../core/models/role';
 import { AdminUser } from '../../core/models/session-user';
-import { FLAT_PATTERN, NAME_PATTERN } from '../pending/pending.page';
+import { EMAIL_PATTERN, NAME_PATTERN, flatValidator } from '../../core/society/formats';
+import { FlatPickerComponent } from '../../shared/flat-picker.component';
 
 type Filter = UserStatus | 'all';
-const EMAIL_PATTERN = /^[A-Za-z0-9._%+\-]{1,64}@[A-Za-z0-9.\-]{1,190}\.[A-Za-z]{2,24}$/;
 
 @Component({
   selector: 'app-admin-users',
@@ -73,6 +73,7 @@ const EMAIL_PATTERN = /^[A-Za-z0-9._%+\-]{1,64}@[A-Za-z0-9.\-]{1,190}\.[A-Za-z]{
     IonCardHeader,
     IonCardTitle,
     IonCardContent,
+    FlatPickerComponent,
     TranslatePipe,
   ],
   templateUrl: './admin-users.page.html',
@@ -102,14 +103,14 @@ export class AdminUsersPage implements OnInit {
 
   readonly editForm = this.fb.nonNullable.group({
     role: ['resident' as Role],
-    flatNo: ['', [Validators.pattern(FLAT_PATTERN)]],
+    flatNo: ['', [flatValidator]],
   });
 
   readonly addForm = this.fb.nonNullable.group({
     email: ['', [Validators.required, Validators.pattern(EMAIL_PATTERN)]],
     role: ['resident' as Role, Validators.required],
     name: ['', [Validators.pattern(NAME_PATTERN)]],
-    flatNo: ['', [Validators.pattern(FLAT_PATTERN)]],
+    flatNo: ['', [flatValidator]],
   });
 
   readonly transferForm = this.fb.nonNullable.group({

@@ -122,7 +122,7 @@ test('committee list: filters and paging', () => {
   assert.equal(all.items[0].appNo, 'AB-00004', 'newest first');
   assert.equal(call(env, 'listApplications', { type: 'issue' }, secretary).data.total, 1);
   assert.equal(call(env, 'listApplications', { flatNo: 'a-101' }, secretary).data.total, 4);
-  assert.equal(call(env, 'listApplications', { flatNo: 'Z-9' }, secretary).data.total, 0);
+  assert.equal(call(env, 'listApplications', { flatNo: 'C-1404' }, secretary).data.total, 0);
   assert.equal(call(env, 'listApplications', { appNo: 'ab-00002' }, secretary).data.items[0].appNo, 'AB-00002');
   const p2 = call(env, 'listApplications', { page: 2, pageSize: 3 }, secretary).data;
   assert.equal(p2.items.length, 1);

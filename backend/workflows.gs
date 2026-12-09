@@ -41,6 +41,9 @@ function onFinalStatusChanged_(app, previous) {
   if (row.final_status === 'Approved' && row.type === 'liftUsage' && typeof createPermit_ === 'function') {
     createPermit_(app);
   }
+  if (row.final_status === 'Approved') {
+    payload.approvedAt = nowIso_();
+  }
   if (row.final_status === 'Approved' && row.type === 'vehicleSticker' && previous !== 'Approved') {
     mailStickerApproved_(row.app_no, payload.applicant.flatNo);
   }

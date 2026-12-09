@@ -44,13 +44,21 @@
   --ion-color-medium-shade: #54575c;
   --ion-color-medium-tint: #6f7377;
 
-  --ion-background-color: #f5f7fa;
+  --ion-background-color: #f3f6fb;
   --ion-text-color: #1b1f24;
-  --ion-toolbar-background: #17365d;
-  --ion-toolbar-color: #ffffff;
+  // Light, modern header: white bar, navy title, thin divider (see styles.scss).
+  --ion-toolbar-background: #ffffff;
+  --ion-toolbar-color: #17365d;
+  --ion-toolbar-border-color: #e3e8ef;
   --ion-tab-bar-background: #ffffff;
   --ion-tab-bar-color: #4a5560;
   --ion-tab-bar-color-selected: #17365d;
   --ion-item-background: #ffffff;
+  // Shared shape and depth tokens.
+  --ab-radius: 16px;
+  --ab-radius-sm: 12px;
+  --ab-shadow: 0 2px 12px rgba(23, 54, 93, 0.08);
+  --ab-shadow-strong: 0 10px 30px rgba(23, 54, 93, 0.14);
+  --ab-gradient: linear-gradient(135deg, #17365d 0%, #2f75b5 100%);
   --ion-font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans Gujarati', sans-serif;
 }

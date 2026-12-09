@@ -2,8 +2,11 @@
   @if (isDesktop()) {
     <ion-menu contentId="main" menuId="main-menu" type="overlay" [attr.aria-label]="'nav.menu' | t">
       <ion-header>
-        <ion-toolbar>
-          <ion-title>{{ 'app.name' | t }}</ion-title>
+        <ion-toolbar class="brand-bar">
+          <div class="brand">
+            <span class="mark" aria-hidden="true">AB</span>
+            <span>{{ 'app.name' | t }}</span>
+          </div>
         </ion-toolbar>
       </ion-header>
       <ion-content>
@@ -25,7 +28,13 @@
           </ion-list>
         </nav>
         @if (user(); as u) {
-          <p class="side-user">{{ u.name }}<br /><small>{{ 'role.' + u.role | t }}</small></p>
+          <div class="side-user">
+            <span class="avatar" aria-hidden="true">{{ (u.name || '?').charAt(0) }}</span>
+            <span>
+              {{ u.name }}<br />
+              <small>{{ 'role.' + u.role | t }}@if (u.flatNo) { · {{ u.flatNo }} }</small>
+            </span>
+          </div>
         }
       </ion-content>
     </ion-menu>

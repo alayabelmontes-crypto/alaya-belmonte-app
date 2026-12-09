@@ -43,8 +43,8 @@ function actionTable_() {
       lock: true,
       schema: {
         name: { type: 'string', required: true, min: 2, max: 80, pattern: PATTERNS.personName, label: 'Name' },
-        mobile: { type: 'string', required: true, pattern: PATTERNS.mobile, max: 10, label: 'Mobile number' },
-        flatNo: { type: 'string', required: true, pattern: PATTERNS.flatNo, max: 12, upper: true, label: 'Flat number' }
+        mobile: { type: 'string', required: true, mobile: true, pattern: PATTERNS.mobile, max: 10, label: 'Mobile number' },
+        flatNo: { type: 'string', required: true, flat: true, max: 12, label: 'Flat number' }
       },
       handler: registerProfile_
     },
@@ -65,7 +65,7 @@ function actionTable_() {
         userId: { type: 'string', required: true, pattern: PATTERNS.userId },
         status: { type: 'string', enumValues: USER_STATUSES },
         role: { type: 'string', enumValues: ROLES },
-        flatNo: { type: 'string', pattern: PATTERNS.flatNo, max: 12, upper: true, label: 'Flat number' },
+        flatNo: { type: 'string', flat: true, max: 12, label: 'Flat number' },
         forceLogout: bool
       },
       handler: adminSetUser_
@@ -77,7 +77,7 @@ function actionTable_() {
         email: { type: 'string', required: true, pattern: PATTERNS.email, max: 254, lower: true, label: 'Email' },
         role: { type: 'string', required: true, enumValues: ROLES, label: 'Role' },
         name: { type: 'string', min: 2, max: 80, pattern: PATTERNS.personName, label: 'Name' },
-        flatNo: { type: 'string', pattern: PATTERNS.flatNo, max: 12, upper: true, label: 'Flat number' }
+        flatNo: { type: 'string', flat: true, max: 12, label: 'Flat number' }
       },
       handler: adminAddUser_
     },
@@ -125,7 +125,7 @@ function actionTable_() {
       schema: {
         type: { type: 'string', enumValues: applicationTypes_() },
         status: { type: 'string', enumValues: ['Pending', 'Approved', 'Rejected', 'In Progress', 'Resolved', 'Not Resolved'] },
-        flatNo: { type: 'string', pattern: PATTERNS.flatNo, max: 12, upper: true },
+        flatNo: { type: 'string', flat: true, max: 12, label: 'Flat number' },
         appNo: { type: 'string', pattern: APP_NO_PATTERN, max: 20, upper: true },
         from: dateRule,
         to: dateRule,
@@ -155,6 +155,23 @@ function actionTable_() {
       roles: ['resident', 'chairman', 'secretary', 'admin'],
       schema: { token: { type: 'string', required: true, max: 400, trim: false } },
       handler: downloadFile_
+    },
+
+    /* Supervisor: approved vehicle stickers only (flat and vehicle details). */
+    supervisorList: {
+      roles: ['supervisor', 'admin'],
+      schema: { stickerStatus: { type: 'string', enumValues: STICKER_STATUSES } },
+      handler: supervisorList_
+    },
+    updateSticker: {
+      roles: ['supervisor', 'admin'],
+      lock: true,
+      schema: {
+        appNo: appNoRule,
+        stickerStatus: { type: 'string', required: true, enumValues: STICKER_STATUSES, label: 'Sticker status' },
+        remarks: { type: 'string', max: 500, label: 'Remarks' }
+      },
+      handler: updateSticker_
     }
   };
 }

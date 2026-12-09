@@ -28,6 +28,8 @@ const MATRIX = {
   decide:                [D,       A,       A,        D,         D,       A,     D,      D],
   getFileToken:          [A,       A,       A,        D,         D,       A,     D,      D],
   downloadFile:          [A,       A,       A,        D,         D,       A,     D,      D],
+  supervisorList:        [D,       D,       D,        A,         D,       A,     D,      D],
+  updateSticker:         [D,       D,       D,        A,         D,       A,     D,      D],
 };
 const SUBJECTS = ['resident', 'chairman', 'secretary', 'supervisor', 'security', 'admin', 'pending', 'blocked'];
 
@@ -42,7 +44,9 @@ function sampleData(action, env, ctx = {}) {
     case 'decide': return { appNo: ctx.appNo, remarks: 'Checked' };
     case 'getFileToken': return { fileId: ctx.fileId };
     case 'downloadFile': return { token: ctx.fileToken || 'not.valid' };
-    case 'registerProfile': return { name: 'Some Person', mobile: '9876543210', flatNo: 'A-1' };
+    case 'supervisorList': return {};
+    case 'updateSticker': return { appNo: ctx.appNo, stickerStatus: 'Issued', remarks: 'Given at gate' };
+    case 'registerProfile': return { name: 'Some Person', mobile: '9876543210', flatNo: 'A-101' };
     case 'switchTestRole': return { role: 'resident' };
     case 'adminListUsers': return {};
     case 'adminSetUser': return { userId: env.ctx.blindIndex('target@example.invalid'), forceLogout: true };
@@ -62,7 +66,7 @@ for (const action of Object.keys(MATRIX)) {
   test(`access matrix: ${action}`, () => {
     SUBJECTS.forEach((subject, col) => {
       const env = setupBackend({ owner: 'first-admin@example.invalid' });
-      login(env, 'first-admin@example.invalid');
+      const adminToken = login(env, 'first-admin@example.invalid').token;
       makeUser(env, 'target@example.invalid', 'resident');
       let token;
       if (subject === 'pending') token = login(env, 'subject@example.invalid').token;
@@ -73,11 +77,15 @@ for (const action of Object.keys(MATRIX)) {
       // everyone else gets another resident's application.
       const owner = subject === 'resident' ? token : login(env, 'target@example.invalid').token;
       const extra = {};
-      if (['getApplication', 'decide', 'getFileToken', 'downloadFile'].includes(action)) {
+      if (['getApplication', 'decide', 'getFileToken', 'downloadFile', 'updateSticker'].includes(action)) {
         const sub = submit(env, owner, 'vehicleSticker');
         assert.equal(sub.ok, true, JSON.stringify(sub));
         extra.appNo = sub.data.appNo;
         extra.fileId = sub.data.application.files[0].id;
+        if (action === 'updateSticker') {
+          const d = call(env, 'decide', { appNo: extra.appNo, chairmanDecision: 'Approved', paymentStatus: 'Verified' }, adminToken);
+          assert.equal(d.data.finalStatus, 'Approved');
+        }
         if (action === 'downloadFile' && MATRIX[action][col] === A) {
           const t = call(env, 'getFileToken', { fileId: extra.fileId }, token);
           assert.equal(t.ok, true, JSON.stringify(t));

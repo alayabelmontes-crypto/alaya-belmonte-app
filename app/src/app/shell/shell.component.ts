@@ -13,7 +13,6 @@ import {
   IonSplitPane,
   IonTabBar,
   IonTabButton,
-  IonTitle,
   IonToolbar,
 } from '@ionic/angular/standalone';
 import { filter, map } from 'rxjs';
@@ -37,7 +36,6 @@ import { TranslatePipe } from '../core/i18n/translate.pipe';
     IonMenu,
     IonHeader,
     IonToolbar,
-    IonTitle,
     IonContent,
     IonList,
     IonItem,

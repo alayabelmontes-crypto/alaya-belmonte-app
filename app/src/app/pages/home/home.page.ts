@@ -1,95 +1,109 @@
-import { Component, computed, inject } from '@angular/core';
+import { DatePipe } from '@angular/common';
+import { Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import {
-  IonButton,
-  IonCard,
-  IonCardContent,
-  IonContent,
-  IonHeader,
-  IonIcon,
-  IonTitle,
-  IonToolbar,
-} from '@ionic/angular/standalone';
+import { IonButton, IonContent, IonIcon, IonRefresher, IonRefresherContent, RefresherCustomEvent, ViewWillEnter } from '@ionic/angular/standalone';
 
+import { ApplicationSummary, mainStatus } from '../../features/applications/application.model';
+import { ApplicationsService } from '../../features/applications/applications.service';
+import { StatusChipComponent } from '../../features/applications/components/status-chip.component';
 import { APPLICATION_TYPES, formType } from '../../features/applications/form-config';
+import { StickersService } from '../../features/stickers/stickers.service';
+import { I18nService } from '../../core/i18n/i18n.service';
 import { TranslatePipe } from '../../core/i18n/translate.pipe';
 import { COMMITTEE_ROLES } from '../../core/models/role';
 import { SessionStore } from '../../core/session/session.store';
 
+/** One accent colour per service tile (all AA on their tinted background). */
+const TILE_TONES: Record<string, string> = {
+  maintenance: 'amber',
+  vehicleSticker: 'blue',
+  rentAgreement: 'violet',
+  liftUsage: 'teal',
+  issue: 'rose',
+};
+
+interface Stat {
+  labelKey: string;
+  value: number | null;
+  link: string;
+  query?: Record<string, string>;
+  icon: string;
+  tone: string;
+}
+
 @Component({
   selector: 'app-home',
-  imports: [IonHeader, IonToolbar, IonTitle, IonContent, IonCard, IonCardContent, IonIcon, IonButton, RouterLink, TranslatePipe],
-  template: `
-    <ion-header>
-      <ion-toolbar>
-        <ion-title>{{ 'nav.home' | t }}</ion-title>
-      </ion-toolbar>
-    </ion-header>
-    <ion-content class="ion-padding">
-      <main class="page-narrow">
-        @if (user(); as u) {
-          <h1>{{ 'home.welcome' | t: { name: u.name } }}</h1>
-          <p class="role">{{ 'home.role' | t: { role: ('role.' + u.role | t) } }}@if (u.flatNo) { · {{ 'account.flat' | t }} {{ u.flatNo }} }</p>
-
-          @if (isResident()) {
-            <h2>{{ 'home.services' | t }}</h2>
-            <div class="tiles">
-              @for (s of services; track s.type) {
-                <a class="tile" [routerLink]="['/apply', s.type]">
-                  <ion-icon [name]="s.icon" aria-hidden="true"></ion-icon>
-                  <span class="label">{{ s.label }}</span>
-                  <span class="desc">{{ s.description }}</span>
-                </a>
-              }
-            </div>
-            <ion-button expand="block" fill="outline" routerLink="/my-applications">
-              {{ 'home.myApplications' | t }}
-            </ion-button>
-          } @else if (isCommittee()) {
-            <ion-card>
-              <ion-card-content>
-                <p>{{ 'home.committeeIntro' | t }}</p>
-                <div class="actions">
-                  <ion-button routerLink="/applications" [queryParams]="{ status: 'Pending' }">
-                    {{ 'home.pending' | t }}
-                  </ion-button>
-                  <ion-button fill="outline" routerLink="/applications">{{ 'home.allApplications' | t }}</ion-button>
-                </div>
-              </ion-card-content>
-            </ion-card>
-          } @else {
-            <ion-card>
-              <ion-card-content>
-                <p>{{ 'home.intro' | t }}</p>
-              </ion-card-content>
-            </ion-card>
-          }
-        }
-      </main>
-    </ion-content>
-  `,
-  styles: `
-    h1 { font-size: 1.4rem; color: var(--ion-color-primary); margin: 0 0 4px; }
-    h2 { font-size: 1.1rem; margin: 20px 0 12px; }
-    .role { color: var(--ion-color-medium-shade); margin: 0; }
-    p { font-size: 1.05rem; }
-    .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; margin-bottom: 16px; }
-    .tile {
-      display: flex; flex-direction: column; gap: 6px; padding: 16px; min-height: 140px;
-      border-radius: 12px; background: #fff; border: 1px solid var(--ion-color-light-shade);
-      box-shadow: 0 1px 3px rgba(23, 54, 93, 0.12); text-decoration: none; color: var(--ion-text-color);
-    }
-    .tile:active { background: var(--ion-color-light); }
-    .tile ion-icon { font-size: 32px; color: var(--ion-color-primary); }
-    .tile .label { font-weight: 700; font-size: 1.02rem; color: var(--ion-color-primary); }
-    .tile .desc { font-size: 0.88rem; color: var(--ion-color-medium-shade); }
-    .actions { display: flex; flex-wrap: wrap; gap: 8px; }
-  `,
+  imports: [DatePipe, IonContent, IonIcon, IonButton, IonRefresher, IonRefresherContent, RouterLink, StatusChipComponent, TranslatePipe],
+  templateUrl: './home.page.html',
+  styleUrl: './home.page.scss',
 })
-export class HomePage {
+export class HomePage implements ViewWillEnter {
   private readonly session = inject(SessionStore);
+  private readonly apps = inject(ApplicationsService);
+  private readonly stickers = inject(StickersService);
+  private readonly i18n = inject(I18nService);
+
   readonly user = this.session.user;
-  readonly isResident = computed(() => this.session.role() === 'resident');
-  readonly isCommittee = computed(() => COMMITTEE_ROLES.includes(this.session.role() ?? 'resident'));
-  readonly services = APPLICATION_TYPES.map((type) => ({ type, ...formType(type)! }));
+  readonly role = this.session.role;
+  readonly isResident = computed(() => this.role() === 'resident');
+  readonly isCommittee = computed(() => COMMITTEE_ROLES.includes(this.role() ?? 'resident'));
+  readonly isSupervisor = computed(() => this.role() === 'supervisor');
+  readonly services = APPLICATION_TYPES.map((type) => ({ type, tone: TILE_TONES[type] ?? 'blue', ...formType(type)! }));
+  readonly recent = signal<ApplicationSummary[] | null>(null);
+  readonly stats = signal<Stat[]>([]);
+
+  readonly greeting = computed(() => {
+    const h = new Date().getHours();
+    return this.i18n.t(h < 12 ? 'home.greeting.morning' : h < 17 ? 'home.greeting.afternoon' : 'home.greeting.evening');
+  });
+  readonly firstName = computed(() => (this.user()?.name ?? '').split(' ')[0]);
+
+  ionViewWillEnter(): void {
+    void this.load();
+  }
+
+  async refresh(event: RefresherCustomEvent): Promise<void> {
+    await this.load();
+    await event.target.complete();
+  }
+
+  /** Small summaries for the role. Failures just leave the numbers empty. */
+  async load(): Promise<void> {
+    try {
+      if (this.isResident()) {
+        this.recent.set((await this.apps.mine()).slice(0, 3));
+      } else if (this.isCommittee()) {
+        const [pending, all] = await Promise.all([
+          this.apps.list({ status: 'Pending', pageSize: 1 }),
+          this.apps.list({ pageSize: 1 }),
+        ]);
+        const stats: Stat[] = [
+          { labelKey: 'home.pending', value: pending.total, link: '/applications', query: { status: 'Pending' }, icon: 'time-outline', tone: 'amber' },
+          { labelKey: 'home.allApplications', value: all.total, link: '/applications', icon: 'file-tray-full-outline', tone: 'blue' },
+        ];
+        if (this.role() === 'admin') {
+          const toIssue = (await this.stickers.list()).filter((s) => s.stickerStatus === 'Pending').length;
+          stats.push({ labelKey: 'stickers.toIssue', value: toIssue, link: '/stickers', icon: 'car-outline', tone: 'teal' });
+        }
+        this.stats.set(stats);
+      } else if (this.isSupervisor()) {
+        const toIssue = (await this.stickers.list()).filter((s) => s.stickerStatus === 'Pending').length;
+        this.stats.set([{ labelKey: 'stickers.toIssue', value: toIssue, link: '/stickers', icon: 'car-outline', tone: 'teal' }]);
+      }
+    } catch {
+      // The screens themselves show errors; the home page stays usable.
+    }
+  }
+
+  typeLabel(type: string): string {
+    return formType(type)?.label ?? type;
+  }
+
+  icon(type: string): string {
+    return formType(type)?.icon ?? 'document-text-outline';
+  }
+
+  status(a: ApplicationSummary): string {
+    return mainStatus(a);
+  }
 }

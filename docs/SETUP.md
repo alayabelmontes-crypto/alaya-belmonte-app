@@ -135,12 +135,14 @@ Put the `/exec` address in `apiUrl` in both `app/src/environments/environment*.t
 
 1. Open the app and sign in with the account that ran `setupAll`. You are now the **admin**.
 2. **Users** screen:
-   - **Waiting:** people who signed in and entered their details. Open one, check the flat number, then tap **Approve**.
+   - **Residents need no approval.** A resident signs in with Google, enters name, mobile and flat once (the flat is picked from a searchable list of blocks A, B, C, floors 1-14, flats 01-04, for example A-101 … C-1404), and can use the app at once. Check new residents now and then under **Users**; correct a wrong flat or **Block** the account if someone claimed a flat that is not theirs.
+   - **To require approval again:** in the Sheet's **Settings** tab set `autoApproveResidents` to `false`. New sign-ups then appear under **Waiting** and you open one, check the flat and tap **Approve**.
    - **Add user by email:** pre-approve someone with a role (for example the security guard's or chairman's Gmail) before they ever sign in.
    - **Transfer admin:** make another Google account an admin in one step, for example the society account. You can choose to remove your own access at the same time.
 3. **Account → Test as role:** while you are the only user, see the app as a resident, chairman, secretary, supervisor or security guard. Switch back to **Admin** when done.
 4. **To test applications as a resident with the admin account:** first give your own account a flat number (**Users** → your name → **Flat** → **Save**; an admin may change only their own flat number, nothing else). Then **Test as role → Resident**, apply from **Home**, switch to **Chairman** or **Admin** and decide on it under **Applications**.
-5. The daily clean-up job for old documents (`runRetention`) creates its own trigger the first time someone uploads a file. You can see it under **Triggers** in the Apps Script editor.
+5. **Supervisor:** add the supervisor's Gmail with the role **Supervisor**. They see only the **Stickers** screen: approved vehicle stickers with flat number, vehicle number, type, make and colour (no names, phone numbers or documents). They mark each sticker as issued.
+6. The daily clean-up job for old documents (`runRetention`) creates its own trigger the first time someone uploads a file. You can see it under **Triggers** in the Apps Script editor.
 
 ## 7. Run the app locally
 

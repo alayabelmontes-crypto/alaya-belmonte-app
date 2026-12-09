@@ -1,0 +1,82 @@
+<ion-content>
+  <ion-refresher slot="fixed" (ionRefresh)="refresh($event)">
+    <ion-refresher-content></ion-refresher-content>
+  </ion-refresher>
+  @if (user(); as u) {
+    <header class="hero">
+      <div class="hero-inner">
+        <p class="hello">{{ greeting() }},</p>
+        <h1>{{ firstName() }}</h1>
+        <div class="badges">
+          <span class="badge">{{ 'role.' + u.role | t }}</span>
+          @if (u.flatNo) {
+            <span class="badge">
+              <ion-icon name="business-outline" aria-hidden="true"></ion-icon>
+              {{ u.flatNo }}
+            </span>
+          }
+        </div>
+      </div>
+    </header>
+
+    <main class="body">
+      @if (isResident()) {
+        <h2>{{ 'home.services' | t }}</h2>
+        <div class="tiles">
+          @for (s of services; track s.type) {
+            <a class="tile" [routerLink]="['/apply', s.type]">
+              <span class="tile-icon" [class]="'tile-icon tone-' + s.tone">
+                <ion-icon [name]="s.icon" aria-hidden="true"></ion-icon>
+              </span>
+              <span class="label">{{ s.label }}</span>
+              <span class="desc">{{ s.description }}</span>
+            </a>
+          }
+        </div>
+
+        @if (recent(); as list) {
+          @if (list.length) {
+            <div class="section-head">
+              <h2>{{ 'home.recent' | t }}</h2>
+              <a routerLink="/my-applications">{{ 'home.seeAll' | t }}</a>
+            </div>
+            <div class="recent surface">
+              @for (a of list; track a.appNo) {
+                <a class="row" [routerLink]="['/applications', a.appNo]">
+                  <ion-icon [name]="icon(a.type)" aria-hidden="true"></ion-icon>
+                  <span class="row-text">
+                    <strong>{{ typeLabel(a.type) }}</strong>
+                    <small>{{ a.appNo }} · {{ a.createdAt | date: 'd MMM' }}</small>
+                  </span>
+                  <app-status-chip [status]="status(a)"></app-status-chip>
+                </a>
+              }
+            </div>
+          }
+        }
+      } @else if (stats().length) {
+        <div class="stats">
+          @for (s of stats(); track s.labelKey) {
+            <a class="stat surface" [routerLink]="s.link" [queryParams]="s.query ?? null">
+              <span class="tile-icon" [class]="'tile-icon tone-' + s.tone">
+                <ion-icon [name]="s.icon" aria-hidden="true"></ion-icon>
+              </span>
+              <span class="stat-value">{{ s.value ?? '–' }}</span>
+              <span class="stat-label">{{ s.labelKey | t }}</span>
+            </a>
+          }
+        </div>
+        <p class="hint">{{ (isSupervisor() ? 'home.supervisorIntro' : 'home.committeeIntro') | t }}</p>
+        @if (isSupervisor()) {
+          <ion-button expand="block" routerLink="/stickers">{{ 'home.openStickers' | t }}</ion-button>
+        } @else {
+          <ion-button expand="block" routerLink="/applications" [queryParams]="{ status: 'Pending' }">{{ 'home.pending' | t }}</ion-button>
+        }
+      } @else {
+        <div class="surface note">
+          <p>{{ (role() === 'security' ? 'home.securityIntro' : 'home.intro') | t }}</p>
+        </div>
+      }
+    </main>
+  }
+</ion-content>

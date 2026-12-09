@@ -56,6 +56,11 @@ export const routes: Routes = [
           import('./features/applications/pages/application-detail.page').then((m) => m.ApplicationDetailPage),
       },
       {
+        path: 'stickers',
+        canActivate: [roleGuard(['supervisor', 'admin'])],
+        loadComponent: () => import('./features/stickers/stickers.page').then((m) => m.StickersPage),
+      },
+      {
         path: 'more',
         loadComponent: () => import('./pages/more/more.page').then((m) => m.MorePage),
       },

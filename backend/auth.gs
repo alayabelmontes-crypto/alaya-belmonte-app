@@ -159,12 +159,17 @@ function login_(data) {
     if (!user.profile.name && identity.name) {
       user.profile.name = identity.name;
     }
-    if (created || promoted || !user._row) {
+    // Someone who registered while approval was still manual gets in now.
+    var autoApproved = !promoted && autoApproveIfReady_(user);
+    if (created || promoted || autoApproved || !user._row) {
       saveUser_(user);
     }
     var ctx = { idx: user.idx, role: user.role };
     if (promoted) {
       audit_(ctx, 'role_change', '', 'ok', { reason: 'first admin' });
+    }
+    if (autoApproved) {
+      audit_(ctx, 'user_change', '', 'ok', { autoApproved: true });
     }
     audit_(ctx, 'login', '', 'ok', created ? { newUser: true } : null);
     var session = issueSession_(user, null);
@@ -185,7 +190,27 @@ function logout_(data, ctx) {
   return { loggedOut: true };
 }
 
-/** A new (pending) user enters their details for the admin to check. */
+/**
+ * Residents get in without an admin when the autoApproveResidents setting is
+ * on (the default): a pending resident with name, mobile and a valid flat is
+ * approved and linked to that flat. Blocked users are never changed. The
+ * admin can still correct the flat or block anyone afterwards.
+ */
+function autoApproveIfReady_(user) {
+  var p = user.profile || {};
+  if (user.status !== 'pending' || user.role !== 'resident' || !getSettings_().autoApproveResidents) {
+    return false;
+  }
+  if (!p.name || !p.mobile || !isFlat_(p.requestedFlatNo || '')) {
+    return false;
+  }
+  user.status = 'approved';
+  user.profile.flatNo = p.requestedFlatNo;
+  user.approvedByIdx = 'auto';
+  return true;
+}
+
+/** A new user enters their details; residents are then let in at once (see autoApproveIfReady_). */
 function registerProfile_(data, ctx) {
   var user = findUser_(ctx.idx);
   if (user.status !== 'pending') {
@@ -194,8 +219,9 @@ function registerProfile_(data, ctx) {
   user.profile.name = data.name;
   user.profile.mobile = data.mobile;
   user.profile.requestedFlatNo = data.flatNo;
+  var approved = autoApproveIfReady_(user);
   saveUser_(user);
-  audit_(ctx, 'user_change', '', 'ok', { registered: true });
+  audit_(ctx, 'user_change', '', 'ok', { registered: true, autoApproved: approved });
   return meView_(user, null);
 }
 

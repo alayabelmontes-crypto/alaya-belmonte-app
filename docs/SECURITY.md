@@ -59,6 +59,8 @@ Emails contain only the application number, type, status, the committee's remark
 - **Ending sessions:** sign-out, a role change, blocking a user, and "Sign out on all devices" all increase `session_version`. This immediately ends every session of that user, on every device.
 - **Permissions:** the server enforces them. The app only hides screens. Each API action declares the statuses and roles allowed (`actionTable_()` in `backend/api.gs`). A test runs every action as every role and checks the result.
 - **Pending and blocked users:**
+  - Residents are approved automatically after they enter a valid name, mobile number and flat (unless `autoApproveResidents` is `false`). Committee, supervisor and security roles are only ever given by the admin.
+  - The supervisor role sees only approved vehicle stickers (flat, vehicle and sticker status) and cannot open applications or documents.
   - A pending user can only call `me`, `logout` and `registerProfile`.
   - A blocked user can only call `me` and `logout`.
 - **"Test as role" (admins only):** lets an admin see the app as another role. It can only *lower* an admin's own access, and it is recorded in the audit log.
@@ -85,6 +87,7 @@ Emails contain only the application number, type, status, the committee's remark
   - **2-Step Verification**
   - printed **backup codes** kept in a safe place
   - no shared logins
+- **Someone claiming a flat that is not theirs.** Residents are approved automatically (setting `autoApproveResidents`), so any Google account can sign up as a resident of any flat. A resident only ever sees their own applications, and every application is still decided by the committee, but the admin should review new residents and block wrong ones. Set `autoApproveResidents` to `false` to go back to manual approval.
 - **A signed-in committee member's phone** in someone else's hands while the session is still valid.
 - **Excel exports** *(Phase 7)*: they are not encrypted. The app warns, and every export is logged.
 

@@ -1,4 +1,5 @@
 import config from './form-config.json';
+import { EMAIL_PATTERN, MOBILE_PATTERN, NAME_PATTERN, VEHICLE_PATTERN } from '../../core/society/formats';
 
 /**
  * Typed access to form-config.json, the single definition of every
@@ -6,7 +7,7 @@ import config from './form-config.json';
  * same file (scripts/gen-forms.js), so the app and server always agree.
  */
 
-export type FieldType = 'select' | 'textarea' | 'text' | 'date' | 'mobile' | 'vehicleNo' | 'personName';
+export type FieldType = 'select' | 'textarea' | 'text' | 'date' | 'mobile' | 'vehicleNo' | 'personName' | 'email';
 export type FileKind = 'image' | 'pdf';
 
 export interface FieldSpec {
@@ -42,6 +43,7 @@ export interface FormType {
 
 export interface FormConfig {
   version: number;
+  society: { name: string; blocks: string[]; floors: number; flatsPerFloor: number };
   limits: { filesPerApplication: number; imageMaxKb: number; pdfMaxMb: number };
   types: Record<string, FormType>;
 }
@@ -59,11 +61,12 @@ export function fieldLabel(type: string, key: string): string {
   return formType(type)?.fields.find((f) => f.key === key)?.label ?? key;
 }
 
-/** Same patterns the server uses. */
+/** Patterns the server also uses (checked after normalising, see core/society/formats.ts). */
 export const FIELD_PATTERNS: Partial<Record<FieldType, RegExp>> = {
-  mobile: /^[6-9][0-9]{9}$/,
-  vehicleNo: /^[A-Za-z]{2}[\s-]?[0-9]{1,2}[\s-]?[A-Za-z]{0,3}[\s-]?[0-9]{1,4}$/,
-  personName: /^[\p{L}\p{M}][\p{L}\p{M} .'-]{1,79}$/u,
+  mobile: MOBILE_PATTERN,
+  vehicleNo: VEHICLE_PATTERN,
+  personName: NAME_PATTERN,
+  email: EMAIL_PATTERN,
 };
 
 /** Today's date in India as yyyy-MM-dd (the server uses the same rule). */

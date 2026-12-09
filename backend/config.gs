@@ -69,6 +69,8 @@ var SHEETS = {
 /** Default settings (non-personal, plain text). */
 var DEFAULT_SETTINGS = {
   approvalRule: 'ANY',
+  /** 'true': anyone who signs in with Google and picks a flat becomes a resident at once (no admin approval). */
+  autoApproveResidents: 'true',
   liftPaymentRequired: 'false',
   photoRetentionDays: '365',
   maxUploadMb: '2',

@@ -1,19 +1,20 @@
-<ion-header>
-  <ion-toolbar>
-    <ion-title>{{ 'app.name' | t }}</ion-title>
-  </ion-toolbar>
-</ion-header>
-
-<ion-content class="ion-padding">
+<ion-content>
+  <div class="hero">
+    <div class="brand">
+      <span class="mark" aria-hidden="true">AB</span>
+      <span>{{ 'app.name' | t }}</span>
+    </div>
+    <p class="welcome">{{ 'login.welcome' | t }}</p>
+  </div>
   <main class="login-wrap">
-    <ion-card>
-      <ion-card-header>
-        <ion-icon name="shield-checkmark-outline" class="logo" aria-hidden="true"></ion-icon>
-        <ion-card-title><h1>{{ 'login.title' | t }}</h1></ion-card-title>
-        <ion-card-subtitle>{{ 'app.tagline' | t }}</ion-card-subtitle>
-      </ion-card-header>
+    <ion-card class="sheet">
       <ion-card-content>
-        <p>{{ 'login.intro' | t }}</p>
+        <h1>{{ 'login.title' | t }}</h1>
+        <ul class="points">
+          <li><ion-icon name="document-text-outline" aria-hidden="true"></ion-icon>{{ 'login.points.apply' | t }}</li>
+          <li><ion-icon name="time-outline" aria-hidden="true"></ion-icon>{{ 'login.points.track' | t }}</li>
+          <li><ion-icon name="lock-closed-outline" aria-hidden="true"></ion-icon>{{ 'login.points.secure' | t }}</li>
+        </ul>
 
         @if (!configured) {
           <p class="notice" role="status">

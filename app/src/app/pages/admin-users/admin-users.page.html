@@ -81,7 +81,7 @@
               <ion-input formControlName="name" [label]="'admin.users.name' | t" labelPlacement="stacked" maxlength="80"></ion-input>
             </ion-item>
             <ion-item>
-              <ion-input formControlName="flatNo" [label]="'admin.users.flat' | t" labelPlacement="stacked" maxlength="12" autocapitalize="characters"></ion-input>
+              <app-flat-picker formControlName="flatNo" [label]="'admin.users.flat' | t"></app-flat-picker>
             </ion-item>
           </ion-list>
           <ion-button type="submit" expand="block" [disabled]="busy()">
@@ -143,7 +143,7 @@
                 </ion-select>
               </ion-item>
               <ion-item>
-                <ion-input formControlName="flatNo" [label]="'admin.users.flat' | t" labelPlacement="stacked" maxlength="12" autocapitalize="characters"></ion-input>
+                <app-flat-picker formControlName="flatNo" [label]="'admin.users.flat' | t"></app-flat-picker>
               </ion-item>
             </ion-list>
             <div class="actions">

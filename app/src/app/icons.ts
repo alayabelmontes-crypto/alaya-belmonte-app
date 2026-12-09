@@ -24,11 +24,27 @@ import {
   imageOutline,
   imagesOutline,
   swapVerticalOutline,
+  arrowForwardOutline,
+  bicycleOutline,
+  businessOutline,
+  checkmarkDoneOutline,
+  chevronDownOutline,
+  lockClosedOutline,
+  timeOutline,
+  sparklesOutline,
 } from 'ionicons/icons';
 
 /** Registers only the icons the app uses (keeps the bundle small). */
 export function registerIcons(): void {
   addIcons({
+    'arrow-forward-outline': arrowForwardOutline,
+    'bicycle-outline': bicycleOutline,
+    'business-outline': businessOutline,
+    'checkmark-done-outline': checkmarkDoneOutline,
+    'chevron-down-outline': chevronDownOutline,
+    'lock-closed-outline': lockClosedOutline,
+    'time-outline': timeOutline,
+    'sparkles-outline': sparklesOutline,
     'attach-outline': attachOutline,
     'camera-outline': cameraOutline,
     'car-outline': carOutline,

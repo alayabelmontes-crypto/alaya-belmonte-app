@@ -79,11 +79,11 @@ test('registerProfile validates input', () => {
   const env = setupBackend();
   const { token } = login(env, 'new@example.invalid');
   const cases = [
-    { name: 'X', mobile: '9876543210', flatNo: 'A-1' },
-    { name: 'Valid Name', mobile: '12345', flatNo: 'A-1' },
+    { name: 'X', mobile: '9876543210', flatNo: 'A-101' },
+    { name: 'Valid Name', mobile: '12345', flatNo: 'A-101' },
     { name: 'Valid Name', mobile: '9876543210', flatNo: '=HYPERLINK("x")' },
-    { name: '=1+1', mobile: '9876543210', flatNo: 'A-1' },
-    { name: 'Valid Name', mobile: '9876543210', flatNo: 'A-1', role: 'admin' },
+    { name: '=1+1', mobile: '9876543210', flatNo: 'A-101' },
+    { name: 'Valid Name', mobile: '9876543210', flatNo: 'A-101', role: 'admin' },
   ];
   for (const data of cases) {
     const res = call(env, 'registerProfile', data, token);
@@ -95,7 +95,7 @@ test('blocked users can call me and logout only', () => {
   const env = setupBackend();
   const { token } = makeUser(env, 'b@example.invalid', 'chairman', 'blocked');
   assert.equal(call(env, 'me', undefined, token).data.status, 'blocked');
-  assert.equal(call(env, 'registerProfile', { name: 'Bee Bee', mobile: '9876543210', flatNo: 'A-1' }, token).error.code, 403);
+  assert.equal(call(env, 'registerProfile', { name: 'Bee Bee', mobile: '9876543210', flatNo: 'A-101' }, token).error.code, 403);
   assert.equal(call(env, 'logout', undefined, token).ok, true);
 });
 

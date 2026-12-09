@@ -44,6 +44,7 @@ export interface ApplicationDetail extends ApplicationSummary {
   fields: Record<string, string>;
   remarks: string;
   feedback: string;
+  supervisorRemarks?: string;
   closedAt: string;
   daysTaken: string;
   history: HistoryEntry[];

@@ -37,6 +37,14 @@ import { ApplicationsService } from '../applications.service';
 import { FilePrepError, acceptAttribute, prepareFile } from '../file-prep';
 import { FIELD_PATTERNS, FieldSpec, FileSpec, FormType, addDays, formType, todayIst } from '../form-config';
 import { choosePhotosNative, nativePhotos, takePhotoNative } from '../photo-source';
+import {
+  emailValidator,
+  formatVehicle,
+  mobileValidator,
+  normaliseMobile,
+  normaliseVehicle,
+  vehicleValidator,
+} from '../../../core/society/formats';
 
 /** Date must be on or after today + n days (India time). */
 function minDateValidator(days: number): ValidatorFn {
@@ -129,8 +137,10 @@ export class ApplyPage implements OnDestroy {
       const validators: ValidatorFn[] = [];
       if (f.required) validators.push(Validators.required);
       validators.push(Validators.maxLength(f.maxLength ?? (f.type === 'textarea' ? 1000 : 200)));
-      const pattern = FIELD_PATTERNS[f.type];
-      if (pattern) validators.push(Validators.pattern(pattern));
+      if (f.type === 'mobile') validators.push(mobileValidator);
+      else if (f.type === 'vehicleNo') validators.push(vehicleValidator);
+      else if (f.type === 'email') validators.push(emailValidator);
+      else if (f.type === 'personName') validators.push(Validators.pattern(FIELD_PATTERNS.personName!));
       if (f.minDaysFromToday !== undefined) validators.push(minDateValidator(f.minDaysFromToday));
       controls[f.key] = new FormControl('', { nonNullable: true, validators });
     }
@@ -141,6 +151,18 @@ export class ApplyPage implements OnDestroy {
     const key = `form.${typeKey}.${f.key}`;
     const t = this.i18n.t(key);
     return t === key ? f.label : t;
+  }
+
+  /** Tidies a value when the person leaves the field: "gj01ab1234" -> "GJ 01 AB 1234". */
+  tidy(f: FieldSpec): void {
+    const c = this.group()?.get(f.key);
+    if (!c?.value) return;
+    if (f.type === 'vehicleNo') c.setValue(formatVehicle(c.value));
+    if (f.type === 'mobile') {
+      const m = normaliseMobile(c.value);
+      if (/^\d{10}$/.test(m)) c.setValue(m);
+    }
+    if (f.type === 'email') c.setValue(String(c.value).trim().toLowerCase());
   }
 
   minDate(f: FieldSpec): string | undefined {
@@ -245,8 +267,13 @@ export class ApplyPage implements OnDestroy {
     }
     const values = g.getRawValue() as Record<string, string>;
     const fields: Record<string, string> = {};
-    for (const [k, v] of Object.entries(values)) {
-      if (v && v.trim()) fields[k] = v.trim();
+    for (const f of form.fields) {
+      let v = (values[f.key] ?? '').trim();
+      if (!v) continue;
+      if (f.type === 'mobile') v = normaliseMobile(v);
+      if (f.type === 'vehicleNo') v = normaliseVehicle(v);
+      if (f.type === 'email') v = v.toLowerCase();
+      fields[f.key] = v;
     }
     this.submitting.set(true);
     try {

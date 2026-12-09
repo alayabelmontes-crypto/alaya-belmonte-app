@@ -9,14 +9,21 @@ function withAdmin() {
   return { env, token: admin.token };
 }
 
-test('admin lists users with decrypted details, pending first', () => {
+function setSetting(env, key, value) {
+  const ss = env.gas.SpreadsheetApp.openById(env.gas.__props.getProperty('SHEET_ID'));
+  ss.getSheetByName('Settings')._rows.find((r) => r[0] === key)[1] = value;
+}
+
+test('admin lists users with decrypted details, pending first (manual approval mode)', () => {
   const { env, token } = withAdmin();
+  setSetting(env, 'autoApproveResidents', 'false');
   const p = login(env, 'pending@example.invalid');
-  call(env, 'registerProfile', { name: 'Pending Person', mobile: '9876543210', flatNo: 'C-12' }, p.token);
+  const reg = call(env, 'registerProfile', { name: 'Pending Person', mobile: '9876543210', flatNo: 'c-1204' }, p.token);
+  assert.equal(reg.data.status, 'pending');
   const res = call(env, 'adminListUsers', {}, token);
   assert.equal(res.data.users[0].email, 'pending@example.invalid');
   assert.equal(res.data.users[0].mobile, '9876543210');
-  assert.equal(res.data.users[0].requestedFlatNo, 'C-12');
+  assert.equal(res.data.users[0].requestedFlatNo, 'C-1204');
   assert.equal(call(env, 'adminListUsers', { status: 'approved' }, token).data.users.length, 1);
 });
 
@@ -96,4 +103,63 @@ test('an existing resident can be made admin by transfer', () => {
   call(env, 'adminTransferAdmin', { email: 'r@example.invalid' }, token);
   assert.equal(call(env, 'me', undefined, r.token).error.code, 401, 'old session ended');
   assert.equal(login(env, 'r@example.invalid').user.role, 'admin');
+});
+
+test('residents get in at once: registering with a valid flat approves them', () => {
+  const { env } = withAdmin();
+  const p = login(env, 'new@example.invalid');
+  assert.equal(p.user.status, 'pending');
+  const reg = call(env, 'registerProfile', { name: 'Ravi Shah', mobile: '+91 98765 43210', flatNo: 'b 1003' }, p.token);
+  assert.equal(reg.ok, true, JSON.stringify(reg));
+  assert.equal(reg.data.status, 'approved');
+  assert.equal(reg.data.role, 'resident');
+  assert.equal(reg.data.flatNo, 'B-1003');
+  assert.equal(reg.data.mobile, '9876543210');
+  // The same session now works for resident actions.
+  assert.equal(call(env, 'myApplications', {}, p.token).ok, true);
+  // Registering again is refused (only the admin changes details now).
+  assert.equal(call(env, 'registerProfile', { name: 'Ravi Shah', mobile: '9876543210', flatNo: 'A-101' }, p.token).error.code, 403);
+});
+
+test('flat numbers must exist: blocks A-C, floors 1-14, flats 1-4', () => {
+  const { env } = withAdmin();
+  const p = login(env, 'x@example.invalid');
+  for (const flatNo of ['D-101', 'A-1501', 'A-105', 'A-001', 'A-1', '101', '=A1']) {
+    const res = call(env, 'registerProfile', { name: 'Ravi Shah', mobile: '9876543210', flatNo }, p.token);
+    assert.equal(res.error.code, 400, flatNo);
+  }
+  assert.equal(env.ctx.flatNumbers_().length, 3 * 14 * 4);
+  assert.equal(env.ctx.flatNumbers_()[0], 'A-101');
+  assert.equal(env.ctx.flatNumbers_().at(-1), 'C-1404');
+});
+
+test('mobile numbers are normalised and checked', () => {
+  const { env } = withAdmin();
+  const p = login(env, 'm@example.invalid');
+  for (const mobile of ['12345', '5876543210', '98765432101', 'abcdefghij']) {
+    assert.equal(call(env, 'registerProfile', { name: 'Ravi Shah', mobile, flatNo: 'A-101' }, p.token).error.code, 400, mobile);
+  }
+  assert.equal(env.ctx.normaliseMobile_('098765 43210'), '9876543210');
+  assert.equal(env.ctx.normaliseMobile_('+91-98765-43210'), '9876543210');
+});
+
+test('blocked users are never auto-approved', () => {
+  const { env, token } = withAdmin();
+  setSetting(env, 'autoApproveResidents', 'false');
+  const p = login(env, 'b@example.invalid');
+  call(env, 'registerProfile', { name: 'Bad Actor', mobile: '9876543210', flatNo: 'A-101' }, p.token);
+  call(env, 'adminSetUser', { userId: p.user.id, status: 'blocked' }, token);
+  setSetting(env, 'autoApproveResidents', 'true');
+  assert.equal(login(env, 'b@example.invalid').user.status, 'blocked');
+});
+
+test('a user registered while approval was manual is let in at next sign-in', () => {
+  const { env } = withAdmin();
+  setSetting(env, 'autoApproveResidents', 'false');
+  const p = login(env, 'later@example.invalid');
+  call(env, 'registerProfile', { name: 'Later Person', mobile: '9876543210', flatNo: 'A-101' }, p.token);
+  setSetting(env, 'autoApproveResidents', 'true');
+  const again = login(env, 'later@example.invalid');
+  assert.equal(again.user.status, 'approved');
+  assert.equal(again.user.flatNo, 'A-101');
 });

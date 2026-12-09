@@ -32,3 +32,81 @@ ion-tab-button {
   max-width: 960px;
   margin: 0 auto;
 }
+
+/* ------------------------------------------------------------------ */
+/* Modern look: rounded cards, soft shadows, friendly buttons.          */
+/* ------------------------------------------------------------------ */
+
+ion-toolbar {
+  --border-width: 0 0 1px 0;
+}
+
+ion-title {
+  font-weight: 700;
+  letter-spacing: 0.1px;
+}
+
+ion-card {
+  border-radius: var(--ab-radius);
+  box-shadow: var(--ab-shadow);
+  margin-inline: 0;
+}
+
+ion-card-title {
+  font-weight: 700;
+  color: var(--ion-color-primary);
+}
+
+ion-button {
+  --border-radius: var(--ab-radius-sm);
+  text-transform: none;
+  letter-spacing: 0;
+  font-weight: 600;
+}
+
+ion-input.input-fill-outline,
+ion-textarea.textarea-fill-outline,
+ion-select.select-fill-outline {
+  --border-radius: var(--ab-radius-sm);
+  --border-color: #b8c2cc;
+  --background: #fff;
+}
+
+ion-searchbar {
+  --border-radius: var(--ab-radius-sm);
+  --box-shadow: none;
+  --background: #eef2f7;
+}
+
+ion-segment {
+  --background: #eef2f7;
+  border-radius: var(--ab-radius-sm);
+}
+
+ion-segment-button {
+  text-transform: none;
+  letter-spacing: 0;
+  font-weight: 600;
+  --indicator-color: var(--ion-color-primary);
+}
+
+ion-list {
+  border-radius: var(--ab-radius);
+  overflow: hidden;
+}
+
+ion-tab-bar {
+  border-top: 1px solid #e3e8ef;
+  --background: #fff;
+}
+
+ion-tab-button {
+  font-weight: 600;
+}
+
+/* A white rounded section used on many pages. */
+.surface {
+  background: #fff;
+  border-radius: var(--ab-radius);
+  box-shadow: var(--ab-shadow);
+}

@@ -29,7 +29,9 @@ describe('form-config', () => {
     expect(fieldLabel('vehicleSticker', 'unknownKey')).toBe('unknownKey');
     expect(FIELD_PATTERNS.mobile!.test('9876543210')).toBeTrue();
     expect(FIELD_PATTERNS.mobile!.test('1234567890')).toBeFalse();
-    expect(FIELD_PATTERNS.vehicleNo!.test('GJ 01 AB 1234')).toBeTrue();
+    expect(FIELD_PATTERNS.vehicleNo!.test('GJ01AB1234')).toBeTrue();
+    expect(FIELD_PATTERNS.vehicleNo!.test('22BH1234AB')).toBeTrue();
+    expect(FIELD_PATTERNS.email!.test('a.b@example.com')).toBeTrue();
     expect(FIELD_PATTERNS.vehicleNo!.test('HELLO')).toBeFalse();
   });
 
