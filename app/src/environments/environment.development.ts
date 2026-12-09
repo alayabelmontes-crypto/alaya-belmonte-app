@@ -6,7 +6,7 @@ export const environment = {
   production: false,
   appName: 'Alaya Belmonte (dev)',
   googleClientId: '',
-  apiUrl: '',
+  apiUrl: 'https://script.google.com/macros/s/AKfycbyd37YdsPHtbgEHUF7MyE6pyJoO2PPMgHqc4OVaqylQCCwagVXJs7DhW7R4LBPQ-LSsaQ/exec',
   /**
    * Lets a developer preview the shell as any role without a backend.
    * Only affects what the browser shows; the API enforces every permission.

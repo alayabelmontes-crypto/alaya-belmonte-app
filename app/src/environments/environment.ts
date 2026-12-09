@@ -12,7 +12,7 @@ export const environment = {
   production: true,
   appName: 'Alaya Belmonte',
   googleClientId: '',
-  apiUrl: '',
+  apiUrl: 'https://script.google.com/macros/s/AKfycbyd37YdsPHtbgEHUF7MyE6pyJoO2PPMgHqc4OVaqylQCCwagVXJs7DhW7R4LBPQ-LSsaQ/exec',
   /** Shows the layout preview role picker on the login page. Never true in production. */
   devPreview: false,
 };
