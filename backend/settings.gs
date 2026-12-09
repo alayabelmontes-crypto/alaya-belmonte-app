@@ -26,6 +26,8 @@ function getSettings_() {
     autoApproveResidents: values.autoApproveResidents !== 'false',
     liftDeposit: Math.min(100000, Math.max(0, Math.round(Number(values.liftDeposit)) || 0)),
     detailedEmails: values.detailedEmails !== 'false',
+    maintenanceMonthly: Math.min(1000000, Math.max(0, Math.round(Number(values.maintenanceMonthly)) || 0)),
+    maintenanceYearly: Math.min(10000000, Math.max(0, Math.round(Number(values.maintenanceYearly)) || 0)),
     photoRetentionDays: Math.max(30, Number(values.photoRetentionDays) || 365),
     maxUploadMb: Math.min(2, Math.max(1, Number(values.maxUploadMb) || 2)),
     appUrl: values.appUrl || CONFIG.APP_URL

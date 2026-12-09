@@ -32,10 +32,34 @@ function sheet_(name) {
   if (!Object.prototype.hasOwnProperty.call(SHEETS, name)) {
     throw new Error('Unknown sheet: ' + name);
   }
-  var sh = spreadsheet_().getSheetByName(name);
+  var ss = spreadsheet_();
+  var sh = ss.getSheetByName(name);
   if (!sh) {
-    throw new Error('Sheet tab missing: ' + name + '. Run setupSheets().');
+    sh = addMissingTab_(ss, name);
   }
+  return sh;
+}
+
+/**
+ * A tab added in a later version (for example Dues) is created the first
+ * time it is needed, with its header row, so an update needs no manual step.
+ */
+function addMissingTab_(ss, name) {
+  var headers = SHEETS[name];
+  var sh;
+  try {
+    sh = ss.insertSheet(name);
+  } catch (err) {
+    // Another request created it a moment ago.
+    sh = ss.getSheetByName(name);
+    if (!sh) {
+      throw err;
+    }
+    return sh;
+  }
+  sh.getRange(1, 1, 1, headers.length).setValues([headers]);
+  sh.setFrozenRows(1);
+  sh.getRange(1, 1, sh.getMaxRows(), headers.length).setNumberFormat('@');
   return sh;
 }
 

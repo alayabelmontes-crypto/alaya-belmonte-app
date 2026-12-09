@@ -132,7 +132,8 @@ function detailView_(app, ctx) {
   view.applicant = { name: p.applicant.name, email: p.applicant.email, mobile: p.applicant.mobile, flatNo: p.applicant.flatNo };
   view.fields = p.fields;
   view.remarks = p.remarks || '';
-  view.feedback = p.feedback || '';
+  view.steps = p.steps || [];
+  view.feedbacks = p.feedbacks || [];
   view.supervisorRemarks = p.supervisorRemarks || '';
   view.closedAt = app.row.closed_at;
   view.daysTaken = app.row.days_taken;
@@ -150,7 +151,11 @@ function detailView_(app, ctx) {
     chairman: !isIssueType_(app.row.type) && (ctx.role === 'chairman' || ctx.role === 'admin'),
     secretary: !isIssueType_(app.row.type) && (ctx.role === 'secretary' || ctx.role === 'admin'),
     payment: !isIssueType_(app.row.type) && isCommittee_(ctx) && view.paymentApplicable,
-    remarks: !isIssueType_(app.row.type) && isCommittee_(ctx)
+    remarks: !isIssueType_(app.row.type) && isCommittee_(ctx),
+    issue: isIssueType_(app.row.type) && isCommittee_(ctx),
+    feedback: isIssueType_(app.row.type) && app.row.applicant_idx === ctx.idx && ctx.role === 'resident' &&
+      app.row.issue_status === 'Resolved' &&
+      !(p.feedbacks || []).some(function (f) { return f.round === (p.resolvedCount || 1); })
   };
   return view;
 }
@@ -198,7 +203,8 @@ function submitApplication_(data, ctx) {
       applicant: { name: p.name || '', email: p.email || '', mobile: p.mobile || '', flatNo: flatNo },
       fields: fields,
       remarks: '',
-      feedback: '',
+      steps: [],
+      feedbacks: [],
       supervisorRemarks: '',
       history: [],
       lastNotifiedStatus: issue ? '' : 'Pending'
@@ -251,7 +257,11 @@ function listApplications_(data) {
     if (data.type && r.type !== data.type) {
       return false;
     }
-    if (data.status && r.final_status !== data.status && r.issue_status !== data.status) {
+    if (data.status === 'Open') {
+      if (!r.issue_status || !isIssueOpen_(r.issue_status)) {
+        return false;
+      }
+    } else if (data.status && r.final_status !== data.status && r.issue_status !== data.status) {
       return false;
     }
     if (flatIdx && r.flat_idx !== flatIdx) {

@@ -1,0 +1,273 @@
+:host {
+  display: block;
+}
+
+ion-card {
+  margin-inline: 0;
+}
+
+ion-card-title {
+  font-size: 1.1rem;
+}
+
+.pre {
+  white-space: pre-wrap;
+  word-break: break-word;
+  margin: 4px 0 0;
+  color: var(--ion-text-color);
+}
+
+.hint {
+  color: var(--ion-color-medium-shade);
+  margin: 8px 0 0;
+
+  &.warn {
+    color: var(--ion-color-warning-shade);
+    font-weight: 600;
+  }
+}
+
+.error {
+  color: var(--ion-color-danger);
+  margin: 4px 0;
+}
+
+.stages {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  position: relative;
+
+  li {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    position: relative;
+    text-align: center;
+    color: var(--ion-color-medium-shade);
+    font-size: 0.85rem;
+
+    &::before {
+      content: '';
+      position: absolute;
+      top: 16px;
+      right: 50%;
+      width: 100%;
+      height: 3px;
+      background: #d2dae6;
+      z-index: 0;
+    }
+
+    &:first-child::before {
+      display: none;
+    }
+
+    &.done::before,
+    &.current::before {
+      background: var(--ion-color-success);
+    }
+  }
+
+  .dot {
+    position: relative;
+    z-index: 1;
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 700;
+    background: #e8edf5;
+    color: var(--ion-color-medium-shade);
+    border: 3px solid #fff;
+    box-shadow: 0 0 0 1px #d2dae6;
+  }
+
+  .done .dot {
+    background: var(--ion-color-success);
+    color: #fff;
+  }
+
+  .current:not(.done) .dot {
+    background: var(--ion-color-primary);
+    color: #fff;
+  }
+
+  .current .label,
+  .done .label {
+    color: var(--ion-text-color);
+    font-weight: 600;
+  }
+}
+
+.banner {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 12px;
+  border-radius: var(--ab-radius-sm);
+
+  ion-icon {
+    font-size: 32px;
+    flex: none;
+  }
+
+  &.bad {
+    background: #fbe5e9;
+    color: #7a1a2e;
+
+    ion-icon {
+      color: var(--ion-color-danger);
+    }
+  }
+
+  p {
+    color: #5a1322;
+  }
+}
+
+.actions,
+.yesno {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 16px;
+
+  ion-button {
+    flex: 1 1 140px;
+    margin: 0;
+  }
+}
+
+.yesno {
+  margin-top: 0;
+}
+
+.feedback {
+  border-left: 4px solid var(--ion-color-primary);
+
+  ion-textarea {
+    margin-top: 12px;
+  }
+
+  ion-button[expand='block'] {
+    margin-top: 12px;
+  }
+}
+
+.rate {
+  display: flex;
+  gap: 4px;
+  margin-top: 4px;
+
+  button {
+    background: none;
+    border: none;
+    padding: 4px;
+    font-size: 34px;
+    color: #c4cbd6;
+    cursor: pointer;
+    line-height: 0;
+
+    &.on {
+      color: #f2a900;
+    }
+  }
+}
+
+.given {
+  border-left: 4px solid var(--ion-color-success);
+
+  .given-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    color: var(--ion-text-color);
+  }
+
+  .stars {
+    color: #f2a900;
+    font-size: 20px;
+  }
+}
+
+.timeline {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+
+  li {
+    display: flex;
+    gap: 12px;
+    padding-bottom: 16px;
+    position: relative;
+
+    &:not(:last-child)::after {
+      content: '';
+      position: absolute;
+      left: 15px;
+      top: 34px;
+      bottom: 2px;
+      width: 2px;
+      background: #e1e7f0;
+    }
+  }
+
+  .icon {
+    flex: none;
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 18px;
+    background: #e2eefa;
+    color: #1f5a92;
+  }
+
+  .tone-ok .icon {
+    background: #dff3e4;
+    color: #1e7b34;
+  }
+
+  .tone-bad .icon {
+    background: #fbe5e9;
+    color: #a3263f;
+  }
+
+  .tone-start .icon {
+    background: #fdf1d8;
+    color: #8a5a00;
+  }
+
+  .what {
+    font-weight: 600;
+    color: var(--ion-text-color);
+  }
+
+  .by,
+  .when {
+    color: var(--ion-color-medium-shade);
+    font-weight: 400;
+    font-size: 0.85rem;
+  }
+}
+
+.dialog {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+
+  .hint {
+    margin: 0;
+  }
+
+  ion-button {
+    margin-top: 8px;
+  }
+}

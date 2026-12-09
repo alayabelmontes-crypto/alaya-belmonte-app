@@ -56,6 +56,14 @@ With the setting `detailedEmails` = `true` (the default, chosen by the society):
 
 Email is not encrypted end to end and stays in the recipients' mailboxes, so this personal data leaves the encrypted store. Committee members should protect their Gmail accounts (2-Step Verification). Set `detailedEmails` to `false` in the Settings tab to send only the application number, type, status and link.
 
+## Maintenance dues
+
+The **Dues** tab keeps, in plain text, the payment number, year, flat number, plan, months, amount, status and dates, so the committee can see at a glance which flats are pending. These are society accounts, not personal details, and the Sheet is shared with nobody. The payment mode, reference, private notes, who recorded it and any void reason are encrypted. Every row has a MAC, so an edited row is left out of the totals and reported as failing its integrity check. Entries are never deleted: a wrong one is marked Void with a reason. Residents can open only their own flat's active payments; void entries and notes are shown only to the committee. Recording and voiding are written to the audit log.
+
+## Complaints
+
+Action steps, the committee's notes, rejection reasons and the resident's feedback are stored encrypted with the application. The resident sees every step and the reason for a rejection; only the resident who reported a complaint can give feedback on it.
+
 ## Lift permits
 
 An approved lift application gets a permit. The receipt shows a QR code with `ABP1.<application number>.<signature>`, where the signature is HMAC-SHA256 with `PERMIT_KEY` over the application number and shifting date. The guard's check (`verifyPermit`, security and admin only) reads the application itself, so a copied, edited or old permit is refused: a changed code is "not valid", a re-opened or rejected application is "cancelled", and another date is "not today". The guard sees only the flat, date, time slot, direction and items, never names or phone numbers. Every check is written to the audit log.

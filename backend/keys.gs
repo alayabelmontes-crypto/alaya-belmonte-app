@@ -16,7 +16,8 @@ var ROTATION_SHEETS_ = [
   { name: 'Users', column: 'enc_profile' },
   { name: 'Applications', column: 'enc_payload' },
   { name: 'Files', column: 'enc_original_name' },
-  { name: 'AuditLog', column: 'enc_details' }
+  { name: 'AuditLog', column: 'enc_details' },
+  { name: 'Dues', column: 'enc_details' }
 ];
 
 /** Time budget per run, under the 6-minute Apps Script limit. */

@@ -27,7 +27,7 @@ export async function receiptPdf(r: Receipt, qrDataUrl: string | null, generated
   doc.setFontSize(12);
   doc.text(r.appNo, W - M, 15, { align: 'right' });
   doc.setFontSize(10);
-  doc.text('APPROVED', W - M, 22, { align: 'right' });
+  doc.text(r.stamp.toUpperCase(), W - M, 22, { align: 'right' });
 
   let y = 44;
   doc.setTextColor(...navy);
@@ -38,7 +38,7 @@ export async function receiptPdf(r: Receipt, qrDataUrl: string | null, generated
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(10);
   doc.setTextColor(...grey);
-  const approved = [r.approvedOn, r.approvedBy].filter(Boolean).join('  |  ');
+  const approved = [r.approvedOn ? `${r.dateLabel} ${r.approvedOn}` : '', r.approvedBy].filter(Boolean).join('  |  ');
   if (approved) {
     doc.text(approved, M, y);
     y += 8;

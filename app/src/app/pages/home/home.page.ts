@@ -8,6 +8,9 @@ import { ApplicationsService } from '../../features/applications/applications.se
 import { StatusChipComponent } from '../../features/applications/components/status-chip.component';
 import { APPLICATION_TYPES, formType } from '../../features/applications/form-config';
 import { StickersService } from '../../features/stickers/stickers.service';
+import { DuesService } from '../../features/dues/dues.service';
+import { FlatYear } from '../../features/dues/dues.model';
+import { RupeesPipe } from '../../shared/rupees.pipe';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { TranslatePipe } from '../../core/i18n/translate.pipe';
 import { COMMITTEE_ROLES } from '../../core/models/role';
@@ -33,7 +36,7 @@ interface Stat {
 
 @Component({
   selector: 'app-home',
-  imports: [DatePipe, IonContent, IonIcon, IonButton, IonRefresher, IonRefresherContent, RouterLink, StatusChipComponent, TranslatePipe],
+  imports: [DatePipe, IonContent, IonIcon, IonButton, IonRefresher, IonRefresherContent, RouterLink, RupeesPipe, StatusChipComponent, TranslatePipe],
   templateUrl: './home.page.html',
   styleUrl: './home.page.scss',
 })
@@ -41,6 +44,7 @@ export class HomePage implements ViewWillEnter {
   private readonly session = inject(SessionStore);
   private readonly apps = inject(ApplicationsService);
   private readonly stickers = inject(StickersService);
+  private readonly dues = inject(DuesService);
   private readonly i18n = inject(I18nService);
 
   readonly user = this.session.user;
@@ -51,6 +55,12 @@ export class HomePage implements ViewWillEnter {
   readonly services = APPLICATION_TYPES.map((type) => ({ type, tone: TILE_TONES[type] ?? 'blue', ...formType(type)! }));
   readonly recent = signal<ApplicationSummary[] | null>(null);
   readonly stats = signal<Stat[]>([]);
+  /** Resident: own flat's maintenance this year. */
+  readonly myDues = signal<FlatYear | null>(null);
+  readonly myDuesAmount = computed(() => {
+    const d = this.myDues();
+    return d && d.amounts.monthly ? d.pending.length * d.amounts.monthly : null;
+  });
 
   readonly greeting = computed(() => {
     const h = new Date().getHours();
@@ -71,14 +81,20 @@ export class HomePage implements ViewWillEnter {
   async load(): Promise<void> {
     try {
       if (this.isResident()) {
-        this.recent.set((await this.apps.mine()).slice(0, 3));
+        const [mine, dues] = await Promise.all([this.apps.mine(), this.dues.flat().catch(() => null)]);
+        this.recent.set(mine.slice(0, 3));
+        this.myDues.set(dues);
       } else if (this.isCommittee()) {
-        const [pending, all] = await Promise.all([
+        const [pending, open, all, dues] = await Promise.all([
           this.apps.list({ status: 'Pending', pageSize: 1 }),
+          this.apps.list({ type: 'issue', status: 'Open', pageSize: 1 }),
           this.apps.list({ pageSize: 1 }),
+          this.dues.overview().catch(() => null),
         ]);
         const stats: Stat[] = [
           { labelKey: 'home.pending', value: pending.total, link: '/applications', query: { status: 'Pending' }, icon: 'time-outline', tone: 'amber' },
+          { labelKey: 'home.openComplaints', value: open.total, link: '/applications', query: { type: 'issue', status: 'Open' }, icon: 'construct-outline', tone: 'rose' },
+          { labelKey: 'home.duesPending', value: dues ? dues.flats.filter((f) => f.pending > 0).length : null, link: '/dues', icon: 'wallet-outline', tone: 'violet' },
           { labelKey: 'home.allApplications', value: all.total, link: '/applications', icon: 'file-tray-full-outline', tone: 'blue' },
         ];
         if (this.role() === 'admin') {

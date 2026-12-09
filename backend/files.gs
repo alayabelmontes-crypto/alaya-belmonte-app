@@ -360,7 +360,7 @@ function rotateFileBytes_(row, target) {
 
 function isClosed_(row) {
   return row.final_status === 'Approved' || row.final_status === 'Rejected' ||
-    row.issue_status === 'Resolved' || row.issue_status === 'Not Resolved';
+    row.issue_status === 'Resolved' || row.issue_status === 'Rejected';
 }
 
 /**

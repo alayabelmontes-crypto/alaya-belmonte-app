@@ -29,8 +29,8 @@ docs/       SETUP.md, SECURITY.md, PRIVACY.md, ADMIN-GUIDE.md
 | 2 | Encryption, Google login, sessions, roles, rate limits, audit log, user approval, transfer admin | Done |
 | 3 | Applications, uploads, decisions, approval workflow, emails; automatic resident sign-up, flat picker, input formats, supervisor sticker screen, new look | Done |
 | 4 | One-step approval with payment, receipts (PDF / print), lift permit with signed QR, security scanner, detailed emails with links | Done |
-| 5 | Society issues workflow | Next |
-| 6 | Dashboard and charts | Planned |
+| 5 | Complaints with action steps, tracking, rejection reasons and resident feedback; society maintenance dues (monthly or full year) with pending list, receipts and emails | Done |
+| 6 | Dashboard and charts | Next |
 | 7 | Excel export, admin ZIP export | Planned |
 | 8 | Admin screens | Planned |
 | 9 | Migration from the current Google Form | Planned |

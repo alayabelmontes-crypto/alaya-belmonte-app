@@ -19,8 +19,14 @@ export interface Receipt {
   title: string;
   typeLabel: string;
   appNo: string;
+  /** Word on the stamp in the header, e.g. "Approved", "Paid", "Void". */
+  stamp: string;
+  /** "Approved on" / "Received on" before the date. */
+  dateLabel: string;
   approvedOn: string;
   approvedBy: string;
+  /** Shown as void (a cancelled maintenance entry). */
+  void?: boolean;
   details: ReceiptLine[];
   payment: ReceiptLine[];
   remarks: string;
@@ -110,8 +116,10 @@ export function buildReceipt(app: ApplicationDetail, t: Translate, origin: strin
     title: spec.title,
     typeLabel: form.label,
     appNo: app.appNo,
+    stamp: t('status.Approved'),
+    dateLabel: t('receipt.approvedOn'),
     approvedOn: app.approvedAt ? formatDateTime(app.approvedAt) : '',
-    approvedBy: app.decidedByRole ? t('role.' + app.decidedByRole) : '',
+    approvedBy: app.decidedByRole ? t('receipt.by', { role: t('role.' + app.decidedByRole) }) : '',
     details,
     payment,
     remarks: app.remarks || '',

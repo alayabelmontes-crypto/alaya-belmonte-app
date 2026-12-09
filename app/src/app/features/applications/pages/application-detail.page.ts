@@ -49,6 +49,7 @@ import {
 } from '../application.model';
 import { ApplicationsService } from '../applications.service';
 import { FileViewerComponent } from '../components/file-viewer.component';
+import { IssuePanelComponent } from '../components/issue-panel.component';
 import { StatusChipComponent } from '../components/status-chip.component';
 import { fieldLabel, formType } from '../form-config';
 
@@ -82,6 +83,7 @@ import { fieldLabel, formType } from '../form-config';
     IonInput,
     IonModal,
     StatusChipComponent,
+    IssuePanelComponent,
     TranslatePipe,
     RupeesPipe,
   ],
@@ -127,6 +129,7 @@ export class ApplicationDetailPage implements ViewWillEnter {
     return !!a && a.paymentApplicable && (a.paymentStatus === 'Pending' || a.paymentStatus === 'Rejected');
   });
   readonly paymentLabel = computed(() => formType(this.app()?.type ?? '')?.paymentLabel || this.i18n.t('detail.payment'));
+  readonly isIssue = computed(() => formType(this.app()?.type ?? '')?.workflow === 'issue');
   readonly hasReceipt = computed(() => {
     const a = this.app();
     return !!a && a.finalStatus === 'Approved' && !!formType(a.type)?.receipt;
@@ -160,7 +163,7 @@ export class ApplicationDetailPage implements ViewWillEnter {
     await event.target.complete();
   }
 
-  private setApp(app: ApplicationDetail): void {
+  setApp(app: ApplicationDetail): void {
     this.app.set(app);
   }
 

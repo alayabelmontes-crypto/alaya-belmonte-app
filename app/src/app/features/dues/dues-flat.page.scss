@@ -1,0 +1,63 @@
+.center { display: flex; flex-direction: column; align-items: center; padding: 24px; text-align: center; }
+.error { color: var(--ion-color-danger); }
+.muted { color: var(--ion-color-medium-shade); }
+.top { display: flex; align-items: center; gap: 12px; ion-select { max-width: 240px; } }
+.small { width: 20px; height: 20px; }
+h2 { font-size: 1.05rem; margin: 22px 0 10px; }
+.summary {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 14px;
+  margin: 14px 0;
+  border-left: 4px solid var(--ion-color-danger);
+  ion-icon { font-size: 1.8rem; color: var(--ion-color-danger); flex: none; }
+  div { display: flex; flex-direction: column; gap: 2px; }
+  small { color: var(--ion-color-medium-shade); }
+  &.ok { border-left-color: var(--ion-color-success); ion-icon { color: var(--ion-color-success); } }
+}
+.grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  margin-bottom: 16px;
+  @media (min-width: 720px) { grid-template-columns: repeat(6, 1fr); }
+}
+.cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 10px 4px;
+  border-radius: 12px;
+  small { font-size: 0.72rem; opacity: 0.8; }
+  .tag { font-size: 0.7rem; font-weight: 600; margin-top: 4px; }
+  &.paid { background: rgba(var(--ion-color-success-rgb), 0.14); color: var(--ion-color-success-shade); }
+  &.due { background: rgba(var(--ion-color-danger-rgb), 0.12); color: var(--ion-color-danger-shade); }
+  &.later { background: var(--ion-color-step-100, #f2f4f7); color: var(--ion-color-medium-shade); }
+}
+.payments { display: flex; flex-direction: column; gap: 10px; }
+.payment {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+  &.void { padding: 12px 14px; border: 0; font: inherit; color: inherit; text-align: left; width: 100%; margin-bottom: 8px; opacity: 0.75; cursor: pointer; }
+}
+.open {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 12px 14px 4px;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+.line1 { display: flex; justify-content: space-between; align-items: baseline; strong { font-size: 1.1rem; } }
+.id { font-size: 0.8rem; color: var(--ion-color-medium-shade); }
+.line2 { font-size: 0.92rem; }
+.line3 { font-size: 0.8rem; color: var(--ion-color-medium-shade); }
+.notes { white-space: pre-line; font-style: italic; }
+.actions { display: flex; justify-content: flex-end; padding: 0 6px 4px; }

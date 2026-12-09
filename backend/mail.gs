@@ -242,9 +242,13 @@ function mailCommitteeNewApplication_(app, filesCount) {
   var to = committeeEmails_().join(',');
   var subject = 'Alaya Belmonte: new ' + typeLabel_(row.type) + ' application ' + row.app_no +
     ' (flat ' + app.payload.applicant.flatNo + ')';
+  var issue = isIssueType_(row.type);
+  if (issue) {
+    subject = 'Alaya Belmonte: new complaint ' + row.app_no + ' (flat ' + app.payload.applicant.flatNo + ')';
+  }
   var lines;
   if (getSettings_().detailedEmails) {
-    lines = ['A new application needs a decision.', ''].concat(committeeDetailLines_(app, filesCount));
+    lines = [issue ? 'A resident reported a problem.' : 'A new application needs a decision.', ''].concat(committeeDetailLines_(app, filesCount));
     if (row.payment_status === 'Pending') {
       var due = paymentAmountDue_(row.type);
       var label = formType_(row.type).paymentLabel || 'Payment';
@@ -262,7 +266,7 @@ function mailCommitteeNewApplication_(app, filesCount) {
       : 'One approval, from the chairman or the secretary, is enough.');
   }
   lines.push('');
-  lines.push('Approve or reject in the app:');
+  lines.push(issue ? 'Add action steps, resolve or reject it in the app:' : 'Approve or reject in the app:');
   lines.push(applicationLink_(row.app_no));
   return sendMail_(to, subject, lines.join('\n') + mailFooter_());
 }
@@ -295,6 +299,56 @@ function mailCommitteeDecision_(app) {
 }
 
 /* ------------------------------------------------------------------ */
+/* Complaints                                                          */
+/* ------------------------------------------------------------------ */
+
+var ISSUE_STATUS_TEXT_ = {
+  'In Progress': 'The committee is working on it.',
+  Resolved: 'The committee has marked it as resolved.',
+  Rejected: 'The committee could not take it up.',
+  'Not Resolved': 'It is open again.'
+};
+
+/** Resident: their complaint changed status. Includes the committee's note (and the reason for a rejection). */
+function mailIssueUpdate_(app) {
+  var row = app.row;
+  var p = app.payload;
+  var status = row.issue_status;
+  var step = (p.steps || [])[(p.steps || []).length - 1] || {};
+  var lines = ['Your complaint ' + row.app_no + ' is now: ' + status + '. ' + (ISSUE_STATUS_TEXT_[status] || '')];
+  if (step.note) {
+    lines.push('');
+    lines.push((status === 'Rejected' ? 'Reason' : 'Note from the committee') + ':');
+    lines.push(step.note);
+  }
+  if (status === 'Resolved') {
+    lines.push('');
+    lines.push('Is the problem solved? Please tell us in the app (one tap), so we can close it or look again:');
+  } else {
+    lines.push('');
+    lines.push('Follow every step in the app:');
+  }
+  lines.push(applicationLink_(row.app_no));
+  return sendMail_(p.applicant.email, 'Alaya Belmonte: complaint ' + row.app_no + ' - ' + status, lines.join('\n') + mailFooter_());
+}
+
+/** Chairman and secretary: the resident says a resolved complaint is not solved. */
+function mailCommitteeIssueReopened_(app, feedback) {
+  var row = app.row;
+  var p = app.payload;
+  var lines = ['The resident says complaint ' + row.app_no + ' (flat ' + p.applicant.flatNo + ') is NOT solved. It is open again.'];
+  if (getSettings_().detailedEmails && feedback.comment) {
+    lines.push('');
+    lines.push('Resident\'s comment:');
+    lines.push(feedback.comment);
+  }
+  lines.push('');
+  lines.push('Open it in the app:');
+  lines.push(applicationLink_(row.app_no));
+  return sendMail_(committeeEmails_().join(','), 'Alaya Belmonte: complaint ' + row.app_no + ' not solved', lines.join('\n') + mailFooter_());
+}
+
+/* ------------------------------------------------------------------ */
 /* Supervisor                                                          */
 /* ------------------------------------------------------------------ */
 
@@ -312,4 +366,36 @@ function mailStickerApproved_(app) {
   lines.push('Please issue the sticker and mark it Issued in the app:');
   lines.push(appLink_('stickers'));
   return sendMail_(to, 'Alaya Belmonte: sticker to issue - ' + row.app_no, lines.join('\n') + mailFooter_());
+}
+
+/* ------------------------------------------------------------------ */
+/* Maintenance dues                                                    */
+/* ------------------------------------------------------------------ */
+
+/** Emails of the approved residents linked to a flat. */
+function residentEmailsForFlat_(flatNo) {
+  return listUsers_().filter(function (u) {
+    return !u.tampered && u.status === 'approved' && u.role === 'resident' && u.profile.flatNo === flatNo;
+  }).map(function (u) { return u.profile.email; }).filter(function (e) { return !!e; });
+}
+
+/** Residents of the flat: a maintenance payment was recorded, with a link to the receipt. */
+function mailDuesReceipt_(payment) {
+  var to = residentEmailsForFlat_(payment.flatNo).join(',');
+  var lines = ['A maintenance payment for flat ' + payment.flatNo + ' was received. Thank you.'];
+  if (getSettings_().detailedEmails) {
+    lines.push('');
+    lines.push('Receipt: ' + payment.paymentId);
+    lines.push('Year: ' + payment.fy);
+    lines.push('For: ' + formatMonthList_(payment.months));
+    lines.push('Amount: ' + rupees_(payment.amount) + ' (' + payment.mode + (payment.reference ? ', ref ' + payment.reference : '') + ')');
+    lines.push('Received on: ' + formatDate_(payment.receivedOn));
+  }
+  lines.push('');
+  lines.push('Your receipt (download or print):');
+  lines.push(appLink_('dues/receipt/' + payment.paymentId));
+  lines.push('');
+  lines.push('Your maintenance for the year:');
+  lines.push(appLink_('my-dues'));
+  return sendMail_(to, 'Alaya Belmonte: maintenance receipt ' + payment.paymentId + ' (flat ' + payment.flatNo + ')', lines.join('\n') + mailFooter_());
 }

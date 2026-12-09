@@ -61,6 +61,26 @@ export const routes: Routes = [
         loadComponent: () => import('./features/receipt/receipt.page').then((m) => m.ReceiptPage),
       },
       {
+        path: 'my-dues',
+        canActivate: [roleGuard(['resident'])],
+        loadComponent: () => import('./features/dues/dues-flat.page').then((m) => m.DuesFlatPage),
+      },
+      {
+        path: 'dues',
+        canActivate: [roleGuard(COMMITTEE_ROLES)],
+        loadComponent: () => import('./features/dues/dues.page').then((m) => m.DuesPage),
+      },
+      {
+        path: 'dues/flat/:flatNo',
+        canActivate: [roleGuard(COMMITTEE_ROLES)],
+        loadComponent: () => import('./features/dues/dues-flat.page').then((m) => m.DuesFlatPage),
+      },
+      {
+        path: 'dues/receipt/:paymentId',
+        canActivate: [roleGuard(['resident', ...COMMITTEE_ROLES])],
+        loadComponent: () => import('./features/dues/dues-receipt.page').then((m) => m.DuesReceiptPage),
+      },
+      {
         path: 'scan',
         canActivate: [roleGuard(['security', 'admin'])],
         loadComponent: () => import('./features/scan/scan.page').then((m) => m.ScanPage),

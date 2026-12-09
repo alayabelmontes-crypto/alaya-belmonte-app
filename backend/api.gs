@@ -124,7 +124,7 @@ function actionTable_() {
       roles: ['chairman', 'secretary', 'admin'],
       schema: {
         type: { type: 'string', enumValues: applicationTypes_() },
-        status: { type: 'string', enumValues: ['Pending', 'Approved', 'Rejected', 'In Progress', 'Resolved', 'Not Resolved'] },
+        status: { type: 'string', enumValues: ['Pending', 'Approved', 'Rejected', 'In Progress', 'Resolved', 'Not Resolved', 'Open'] },
         flatNo: { type: 'string', flat: true, max: 12, label: 'Flat number' },
         appNo: { type: 'string', pattern: APP_NO_PATTERN, max: 20, upper: true },
         from: dateRule,
@@ -144,7 +144,7 @@ function actionTable_() {
         paymentStatus: { type: 'string', enumValues: PAYMENT_STATUSES },
         decision: { type: 'string', enumValues: DECISIONS },
         payment: { type: 'object', maxKeys: 3 },
-        remarks: { type: 'string', max: 1000, label: 'Remarks' }
+        remarks: { type: 'string', max: 1000, multiline: true, label: 'Remarks' }
       },
       handler: decide_
     },
@@ -157,6 +157,74 @@ function actionTable_() {
       roles: ['resident', 'chairman', 'secretary', 'admin'],
       schema: { token: { type: 'string', required: true, max: 400, trim: false } },
       handler: downloadFile_
+    },
+
+    /* Society issues: committee steps, resident feedback. */
+    issueUpdate: {
+      roles: ['chairman', 'secretary', 'admin'],
+      lock: true,
+      schema: {
+        appNo: appNoRule,
+        action: { type: 'string', required: true, enumValues: ISSUE_ACTIONS },
+        note: { type: 'string', required: true, max: 1000, multiline: true, label: 'Note' }
+      },
+      handler: issueUpdate_
+    },
+    issueFeedback: {
+      roles: ['resident'],
+      lock: true,
+      schema: {
+        appNo: appNoRule,
+        resolved: { type: 'boolean', required: true },
+        rating: { type: 'integer', min: 1, max: 5 },
+        comment: { type: 'string', max: 1000, multiline: true, label: 'Comment' }
+      },
+      handler: issueFeedback_
+    },
+
+    /* Society maintenance dues. */
+    duesOverview: {
+      roles: ['chairman', 'secretary', 'admin'],
+      schema: { fy: { type: 'string', pattern: FY_PATTERN, max: 7, label: 'Year' } },
+      handler: duesOverview_
+    },
+    duesFlat: {
+      roles: ['resident', 'chairman', 'secretary', 'admin'],
+      schema: {
+        fy: { type: 'string', pattern: FY_PATTERN, max: 7, label: 'Year' },
+        flatNo: { type: 'string', flat: true, max: 12, label: 'Flat number' }
+      },
+      handler: duesFlat_
+    },
+    duesPayment: {
+      roles: ['resident', 'chairman', 'secretary', 'admin'],
+      schema: { paymentId: { type: 'string', required: true, pattern: DUES_ID_PATTERN, max: 20, upper: true, label: 'Receipt number' } },
+      handler: duesPayment_
+    },
+    recordDues: {
+      roles: ['chairman', 'secretary', 'admin'],
+      lock: true,
+      schema: {
+        fy: { type: 'string', required: true, pattern: FY_PATTERN, max: 7, label: 'Year' },
+        flatNo: { type: 'string', required: true, flat: true, max: 12, label: 'Flat number' },
+        plan: { type: 'string', required: true, enumValues: DUES_PLANS, label: 'Plan' },
+        months: { type: 'string', max: 100, label: 'Months' },
+        amount: { type: 'integer', required: true, min: 1, max: 10000000, label: 'Amount' },
+        mode: { type: 'string', required: true, enumValues: PAYMENT_MODES, label: 'Paid by' },
+        reference: { type: 'string', max: 60, label: 'Reference' },
+        receivedOn: dateRule,
+        notes: { type: 'string', max: 300, multiline: true, label: 'Notes' }
+      },
+      handler: recordDues_
+    },
+    voidDues: {
+      roles: ['chairman', 'secretary', 'admin'],
+      lock: true,
+      schema: {
+        paymentId: { type: 'string', required: true, pattern: DUES_ID_PATTERN, max: 20, upper: true, label: 'Receipt number' },
+        reason: { type: 'string', required: true, max: 300, label: 'Reason' }
+      },
+      handler: voidDues_
     },
 
     /* Security: check a lift permit (scanned QR code or typed application number). */

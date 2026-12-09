@@ -1,0 +1,142 @@
+<ion-header>
+  <ion-toolbar>
+    <ion-title>{{ 'nav.dues' | t }}</ion-title>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content>
+  <ion-refresher slot="fixed" (ionRefresh)="refresh($event)">
+    <ion-refresher-content></ion-refresher-content>
+  </ion-refresher>
+  <main class="page-narrow ion-padding">
+    @if (error() && !data()) {
+      <div class="center">
+        <p class="error" role="alert">{{ error() }}</p>
+        <ion-button (click)="load()">{{ 'common.retry' | t }}</ion-button>
+      </div>
+    } @else if (!data()) {
+      <div class="center"><ion-spinner name="crescent"></ion-spinner></div>
+    } @else {
+      @let d = data()!;
+      <div class="top">
+        <ion-select
+          [value]="fy()"
+          (ionChange)="changeYear($event.detail.value)"
+          [label]="'dues.year' | t"
+          labelPlacement="stacked"
+          fill="outline"
+          interface="popover"
+          data-field="dues-year"
+        >
+          @for (y of years(); track y) {
+            <ion-select-option [value]="y">{{ y }}{{ y === d.currentFy ? ' · ' + ('dues.thisYear' | t) : '' }}</ion-select-option>
+          }
+        </ion-select>
+        @if (loading()) {
+          <ion-spinner name="crescent" class="small"></ion-spinner>
+        }
+      </div>
+
+      @if (d.tampered) {
+        <p class="error" role="alert">{{ 'dues.tampered' | t: { n: d.tampered } }}</p>
+      }
+      @if (!d.amounts.monthly && !d.amounts.yearly) {
+        <p class="note surface">{{ 'dues.noRates' | t }}</p>
+      }
+
+      <div class="stats">
+        <div class="stat surface">
+          <span class="v" data-test="dues-collected">{{ d.collected | rupees }}</span>
+          <span class="l">{{ 'dues.collected' | t }}</span>
+        </div>
+        <div class="stat surface warn">
+          <span class="v" data-test="dues-pending-count">{{ counts().pending }}</span>
+          <span class="l">{{ 'dues.flatsPending' | t }}</span>
+        </div>
+        <div class="stat surface good">
+          <span class="v">{{ counts().paid }}</span>
+          <span class="l">{{ 'dues.flatsUpToDate' | t }}</span>
+        </div>
+        <div class="stat surface">
+          <span class="v">{{ outstanding() === null ? counts().pendingMonths : (outstanding()! | rupees) }}</span>
+          <span class="l">{{ (outstanding() === null ? 'dues.monthsPending' : 'dues.outstanding') | t }}</span>
+        </div>
+      </div>
+      <p class="hint">
+        @if (d.dueCount === 0) {
+          {{ 'dues.notStarted' | t: { fy: d.fy } }}
+        } @else {
+          {{ 'dues.dueTill' | t: { month: monthName(d.months[d.dueCount - 1]) } }}
+        }
+      </p>
+
+      <ion-segment [value]="show()" (ionChange)="setShow($event.detail.value)" data-field="dues-show">
+        <ion-segment-button value="pending"><ion-label>{{ 'dues.show.pending' | t }}</ion-label></ion-segment-button>
+        <ion-segment-button value="paid"><ion-label>{{ 'dues.show.paid' | t }}</ion-label></ion-segment-button>
+        <ion-segment-button value="all"><ion-label>{{ 'dues.show.all' | t }}</ion-label></ion-segment-button>
+      </ion-segment>
+
+      <div class="filters">
+        <div class="chips" role="group" [attr.aria-label]="'dues.blockFilter' | t">
+          <button type="button" class="chip" [class.on]="block() === ''" (click)="block.set('')">{{ 'list.all' | t }}</button>
+          @for (b of blocks; track b) {
+            <button type="button" class="chip" [class.on]="block() === b" (click)="block.set(b)" [attr.data-block]="b">{{ 'flat.block' | t: { block: b } }}</button>
+          }
+        </div>
+        <ion-select
+          [value]="month()"
+          (ionChange)="setMonth($event.detail.value)"
+          [label]="'dues.month' | t"
+          labelPlacement="stacked"
+          fill="outline"
+          interface="popover"
+          data-field="dues-month"
+        >
+          <ion-select-option [value]="-1">{{ 'dues.wholeYear' | t }}</ion-select-option>
+          @for (m of d.months; track m; let i = $index) {
+            <ion-select-option [value]="i">{{ monthName(m) }}</ion-select-option>
+          }
+        </ion-select>
+        <ion-searchbar
+          [value]="query()"
+          (ionInput)="query.set($event.detail.value ?? '')"
+          [placeholder]="'dues.searchFlat' | t"
+          inputmode="search"
+          data-field="dues-search"
+        ></ion-searchbar>
+      </div>
+
+      <p class="count" aria-live="polite">{{ 'dues.showing' | t: { n: visible().length } }}</p>
+      @if (visible().length === 0) {
+        <p class="center">{{ 'dues.noneHere' | t }}</p>
+      }
+      <div class="flats">
+        @for (f of visible(); track f.flatNo) {
+          <button type="button" class="flat surface" (click)="open(f)" [attr.data-flat]="f.flatNo">
+            <span class="head">
+              <strong>{{ f.flatNo }}</strong>
+              <span class="state" [class]="'state ' + stateClass(f)">{{ stateText(f) }}</span>
+            </span>
+            <span class="dots" aria-hidden="true">
+              @for (m of d.months; track m; let i = $index) {
+                <span class="dot" [class]="'dot ' + dot(f, i)" [class.focus]="month() === i">{{ short(m) }}</span>
+              }
+            </span>
+            @if (f.total) {
+              <span class="total">{{ 'dues.paidTotal' | t: { amount: (f.total | rupees) } }}</span>
+            }
+          </button>
+        }
+      </div>
+    }
+  </main>
+
+  <ion-fab slot="fixed" vertical="bottom" horizontal="end">
+    <ion-fab-button (click)="recording.set(true)" [attr.aria-label]="'dues.record' | t" data-test="dues-record">
+      <ion-icon name="add-outline" aria-hidden="true"></ion-icon>
+    </ion-fab-button>
+  </ion-fab>
+  @if (fy()) {
+    <app-record-dues [isOpen]="recording()" [fy]="fy()" (closed)="recording.set(false)" (saved)="onSaved($event)"></app-record-dues>
+  }
+</ion-content>

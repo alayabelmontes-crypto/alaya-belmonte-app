@@ -21,6 +21,27 @@
 
     <main class="body">
       @if (isResident()) {
+        @if (myDues(); as d) {
+          <a class="dues-card surface" routerLink="/my-dues" [class.ok]="d.pending.length === 0" data-test="home-dues">
+            <span class="tile-icon" [class]="'tile-icon ' + (d.pending.length ? 'tone-rose' : 'tone-teal')">
+              <ion-icon name="wallet-outline" aria-hidden="true"></ion-icon>
+            </span>
+            <span class="dues-text">
+              <strong>{{ 'home.maintenance' | t: { fy: d.fy } }}</strong>
+              @if (d.pending.length) {
+                <span>
+                  {{ 'dues.pendingMonths' | t: { n: d.pending.length } }}
+                  @if (myDuesAmount() !== null) {
+                    · {{ myDuesAmount()! | rupees }}
+                  }
+                </span>
+              } @else {
+                <span>{{ (d.dueCount ? 'dues.allClear' : 'dues.nothingYet') | t }}</span>
+              }
+            </span>
+            <ion-icon name="chevron-forward-outline" aria-hidden="true"></ion-icon>
+          </a>
+        }
         <h2>{{ 'home.services' | t }}</h2>
         <div class="tiles">
           @for (s of services; track s.type) {

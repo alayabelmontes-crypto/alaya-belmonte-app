@@ -5,6 +5,7 @@ import {
   ApplicationDetail,
   ApplicationSummary,
   DecideRequest,
+  IssueAction,
   ListFilters,
   ListResult,
   PreparedFile,
@@ -77,6 +78,19 @@ export class ApplicationsService {
       }
     }
     return this.api.call<ListResult>('listApplications', clean);
+  }
+
+  /** Committee: add a step, resolve, reject or re-open a complaint. */
+  issueUpdate(appNo: string, action: IssueAction, note: string): Promise<ApplicationDetail> {
+    return this.api.call<ApplicationDetail>('issueUpdate', { appNo, action, note });
+  }
+
+  /** Resident: is the resolved complaint really solved? */
+  issueFeedback(appNo: string, resolved: boolean, rating: number | null, comment: string): Promise<ApplicationDetail> {
+    const data: Record<string, unknown> = { appNo, resolved };
+    if (rating) data['rating'] = rating;
+    if (comment) data['comment'] = comment;
+    return this.api.call<ApplicationDetail>('issueFeedback', data);
   }
 
   decide(request: DecideRequest): Promise<ApplicationDetail> {

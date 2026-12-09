@@ -3,7 +3,7 @@
  * rejected, strings are trimmed and length-checked, enums are enforced.
  *
  * Rule fields: type ('string' | 'boolean' | 'integer' | 'object'), required, min, max,
- * pattern (RegExp), enumValues (array), trim (default true), lower (boolean),
+ * pattern (RegExp), enumValues (array), multiline (keep line breaks), trim (default true), lower (boolean),
  * flat (must be one of the society's flats; normalised to "A-101"),
  * mobile (normalised from "+91 98765 43210" to "9876543210" before the pattern check).
  */
@@ -58,8 +58,15 @@ function validate_(data, schema) {
       if (typeof value !== 'string') {
         throw new ApiError(400, label + ' is not valid.');
       }
-      if (rule.trim !== false) {
+      if (rule.multiline) {
+        // Keeps line breaks (at most one empty line); other runs of spaces become one.
+        value = value.replace(/\r\n?/g, '\n').replace(/[ \t\f\v]+/g, ' ').replace(/ *\n */g, '\n')
+          .replace(/\n{3,}/g, '\n\n').trim();
+      } else if (rule.trim !== false) {
         value = value.trim().replace(/\s+/g, ' ');
+      }
+      if (value === '' && rule.required) {
+        throw new ApiError(400, label + ' is required.');
       }
       if (rule.lower) {
         value = value.toLowerCase();

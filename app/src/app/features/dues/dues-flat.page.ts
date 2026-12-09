@@ -1,0 +1,201 @@
+import { Component, computed, inject, input, signal } from '@angular/core';
+import { Router, RouterLink } from '@angular/router';
+import {
+  AlertController,
+  IonBackButton,
+  IonButton,
+  IonButtons,
+  IonContent,
+  IonHeader,
+  IonIcon,
+  IonRefresher,
+  IonRefresherContent,
+  IonSelect,
+  IonSelectOption,
+  IonSpinner,
+  IonTitle,
+  IonToolbar,
+  RefresherCustomEvent,
+  ToastController,
+  ViewWillEnter,
+} from '@ionic/angular/standalone';
+
+import { ApiRequestError } from '../../core/api/api.service';
+import { I18nService } from '../../core/i18n/i18n.service';
+import { TranslatePipe } from '../../core/i18n/translate.pipe';
+import { COMMITTEE_ROLES } from '../../core/models/role';
+import { SessionStore } from '../../core/session/session.store';
+import { formatDate } from '../receipt/receipt';
+import { RupeesPipe } from '../../shared/rupees.pipe';
+import { DuesPayment, FlatYear, fyOptions, monthLabel, monthsSummary } from './dues.model';
+import { DuesService } from './dues.service';
+import { RecordDuesComponent } from './record-dues.component';
+
+/**
+ * One flat's maintenance for a year: the 12 months (paid, pending, not yet
+ * due) and its payments with receipts. Residents see their own flat at
+ * /my-dues; the committee opens /dues/flat/:flatNo and can record or void
+ * payments.
+ */
+@Component({
+  selector: 'app-dues-flat',
+  imports: [
+    RouterLink,
+    IonHeader,
+    IonToolbar,
+    IonButtons,
+    IonBackButton,
+    IonTitle,
+    IonContent,
+    IonRefresher,
+    IonRefresherContent,
+    IonSelect,
+    IonSelectOption,
+    IonButton,
+    IonIcon,
+    IonSpinner,
+    RupeesPipe,
+    TranslatePipe,
+    RecordDuesComponent,
+  ],
+  templateUrl: './dues-flat.page.html',
+  styleUrl: './dues-flat.page.scss',
+})
+export class DuesFlatPage implements ViewWillEnter {
+  private readonly dues = inject(DuesService);
+  private readonly i18n = inject(I18nService);
+  private readonly session = inject(SessionStore);
+  private readonly alerts = inject(AlertController);
+  private readonly toasts = inject(ToastController);
+  private readonly router = inject(Router);
+
+  /** Route parameter (committee only; residents always get their own flat). */
+  readonly flatNo = input<string>('');
+  /** Optional query parameter ?fy=2026-27. */
+  readonly fyParam = input<string>('', { alias: 'fy' });
+
+  readonly isCommittee = computed(() => COMMITTEE_ROLES.includes(this.session.role() ?? 'resident'));
+  readonly data = signal<FlatYear | null>(null);
+  readonly fy = signal('');
+  readonly loading = signal(false);
+  readonly error = signal<string | null>(null);
+  readonly recording = signal(false);
+
+  readonly years = computed(() => {
+    const d = this.data();
+    return d ? fyOptions(d.currentFy) : [];
+  });
+  readonly pendingAmount = computed(() => {
+    const d = this.data();
+    return d && d.amounts.monthly ? d.pending.length * d.amounts.monthly : null;
+  });
+  readonly active = computed(() => (this.data()?.payments ?? []).filter((p) => p.status === 'Active'));
+  readonly voided = computed(() => (this.data()?.payments ?? []).filter((p) => p.status === 'Void'));
+
+  ionViewWillEnter(): void {
+    if (!this.fy() && /^\d{4}-\d{2}$/.test(this.fyParam())) this.fy.set(this.fyParam());
+    void this.load();
+  }
+
+  async load(): Promise<void> {
+    this.loading.set(true);
+    this.error.set(null);
+    try {
+      const d = await this.dues.flat(this.fy() || undefined, this.isCommittee() ? this.flatNo() : undefined);
+      this.data.set(d);
+      this.fy.set(d.fy);
+    } catch (err) {
+      this.error.set(err instanceof ApiRequestError ? err.message : this.i18n.t('error.generic'));
+    } finally {
+      this.loading.set(false);
+    }
+  }
+
+  async refresh(event: RefresherCustomEvent): Promise<void> {
+    await this.load();
+    await event.target.complete();
+  }
+
+  changeYear(value: unknown): void {
+    if (typeof value === 'string' && value !== this.fy()) {
+      this.fy.set(value);
+      void this.load();
+    }
+  }
+
+  state(i: number): 'paid' | 'due' | 'later' {
+    const d = this.data()!;
+    if (d.paid.includes(i)) return 'paid';
+    return d.pending.includes(i) ? 'due' : 'later';
+  }
+
+  monthName(key: string, short = false): string {
+    return monthLabel(key, short);
+  }
+
+  summary(p: DuesPayment): string {
+    return monthsSummary(p.months, p.fy, (k, params) => this.i18n.t(k, params));
+  }
+
+  date(iso: string): string {
+    return formatDate(iso);
+  }
+
+  receiptLink(p: DuesPayment): string[] {
+    return ['/dues/receipt', p.paymentId];
+  }
+
+  backHref(): string {
+    return this.isCommittee() ? '/dues' : '/home';
+  }
+
+  async voidPayment(p: DuesPayment): Promise<void> {
+    const alert = await this.alerts.create({
+      header: this.i18n.t('dues.voidTitle', { id: p.paymentId }),
+      message: this.i18n.t('dues.voidHelp'),
+      inputs: [{ name: 'reason', type: 'textarea', placeholder: this.i18n.t('dues.voidReason'), attributes: { maxlength: 300 } }],
+      buttons: [
+        { text: this.i18n.t('common.cancel'), role: 'cancel' },
+        {
+          text: this.i18n.t('dues.voidConfirm'),
+          role: 'destructive',
+          handler: (v: { reason?: string }) => {
+            const reason = (v.reason ?? '').trim();
+            if (!reason) {
+              void this.toast(this.i18n.t('dues.voidReasonRequired'), 'warning');
+              return false;
+            }
+            void this.doVoid(p, reason);
+            return true;
+          },
+        },
+      ],
+    });
+    await alert.present();
+  }
+
+  private async doVoid(p: DuesPayment, reason: string): Promise<void> {
+    try {
+      await this.dues.void(p.paymentId, reason);
+      await this.toast(this.i18n.t('dues.voided', { id: p.paymentId }), 'success');
+      await this.load();
+    } catch (err) {
+      await this.toast(err instanceof ApiRequestError ? err.message : this.i18n.t('error.generic'), 'danger');
+    }
+  }
+
+  async onSaved(p: DuesPayment): Promise<void> {
+    this.recording.set(false);
+    await this.toast(this.i18n.t('dues.recorded', { id: p.paymentId, flat: p.flatNo }), 'success');
+    await this.load();
+  }
+
+  openReceipt(p: DuesPayment): void {
+    void this.router.navigate(this.receiptLink(p));
+  }
+
+  private async toast(message: string, color: string): Promise<void> {
+    const t = await this.toasts.create({ message, color, duration: 3000, position: 'top' });
+    await t.present();
+  }
+}

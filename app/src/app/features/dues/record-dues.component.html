@@ -1,0 +1,137 @@
+<ion-modal [isOpen]="isOpen()" (didDismiss)="closed.emit()">
+  <ng-template>
+    <ion-header>
+      <ion-toolbar>
+        <ion-buttons slot="start">
+          <ion-button (click)="closed.emit()">{{ 'common.cancel' | t }}</ion-button>
+        </ion-buttons>
+        <ion-title>{{ 'dues.record' | t }}</ion-title>
+      </ion-toolbar>
+    </ion-header>
+    <ion-content class="ion-padding">
+      <form [formGroup]="form" (ngSubmit)="save()" class="record" novalidate>
+        <p class="year">{{ 'dues.yearOf' | t: { fy: fy() } }}</p>
+
+        @if (flatNo()) {
+          <p class="fixed-flat"><ion-icon name="business-outline" aria-hidden="true"></ion-icon> {{ flatNo() }}</p>
+        } @else {
+          <app-flat-picker
+            formControlName="flatNo"
+            data-field="dues-flat"
+            [label]="'receipt.flat' | t"
+            [required]="true"
+            [invalid]="submitted() && form.controls.flatNo.invalid"
+          ></app-flat-picker>
+        }
+
+        @if (form.controls.flatNo.value) {
+          @if (loadingFlat()) {
+            <div class="center"><ion-spinner name="crescent"></ion-spinner></div>
+          } @else if (allPaid()) {
+            <p class="ok" role="status">{{ 'dues.allPaid' | t }}</p>
+          } @else {
+            <ion-segment [value]="plan()" (ionChange)="setPlan($event.detail.value)" data-field="dues-plan">
+              <ion-segment-button value="Monthly"><ion-label>{{ 'dues.planName.Monthly' | t }}</ion-label></ion-segment-button>
+              <ion-segment-button value="Yearly" [disabled]="!yearlyAllowed()"><ion-label>{{ 'dues.planName.Yearly' | t }}</ion-label></ion-segment-button>
+            </ion-segment>
+            @if (!yearlyAllowed()) {
+              <ion-note class="hint">{{ 'dues.yearlyNotAllowed' | t }}</ion-note>
+            }
+
+            <div class="months" role="group" [attr.aria-label]="'dues.chooseMonths' | t">
+              @for (m of months(); track m; let i = $index) {
+                @let isPaid = paid().has(i);
+                @let isOn = plan() === 'Yearly' || selected().has(i);
+                <button
+                  type="button"
+                  class="month"
+                  [class.paid]="isPaid"
+                  [class.on]="isOn && !isPaid"
+                  [disabled]="isPaid || plan() === 'Yearly'"
+                  [attr.aria-pressed]="isOn"
+                  [attr.data-month]="m"
+                  (click)="toggle(i)"
+                >
+                  <span>{{ label(m) }}</span>
+                  <small>{{ isPaid ? ('dues.paid' | t) : m.slice(0, 4) }}</small>
+                </button>
+              }
+            </div>
+            @if (submitted() && monthsMissing()) {
+              <p class="error" role="alert">{{ 'dues.chooseMonthsError' | t }}</p>
+            }
+
+            <ion-input
+              type="number"
+              inputmode="numeric"
+              formControlName="amount"
+              data-field="dues-amount"
+              [label]="'dues.amountRs' | t"
+              labelPlacement="stacked"
+              fill="outline"
+              min="1"
+              [errorText]="'dues.amountError' | t"
+            ></ion-input>
+            @if (!amounts().monthly && !amounts().yearly) {
+              <ion-note class="hint">{{ 'dues.noRates' | t }}</ion-note>
+            }
+            <ion-select
+              formControlName="mode"
+              data-field="dues-mode"
+              [label]="'receipt.mode' | t"
+              labelPlacement="stacked"
+              fill="outline"
+              interface="popover"
+              [placeholder]="'dues.choose' | t"
+            >
+              @for (m of modes; track m) {
+                <ion-select-option [value]="m">{{ m }}</ion-select-option>
+              }
+            </ion-select>
+            @if (submitted() && form.controls.mode.invalid) {
+              <p class="error" role="alert">{{ 'dues.modeError' | t }}</p>
+            }
+            <ion-input
+              formControlName="reference"
+              data-field="dues-reference"
+              [label]="'dues.referenceOptional' | t"
+              labelPlacement="stacked"
+              fill="outline"
+              maxlength="100"
+            ></ion-input>
+            <ion-input
+              type="date"
+              formControlName="receivedOn"
+              data-field="dues-date"
+              [label]="'receipt.receivedOn' | t"
+              labelPlacement="stacked"
+              fill="outline"
+              [max]="maxDate"
+            ></ion-input>
+            <ion-textarea
+              formControlName="notes"
+              data-field="dues-notes"
+              [label]="'dues.notesOptional' | t"
+              labelPlacement="stacked"
+              fill="outline"
+              [autoGrow]="true"
+              maxlength="500"
+              [helperText]="'dues.notesHelp' | t"
+            ></ion-textarea>
+          }
+        }
+
+        @if (error()) {
+          <p class="error" role="alert">{{ error() }}</p>
+        }
+        <ion-button type="submit" expand="block" [disabled]="saving() || !form.controls.flatNo.value || allPaid()" data-test="dues-save">
+          @if (saving()) {
+            <ion-spinner name="crescent"></ion-spinner>
+          } @else {
+            {{ 'dues.save' | t }}
+          }
+        </ion-button>
+      </form>
+    </ion-content>
+  </ng-template>
+</ion-modal>

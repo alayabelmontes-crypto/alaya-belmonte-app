@@ -1,0 +1,179 @@
+@let a = app();
+<ion-card class="tracker" data-test="issue-tracker">
+  <ion-card-content>
+    @if (rejected()) {
+      <div class="banner bad" role="status">
+        <ion-icon name="close-circle-outline" aria-hidden="true"></ion-icon>
+        <div>
+          <strong>{{ 'issue.rejectedTitle' | t }}</strong>
+          <p class="pre" data-test="reject-reason">{{ rejectReason() }}</p>
+        </div>
+      </div>
+    } @else {
+      <ol class="stages" [attr.aria-label]="'issue.progress' | t">
+        @for (s of stages; track s; let i = $index) {
+          <li [class.done]="i < stageIndex() || (i === 2 && stageIndex() === 2)" [class.current]="i === stageIndex()">
+            <span class="dot">
+              @if (i < stageIndex() || (i === 2 && stageIndex() === 2)) {
+                <ion-icon name="checkmark-outline" aria-hidden="true"></ion-icon>
+              } @else {
+                {{ i + 1 }}
+              }
+            </span>
+            <span class="label">{{ 'issue.stage.' + s | t }}</span>
+          </li>
+        }
+      </ol>
+      @if (status() === 'Not Resolved') {
+        <p class="hint warn">{{ 'issue.notResolvedHint' | t }}</p>
+      }
+      @if (a.closedAt && status() === 'Resolved') {
+        <p class="hint">{{ (a.daysTaken === '0' ? 'issue.resolvedSameDay' : 'issue.resolvedInDays') | t: { days: a.daysTaken } }}</p>
+      }
+    }
+
+    @if (a.can.issue) {
+      <div class="actions">
+        @if (open()) {
+          <ion-button (click)="openAction('update')" data-test="issue-update">
+            <ion-icon slot="start" name="add-circle-outline" aria-hidden="true"></ion-icon>
+            {{ 'issue.action.update' | t }}
+          </ion-button>
+          <ion-button color="success" (click)="openAction('resolve')" data-test="issue-resolve">
+            <ion-icon slot="start" name="checkmark-circle-outline" aria-hidden="true"></ion-icon>
+            {{ 'issue.action.resolve' | t }}
+          </ion-button>
+          <ion-button color="danger" fill="outline" (click)="openAction('reject')" data-test="issue-reject">
+            <ion-icon slot="start" name="close-circle-outline" aria-hidden="true"></ion-icon>
+            {{ 'issue.action.reject' | t }}
+          </ion-button>
+        } @else {
+          <ion-button fill="outline" (click)="openAction('reopen')" data-test="issue-reopen">
+            <ion-icon slot="start" name="refresh-outline" aria-hidden="true"></ion-icon>
+            {{ 'issue.action.reopen' | t }}
+          </ion-button>
+        }
+      </div>
+    }
+  </ion-card-content>
+</ion-card>
+
+@if (a.can.feedback) {
+  <ion-card class="feedback" data-test="feedback-card">
+    <ion-card-header><ion-card-title>{{ 'issue.feedback.title' | t }}</ion-card-title></ion-card-header>
+    <ion-card-content>
+      <div class="yesno">
+        <ion-button [fill]="solved() === true ? 'solid' : 'outline'" color="success" (click)="chooseSolved(true)" data-test="solved-yes">
+          <ion-icon slot="start" name="happy-outline" aria-hidden="true"></ion-icon>{{ 'issue.feedback.yes' | t }}
+        </ion-button>
+        <ion-button [fill]="solved() === false ? 'solid' : 'outline'" color="danger" (click)="chooseSolved(false)" data-test="solved-no">
+          <ion-icon slot="start" name="sad-outline" aria-hidden="true"></ion-icon>{{ 'issue.feedback.no' | t }}
+        </ion-button>
+      </div>
+      @if (solved() !== null) {
+        @if (solved()) {
+          <p class="hint">{{ 'issue.feedback.rate' | t }}</p>
+          <div class="rate" role="radiogroup" [attr.aria-label]="'issue.feedback.rate' | t">
+            @for (i of [1, 2, 3, 4, 5]; track i) {
+              <button type="button" role="radio" [attr.aria-checked]="rating() === i" [attr.aria-label]="'issue.feedback.stars' | t: { n: i }"
+                [class.on]="i <= rating()" (click)="rating.set(i)" [attr.data-star]="i">
+                <ion-icon [name]="i <= rating() ? 'star' : 'star-outline'" aria-hidden="true"></ion-icon>
+              </button>
+            }
+          </div>
+        }
+        <ion-textarea [(ngModel)]="comment" [label]="(solved() ? 'issue.feedback.commentOptional' : 'issue.feedback.whatsWrong') | t"
+          labelPlacement="stacked" fill="outline" [autoGrow]="true" rows="3" maxlength="1000" [counter]="true" data-field="feedback-comment"></ion-textarea>
+        @if (feedbackError()) {
+          <p class="error" role="alert">{{ feedbackError() }}</p>
+        }
+        <ion-button expand="block" (click)="submitFeedback()" [disabled]="saving()" [color]="solved() ? 'primary' : 'danger'" data-test="send-feedback">
+          @if (saving()) {
+            <ion-spinner name="crescent" slot="start"></ion-spinner>
+          }
+          {{ (solved() ? 'issue.feedback.send' : 'issue.feedback.reopen') | t }}
+        </ion-button>
+      }
+    </ion-card-content>
+  </ion-card>
+}
+
+@if (lastFeedback(); as f) {
+  @if (f.resolved) {
+    <ion-card class="given">
+      <ion-card-content>
+        <div class="given-head">
+          <strong>{{ 'issue.feedback.given' | t }}</strong>
+          <span class="stars" [attr.aria-label]="'issue.feedback.stars' | t: { n: f.rating ?? 0 }">
+            @for (on of stars(f.rating); track $index) {
+              <ion-icon [name]="on ? 'star' : 'star-outline'" aria-hidden="true"></ion-icon>
+            }
+          </span>
+        </div>
+        @if (f.comment) {
+          <p class="pre">{{ f.comment }}</p>
+        }
+      </ion-card-content>
+    </ion-card>
+  }
+}
+
+<ion-card>
+  <ion-card-header><ion-card-title>{{ 'issue.timeline' | t }}</ion-card-title></ion-card-header>
+  <ion-card-content>
+    <ol class="timeline">
+      @for (s of steps(); track $index) {
+        <li [class]="'tone-' + stepTone(s)">
+          <span class="icon"><ion-icon [name]="stepIcon(s)" aria-hidden="true"></ion-icon></span>
+          <div>
+            <div class="what">{{ 'issue.step.' + s.action | t }} <span class="by">· {{ 'role.' + s.role | t }}</span></div>
+            <div class="when">{{ s.ts | date: 'd MMM y, h:mm a' }}</div>
+            @if (s.note) {
+              <p class="pre">{{ s.note }}</p>
+            }
+          </div>
+        </li>
+      }
+      <li class="tone-start">
+        <span class="icon"><ion-icon name="alert-circle-outline" aria-hidden="true"></ion-icon></span>
+        <div>
+          <div class="what">{{ 'issue.step.reported' | t }}</div>
+          <div class="when">{{ a.createdAt | date: 'd MMM y, h:mm a' }}</div>
+        </div>
+      </li>
+    </ol>
+  </ion-card-content>
+</ion-card>
+
+<ion-modal [isOpen]="!!action()" (didDismiss)="action.set(null)">
+  <ng-template>
+    <ion-header>
+      <ion-toolbar>
+        <ion-title>{{ 'issue.dialog.' + action() | t: { appNo: a.appNo } }}</ion-title>
+        <ion-buttons slot="end">
+          <ion-button (click)="action.set(null)" [attr.aria-label]="'common.close' | t">
+            <ion-icon slot="icon-only" name="close-outline" aria-hidden="true"></ion-icon>
+          </ion-button>
+        </ion-buttons>
+      </ion-toolbar>
+    </ion-header>
+    <ion-content class="ion-padding">
+      <div class="dialog">
+        <p class="hint">{{ 'issue.dialogHelp.' + action() | t }}</p>
+        <ion-textarea [(ngModel)]="note" (ionInput)="noteError.set(false)" [label]="'issue.noteLabel.' + action() | t"
+          labelPlacement="stacked" fill="outline" [autoGrow]="true" rows="4" maxlength="1000" [counter]="true" data-field="issue-note"></ion-textarea>
+        @if (noteError()) {
+          <p class="error" role="alert">{{ 'issue.noteRequired' | t }}</p>
+        }
+        <p class="hint">{{ 'issue.residentSees' | t }}</p>
+        <ion-button expand="block" (click)="submitAction()" [disabled]="saving()"
+          [color]="action() === 'reject' ? 'danger' : action() === 'resolve' ? 'success' : 'primary'" data-test="issue-confirm">
+          @if (saving()) {
+            <ion-spinner name="crescent" slot="start"></ion-spinner>
+          }
+          {{ 'issue.action.' + action() | t }}
+        </ion-button>
+      </div>
+    </ion-content>
+  </ng-template>
+</ion-modal>

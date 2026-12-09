@@ -101,11 +101,8 @@
           <ion-card-content><p class="pre">{{ a.remarks }}</p></ion-card-content>
         </ion-card>
       }
-      @if (a.feedback) {
-        <ion-card class="remarks">
-          <ion-card-header><ion-card-title>{{ 'detail.feedback' | t }}</ion-card-title></ion-card-header>
-          <ion-card-content><p class="pre">{{ a.feedback }}</p></ion-card-content>
-        </ion-card>
+      @if (isIssue()) {
+        <app-issue-panel [app]="a" (changed)="setApp($event)"></app-issue-panel>
       }
 
       @if (a.supervisorRemarks) {

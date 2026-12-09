@@ -3,7 +3,7 @@ export type PaymentStatus = 'Pending' | 'Verified' | 'Rejected' | 'Not Required'
 
 export const DECISIONS: readonly Decision[] = ['Pending', 'Approved', 'Rejected'];
 export const PAYMENT_STATUSES: readonly PaymentStatus[] = ['Pending', 'Verified', 'Rejected', 'Not Required'];
-export const LIST_STATUSES = ['Pending', 'Approved', 'Rejected', 'In Progress', 'Resolved', 'Not Resolved'] as const;
+export const LIST_STATUSES = ['Pending', 'Approved', 'Rejected', 'Open', 'In Progress', 'Resolved', 'Not Resolved'] as const;
 
 export interface ApplicationSummary {
   appNo: string;
@@ -43,7 +43,10 @@ export interface ApplicationDetail extends ApplicationSummary {
   applicant: { name: string; email: string; mobile: string; flatNo: string };
   fields: Record<string, string>;
   remarks: string;
-  feedback: string;
+  /** Complaint timeline (committee steps and resident replies). */
+  steps?: IssueStep[];
+  /** Resident feedback after each resolution. */
+  feedbacks?: IssueFeedback[];
   supervisorRemarks?: string;
   closedAt: string;
   daysTaken: string;
@@ -59,7 +62,26 @@ export interface ApplicationDetail extends ApplicationSummary {
   decidedByRole?: string;
   /** Lift permit (approved lift applications). */
   permit?: Permit | null;
-  can: { chairman: boolean; secretary: boolean; payment: boolean; remarks: boolean };
+  can: { chairman: boolean; secretary: boolean; payment: boolean; remarks: boolean; issue?: boolean; feedback?: boolean };
+}
+
+export type IssueAction = 'update' | 'resolve' | 'reject' | 'reopen';
+
+export interface IssueStep {
+  ts: string;
+  role: string;
+  /** update | resolve | reject | reopen (committee), feedback | notResolved (resident). */
+  action: string;
+  status: string;
+  note: string;
+}
+
+export interface IssueFeedback {
+  round: number;
+  resolved: boolean;
+  rating: number | null;
+  comment: string;
+  at: string;
 }
 
 export const PAYMENT_MODES = ['Cash', 'UPI', 'Cheque', 'Bank transfer'] as const;

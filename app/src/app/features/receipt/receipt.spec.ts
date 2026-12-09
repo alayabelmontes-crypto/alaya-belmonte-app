@@ -13,7 +13,6 @@ function app(patch: Partial<ApplicationDetail>): ApplicationDetail {
     applicant: { name: 'Ravi Shah', email: 'ravi@example.invalid', mobile: '9876543210', flatNo: 'B-1203' },
     fields: { direction: 'In', shiftingDate: '2026-12-12', timeSlot: '09:00-12:00', items: 'Sofa' },
     remarks: '',
-    feedback: '',
     closedAt: '',
     daysTaken: '',
     history: [],
@@ -50,7 +49,7 @@ describe('receipt', () => {
     ]);
     expect(r.payment[0]).toEqual({ label: 'receipt.amountReceived(label=Lift deposit)', value: '₹3,000' });
     expect(r.payment.map((l) => l.value)).toContain('4321');
-    expect(r.approvedBy).toBe('role.secretary');
+    expect(r.approvedBy).toBe('receipt.by(role=role.secretary)');
     expect(r.qrText).toBe('https://society.example/scan?code=ABP1.AB-00007.sig');
     expect(r.note).toBe('receipt.liftNote');
     expect(r.fileName).toBe('AB-00007-receipt.pdf');

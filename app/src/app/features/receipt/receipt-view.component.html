@@ -1,0 +1,78 @@
+<div class="actions no-print">
+  <ion-button (click)="download()" [disabled]="downloading()" data-test="download">
+    @if (downloading()) {
+      <ion-spinner name="crescent" slot="start"></ion-spinner>
+    } @else {
+      <ion-icon slot="start" name="download-outline" aria-hidden="true"></ion-icon>
+    }
+    {{ 'receipt.download' | t }}
+  </ion-button>
+  <ion-button fill="outline" (click)="print()">
+    <ion-icon slot="start" name="print-outline" aria-hidden="true"></ion-icon>
+    {{ 'receipt.print' | t }}
+  </ion-button>
+</div>
+
+<article class="receipt print-area" [class.void]="receipt().void" aria-labelledby="receipt-title">
+  <header class="band">
+    <div>
+      <div class="society">{{ receipt().society }}</div>
+      <div class="type">{{ receipt().typeLabel }}</div>
+    </div>
+    <div class="no">
+      <div>{{ receipt().appNo }}</div>
+      <div class="stamp">{{ receipt().stamp }}</div>
+    </div>
+  </header>
+
+  <div class="body">
+    <div class="top" [class.with-qr]="!!receipt().qrText">
+      <div>
+        <h1 id="receipt-title">{{ receipt().title }}</h1>
+        @if (receipt().approvedOn || receipt().approvedBy) {
+          <p class="meta">
+            {{ receipt().dateLabel }} {{ receipt().approvedOn }}
+            @if (receipt().approvedBy) {
+              · {{ receipt().approvedBy }}
+            }
+          </p>
+        }
+      </div>
+      @if (receipt().qrText) {
+        <figure class="qr">
+          @if (qrDataUrl(); as qr) {
+            <img [src]="qr" width="168" height="168" [alt]="'receipt.qrAlt' | t" />
+          } @else {
+            <div class="qr-wait"><ion-spinner name="crescent"></ion-spinner></div>
+          }
+          <figcaption>{{ 'receipt.qrCaption' | t }}</figcaption>
+        </figure>
+      }
+    </div>
+
+    <h2>{{ 'receipt.details' | t }}</h2>
+    <dl>
+      @for (line of receipt().details; track line.label) {
+        <dt>{{ line.label }}</dt>
+        <dd>{{ line.value }}</dd>
+      }
+    </dl>
+
+    @if (receipt().payment.length) {
+      <h2>{{ 'receipt.paymentReceived' | t }}</h2>
+      <dl>
+        @for (line of receipt().payment; track line.label) {
+          <dt>{{ line.label }}</dt>
+          <dd>{{ line.value }}</dd>
+        }
+      </dl>
+    }
+
+    @if (receipt().remarks) {
+      <h2>{{ 'detail.remarks' | t }}</h2>
+      <p class="pre">{{ receipt().remarks }}</p>
+    }
+
+    <p class="note">{{ receipt().note }}</p>
+  </div>
+</article>

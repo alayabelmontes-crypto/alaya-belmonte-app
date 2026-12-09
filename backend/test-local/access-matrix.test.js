@@ -31,6 +31,13 @@ const MATRIX = {
   supervisorList:        [D,       D,       D,        A,         D,       A,     D,      D],
   updateSticker:         [D,       D,       D,        A,         D,       A,     D,      D],
   verifyPermit:          [D,       D,       D,        D,         A,       A,     D,      D],
+  issueUpdate:           [D,       A,       A,        D,         D,       A,     D,      D],
+  issueFeedback:         [A,       D,       D,        D,         D,       D,     D,      D],
+  duesOverview:          [D,       A,       A,        D,         D,       A,     D,      D],
+  duesFlat:              [A,       A,       A,        D,         D,       A,     D,      D],
+  duesPayment:           [A,       A,       A,        D,         D,       A,     D,      D],
+  recordDues:            [D,       A,       A,        D,         D,       A,     D,      D],
+  voidDues:              [D,       A,       A,        D,         D,       A,     D,      D],
 };
 const SUBJECTS = ['resident', 'chairman', 'secretary', 'supervisor', 'security', 'admin', 'pending', 'blocked'];
 
@@ -47,6 +54,13 @@ function sampleData(action, env, ctx = {}) {
     case 'downloadFile': return { token: ctx.fileToken || 'not.valid' };
     case 'supervisorList': return {};
     case 'verifyPermit': return { code: 'AB-00001' };
+    case 'issueUpdate': return { appNo: ctx.appNo, action: 'update', note: 'Plumber called' };
+    case 'issueFeedback': return { appNo: ctx.appNo, resolved: true, rating: 5 };
+    case 'duesOverview': return {};
+    case 'duesFlat': return { flatNo: 'A-101' };
+    case 'duesPayment': return { paymentId: ctx.paymentId };
+    case 'recordDues': return { fy: env.ctx.currentFy_(), flatNo: 'B-101', plan: 'Yearly', amount: 12000, mode: 'Cash' };
+    case 'voidDues': return { paymentId: ctx.paymentId, reason: 'Entered twice' };
     case 'updateSticker': return { appNo: ctx.appNo, stickerStatus: 'Issued', remarks: 'Given at gate' };
     case 'registerProfile': return { name: 'Some Person', mobile: '9876543210', flatNo: 'A-101' };
     case 'switchTestRole': return { role: 'resident' };
@@ -79,6 +93,19 @@ for (const action of Object.keys(MATRIX)) {
       // everyone else gets another resident's application.
       const owner = subject === 'resident' ? token : login(env, 'target@example.invalid').token;
       const extra = {};
+      if (['issueUpdate', 'issueFeedback'].includes(action)) {
+        const sub = submit(env, owner, 'issue');
+        extra.appNo = sub.data.appNo;
+        if (action === 'issueFeedback') {
+          assert.equal(call(env, 'issueUpdate', { appNo: extra.appNo, action: 'resolve', note: 'Fixed' }, adminToken).ok, true);
+        }
+      }
+      if (['duesPayment', 'voidDues'].includes(action)) {
+        const months = env.ctx.fyMonths_(env.ctx.currentFy_());
+        const rec = call(env, 'recordDues', { fy: env.ctx.currentFy_(), flatNo: 'A-101', plan: 'Monthly', months: months[0], amount: 1000, mode: 'UPI' }, adminToken);
+        assert.equal(rec.ok, true, JSON.stringify(rec));
+        extra.paymentId = rec.data.paymentId;
+      }
       if (['getApplication', 'decide', 'getFileToken', 'downloadFile', 'updateSticker'].includes(action)) {
         const sub = submit(env, owner, 'vehicleSticker');
         assert.equal(sub.ok, true, JSON.stringify(sub));

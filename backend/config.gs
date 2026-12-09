@@ -37,7 +37,9 @@ var CONFIG = {
   /** Link used in emails when the appUrl setting is empty. Public by design. */
   APP_URL: 'https://alaya-belmonte-app.alayabelmontes.workers.dev',
   /** Next application number (AB-00001, ...). Kept in Script Properties, changed only under the lock. */
-  APP_COUNTER_PROP: 'NEXT_APP_NO'
+  APP_COUNTER_PROP: 'NEXT_APP_NO',
+  /** Next maintenance receipt number (MD-00001, ...). */
+  DUES_COUNTER_PROP: 'NEXT_DUES_NO'
 };
 
 /**
@@ -61,6 +63,11 @@ var SHEETS = {
     'file_id', 'app_no', 'drive_file_id', 'mime_type', 'size_bytes', 'sha256',
     'enc_original_name', 'uploaded_by_idx', 'created_at', 'deleted', 'key_version'
   ],
+  /** Society maintenance payments: one row per payment (monthly months or a full year). */
+  Dues: [
+    'payment_id', 'fy', 'flat_no', 'plan', 'months', 'amount', 'status', 'received_on', 'created_at',
+    'enc_details', 'key_version', 'row_mac'
+  ],
   Permits: ['permit_no', 'valid_date', 'time_slot', 'status', 'signature', 'created_at'],
   AuditLog: ['ts', 'actor_idx', 'role', 'action', 'app_no', 'result', 'enc_details', 'key_version'],
   Settings: ['key', 'value', 'updated_at']
@@ -79,6 +86,9 @@ var DEFAULT_SETTINGS = {
    * documents). 'false': emails only say the number and status.
    */
   detailedEmails: 'true',
+  /** Society maintenance, in rupees, used to suggest the amount when recording a payment. '0' = not set. */
+  maintenanceMonthly: '0',
+  maintenanceYearly: '0',
   photoRetentionDays: '365',
   maxUploadMb: '2',
   appUrl: ''
