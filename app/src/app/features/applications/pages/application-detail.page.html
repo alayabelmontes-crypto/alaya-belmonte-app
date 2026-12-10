@@ -23,18 +23,19 @@
       <section class="summary">
         <h1>{{ typeLabel() }}</h1>
         <p class="meta">{{ a.appNo }} · {{ 'detail.submitted' | t }} {{ a.createdAt | date: 'd MMM y, h:mm a' }}</p>
+        <!-- One status while waiting; the other chips only once they say something new. -->
         <div class="chips">
           <app-status-chip [status]="status()"></app-status-chip>
-          @if (a.chairmanDecision && (a.chairmanDecision !== 'Pending' || a.finalStatus === 'Pending')) {
+          @if (a.finalStatus === 'Pending' && a.chairmanDecision && a.chairmanDecision !== 'Pending') {
             <app-status-chip [status]="a.chairmanDecision" prefix="role.chairman" [outline]="true"></app-status-chip>
           }
-          @if (a.secretaryDecision && (a.secretaryDecision !== 'Pending' || a.finalStatus === 'Pending')) {
+          @if (a.finalStatus === 'Pending' && a.secretaryDecision && a.secretaryDecision !== 'Pending') {
             <app-status-chip [status]="a.secretaryDecision" prefix="role.secretary" [outline]="true"></app-status-chip>
           }
-          @if (a.paymentStatus && a.paymentStatus !== 'Not Required') {
+          @if (a.paymentStatus && a.paymentStatus !== 'Not Required' && a.paymentStatus !== 'Pending') {
             <app-status-chip [status]="a.paymentStatus" prefix="detail.payment" [outline]="true"></app-status-chip>
           }
-          @if (a.stickerStatus) {
+          @if (a.stickerStatus && a.stickerStatus !== 'Pending') {
             <app-status-chip [status]="a.stickerStatus" prefix="detail.sticker" [outline]="true"></app-status-chip>
           }
           @if (a.permitStatus && a.permitStatus !== 'None') {
