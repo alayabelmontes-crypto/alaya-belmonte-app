@@ -8,7 +8,7 @@
     "watch": "ng build --watch --configuration development",
     "test": "ng test",
     "test:ci": "ng test --watch=false --browsers=ChromeHeadlessCI",
-    "build:prod": "ng build --configuration production"
+    "build:prod": "node scripts/build-info.js && ng build --configuration production"
   },
   "prettier": {
     "printWidth": 100,

@@ -52,6 +52,19 @@
               </a>
             }
           }
+          @if (myLatestPaid(); as p) {
+            <div class="receipt-strip" data-test="home-receipt">
+              <span class="rs-icon" aria-hidden="true"><ion-icon name="checkmark-circle-outline"></ion-icon></span>
+              <span class="rs-text">
+                <small>{{ 'home.latestReceipt' | t }}</small>
+                <strong>{{ p.amount | rupees }} · {{ monthsText(p.months) }}</strong>
+              </span>
+              <ion-button size="small" fill="outline" (click)="receipts.download(p)" [disabled]="!!receipts.busy()" data-test="home-receipt-download">
+                <ion-icon slot="start" name="download-outline" aria-hidden="true"></ion-icon>
+                {{ 'receipt.downloadShort' | t }}
+              </ion-button>
+            </div>
+          }
           <div class="dues-actions" [class.single]="!myDues()?.upi">
             @if (myDues()?.upi) {
               <ion-button routerLink="/my-dues" [queryParams]="{ pay: 'now' }" data-test="home-pay">

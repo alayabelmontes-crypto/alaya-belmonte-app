@@ -9,8 +9,9 @@ import { StatusChipComponent } from '../../features/applications/components/stat
 import { APPLICATION_TYPES, formType } from '../../features/applications/form-config';
 import { StickersService } from '../../features/stickers/stickers.service';
 import { DuesService } from '../../features/dues/dues.service';
+import { ReceiptDownloadService } from '../../features/dues/receipt-download.service';
 import { PayProgressComponent, PayStatusPillComponent } from '../../features/dues/payment-status.component';
-import { FlatYear, OCCUPANCIES, Occupancy, rateFor } from '../../features/dues/dues.model';
+import { FlatYear, OCCUPANCIES, Occupancy, monthLabel, rateFor } from '../../features/dues/dues.model';
 import { AuthService } from '../../core/auth/auth.service';
 import { RupeesPipe } from '../../shared/rupees.pipe';
 import { formatRupees } from '../../features/receipt/receipt';
@@ -66,6 +67,13 @@ export class HomePage implements ViewWillEnter {
   /** Resident: own flat's maintenance this year. */
   readonly myDues = signal<FlatYear | null>(null);
   /** Payments this resident reported that the committee has not checked yet. */
+  /** The resident's most recent approved payment, for a one-tap receipt download. */
+  readonly myLatestPaid = computed(() =>
+    (this.myDues()?.payments ?? [])
+      .filter((p) => p.status === 'Active')
+      .sort((a, b) => (b.receivedOn + b.createdAt).localeCompare(a.receivedOn + a.createdAt))[0] ?? null,
+  );
+  readonly receipts = inject(ReceiptDownloadService);
   readonly myWaiting = computed(() => (this.myDues()?.payments ?? []).filter((p) => p.status === 'Pending'));
   /** Due months not paid and not being checked by the committee. */
   readonly myOwed = computed(() => {
@@ -185,5 +193,12 @@ export class HomePage implements ViewWillEnter {
 
   status(a: ApplicationSummary): string {
     return mainStatus(a);
+  }
+
+  monthsText(keys: string[]): string {
+    if (keys.length > 2) {
+      return `${monthLabel(keys[0], true)} – ${monthLabel(keys[keys.length - 1], true)}`;
+    }
+    return keys.map((k) => monthLabel(k, true)).join(', ');
   }
 }

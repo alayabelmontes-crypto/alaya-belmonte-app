@@ -113,6 +113,9 @@
         <ion-icon slot="start" name="log-out-outline" aria-hidden="true"></ion-icon>
         {{ 'account.signOut' | t }}
       </ion-button>
+      <p class="version" data-test="app-version" style="margin: 14px 0 0; text-align: center; font-size: 0.78rem; color: var(--ion-color-medium-shade)">
+        {{ 'account.version' | t: { commit: build.commit } }}{{ build.builtAt ? ' · ' + ('account.builtAt' | t: { date: builtAt() }) : '' }}
+      </p>
     </div>
   </main>
 </ion-content>

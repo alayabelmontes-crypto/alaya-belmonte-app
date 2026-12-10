@@ -214,8 +214,16 @@
               }
             </button>
             <div class="actions">
+              <ion-button size="small" class="dl" (click)="receipts.download(p)" [disabled]="!!receipts.busy()" data-test="receipt-download">
+                @if (receipts.busy() === p.paymentId) {
+                  <ion-spinner slot="start" name="crescent"></ion-spinner>
+                } @else {
+                  <ion-icon slot="start" name="download-outline" aria-hidden="true"></ion-icon>
+                }
+                {{ 'receipt.downloadShort' | t }}
+              </ion-button>
               <ion-button fill="clear" size="small" [routerLink]="receiptLink(p)">
-                <ion-icon slot="start" name="receipt-outline" aria-hidden="true"></ion-icon>{{ 'dues.receipt' | t }}
+                <ion-icon slot="start" name="receipt-outline" aria-hidden="true"></ion-icon>{{ 'receipt.view' | t }}
               </ion-button>
               @if (p.proofFileId) {
                 <ion-button fill="clear" size="small" (click)="viewProof(p)">

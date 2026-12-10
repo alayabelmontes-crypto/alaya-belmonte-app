@@ -24,6 +24,7 @@ import {
 import { ApiRequestError } from '../../core/api/api.service';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { TranslatePipe } from '../../core/i18n/translate.pipe';
+import { ReceiptDownloadService } from './receipt-download.service';
 import { PayProgressComponent, PayStatusPillComponent } from './payment-status.component';
 import { IntegrityNoticeComponent } from '../../shared/integrity-notice.component';
 import { COMMITTEE_ROLES } from '../../core/models/role';
@@ -76,6 +77,7 @@ export class DuesFlatPage implements ViewWillEnter {
   private readonly alerts = inject(AlertController);
   private readonly toasts = inject(ToastController);
   private readonly router = inject(Router);
+  readonly receipts = inject(ReceiptDownloadService);
   private readonly modals = inject(ModalController);
 
   /** Route parameter (committee only; residents always get their own flat). */

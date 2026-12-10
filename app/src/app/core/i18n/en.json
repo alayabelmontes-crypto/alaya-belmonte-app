@@ -972,5 +972,11 @@
   "payStatus.step.sent": "Submitted",
   "payStatus.step.check": "Checked by committee",
   "payStatus.step.notAccepted": "Not accepted",
-  "payStatus.step.receipt": "Receipt ready"
+  "payStatus.step.receipt": "Receipt ready",
+  "account.version": "App version {commit}",
+  "account.builtAt": "updated {date}",
+  "receipt.downloadShort": "Download receipt",
+  "receipt.view": "View",
+  "receipt.downloaded": "Receipt saved: {file}",
+  "home.latestReceipt": "Latest receipt"
 }

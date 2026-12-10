@@ -1,5 +1,6 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
+import { BUILD_INFO } from '../../../environments/build-info';
 import {
   IonButton,
   IonContent,
@@ -50,6 +51,10 @@ export class AccountPage {
   private readonly google = inject(GoogleSignInService);
 
   readonly user = this.session.user;
+  /** Which build is running: shown at the bottom, to check an update arrived. */
+  readonly build = BUILD_INFO;
+  readonly builtAt = () =>
+    new Date(this.build.builtAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
   readonly language = this.i18n.language;
   readonly languages = LANGUAGES;
   readonly roles = ROLES;
