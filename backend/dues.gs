@@ -18,7 +18,8 @@
  *  - A resident reports a payment (cash or cheque at the office, a bank
  *    transfer, or UPI) with the reference and/or a photo or screenshot of
  *    the proof: status Pending until the
- *    chairman or secretary approves it (Active) or rejects it (Rejected).
+ *    chairman, secretary or admin approves it (Active) or rejects it
+ *    (Rejected), optionally adding a file (bank statement, cash receipt).
  *    Nobody approves their own payment.
  * Residents see their own flat and download the receipt of Active payments.
  *
@@ -38,8 +39,8 @@ var DUES_REVIEW_DECISIONS = ['Approve', 'Reject'];
 var RESIDENT_PAY_MODES = ['UPI', 'Bank transfer', 'Cash', 'Cheque'];
 /** A UPI ID (virtual payment address): name@handle. */
 var UPI_ID_PATTERN = /^[A-Za-z0-9._-]{2,64}@[A-Za-z][A-Za-z0-9]{1,31}$/;
-/** Roles that review and record payments (no admin: the society asked for these two only). */
-var DUES_REVIEW_ROLES = ['chairman', 'secretary'];
+/** Roles that review, record and void payments and set the maintenance rules. */
+var DUES_REVIEW_ROLES = ['chairman', 'secretary', 'admin'];
 var FY_PATTERN = /^20[0-9]{2}-[0-9]{2}$/;
 var DUES_ID_PATTERN = /^MD-[0-9]{5,}$/;
 var MONTH_KEY_PATTERN_ = /^20[0-9]{2}-(0[1-9]|1[0-2])$/;
@@ -197,6 +198,7 @@ function duesPaymentView_(r, withDetails) {
     view.lateFee = Number(d.lateFee) || 0;
     view.lateFeeCalculated = d.lateFeeCalculated === undefined ? view.lateFee : Number(d.lateFeeCalculated) || 0;
     view.lateDays = d.lateDays || [];
+    view.officeFileId = d.officeFileId || '';
   }
   return view;
 }
@@ -474,6 +476,7 @@ function recordDues_(data, ctx) {
     throw new ApiError(409, "This flat's payment records failed an integrity check. Please ask the admin.");
   }
   assertMonthsFree_(existing.rows, months, data.plan, fy);
+  var office = officeFile_(data.fileId, ctx);
   // The office enters the late fee it collected (it may waive it); what the rules said is kept next to it.
   var late = lateFeeFor_(fy, data.plan, months, receivedOn);
   var lateFee = data.lateFee || 0;
@@ -499,11 +502,15 @@ function recordDues_(data, ctx) {
       lateFee: lateFee,
       lateFeeCalculated: late.total,
       lateDays: lateDaysText_(late),
+      officeFileId: office ? office.id : '',
       recordedByRole: ctx.role,
       recordedByIdx: ctx.idx
     })
   };
   var saved = writeRow_('Dues', row);
+  if (office) {
+    attachFiles_([office], row.payment_id);
+  }
   audit_(ctx, 'dues_record', '', 'ok', { paymentId: row.payment_id, fy: fy, flatNo: data.flatNo, plan: data.plan, months: months.length, amount: data.amount, lateFee: lateFee, lateFeeCalculated: late.total });
   var view = duesPaymentView_(saved, true);
   mailDuesReceipt_(view);
@@ -642,6 +649,23 @@ function setOccupancy_(data, ctx) {
   return { occupancy: p.occupancy };
 }
 
+/** The office's optional file for a payment (bank statement, cash book page). data as uploadDuesProof. */
+function uploadDuesOfficeFile_(data, ctx) {
+  return stageUpload_(data, ctx, MIME_BY_KIND_.image.concat(MIME_BY_KIND_.pdf), 'dues', 'office');
+}
+
+/** Checks a file the office staged for a payment and returns it (null when none). */
+function officeFile_(fileId, ctx) {
+  if (!fileId) {
+    return null;
+  }
+  var file = findFile_(fileId);
+  if (!file || file.deleted || file.row.app_no || file.row.uploaded_by_idx !== ctx.idx || file.meta.type !== 'dues' || file.meta.field !== 'office') {
+    throw new ApiError(400, 'The file was not found. Please add it again.');
+  }
+  return file;
+}
+
 /** Stages a payment screenshot (photo or PDF) for submitDues. data { mimeType, fileName?, dataBase64 }. */
 function uploadDuesProof_(data, ctx) {
   return stageUpload_(data, ctx, MIME_BY_KIND_.image.concat(MIME_BY_KIND_.pdf), 'dues', 'proof');
@@ -759,6 +783,7 @@ function reviewDues_(data, ctx) {
   if (d.submittedByIdx === ctx.idx) {
     throw new ApiError(403, 'Another committee member must confirm your own payment.');
   }
+  var office = officeFile_(data.fileId, ctx);
   if (data.decision === 'Approve') {
     var others = duesRows_(r.fy, r.flat_no).rows.filter(function (o) { return o.payment_id !== r.payment_id; });
     var taken = takenMonthsOf_(others);
@@ -778,9 +803,15 @@ function reviewDues_(data, ctx) {
   d.reviewedByRole = ctx.role;
   d.reviewedByIdx = ctx.idx;
   d.reviewedAt = nowIso_();
+  if (office) {
+    d.officeFileId = office.id;
+  }
   r.enc_details = encryptJson(d);
   r.key_version = '';
   var saved = writeRow_('Dues', r);
+  if (office) {
+    attachFiles_([office], r.payment_id);
+  }
   audit_(ctx, 'dues_review', '', 'ok', { paymentId: r.payment_id, decision: data.decision, flatNo: r.flat_no, amount: Number(r.amount) });
   var view = duesPaymentView_(saved, true);
   if (r.status === 'Active') {

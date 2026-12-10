@@ -323,6 +323,13 @@ export class DuesFlatPage implements ViewWillEnter {
     await this.load();
   }
 
+  /** The file the office added when approving or recording. */
+  async viewOfficeFile(p: DuesPayment): Promise<void> {
+    if (!p.officeFileId) return;
+    const modal = await this.modals.create({ component: FileViewerComponent, componentProps: { fileId: p.officeFileId } });
+    await modal.present();
+  }
+
   async viewProof(p: DuesPayment): Promise<void> {
     const modal = await this.modals.create({ component: FileViewerComponent, componentProps: { fileId: p.proofFileId } });
     await modal.present();

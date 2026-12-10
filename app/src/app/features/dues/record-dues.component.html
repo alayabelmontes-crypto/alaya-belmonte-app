@@ -151,6 +151,7 @@
               maxlength="500"
               [helperText]="'dues.notesHelp' | t"
             ></ion-textarea>
+            <app-office-file-picker [(file)]="officeFile" [disabled]="saving()" field="dues-office-file" />
           }
         }
 

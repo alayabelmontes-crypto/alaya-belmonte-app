@@ -77,8 +77,8 @@ export interface LateFee {
 
 export type DuesStatus = 'Active' | 'Void' | 'Pending' | 'Rejected';
 
-/** Who records, voids and approves payments (the society chose these two; not the admin). */
-export const DUES_RECORD_ROLES: readonly Role[] = ['chairman', 'secretary'];
+/** Who records, voids and approves payments. */
+export const DUES_RECORD_ROLES: readonly Role[] = ['chairman', 'secretary', 'admin'];
 
 export interface FlatDues {
   flatNo: string;
@@ -124,6 +124,8 @@ export interface DuesPayment {
   reviewedByRole: string;
   reviewedAt: string;
   rejectReason: string;
+  /** File the office added when approving or recording ('' = none). */
+  officeFileId?: string;
   /** Late fee included in amount (0 = none). */
   lateFee?: number;
   /** What the rules said (the office may have waived part of it). */
@@ -196,6 +198,8 @@ export interface RecordDuesRequest {
   occupancy?: Occupancy;
   /** Late fee collected (included in amount). */
   lateFee?: number;
+  /** Optional office file staged with uploadOfficeFile. */
+  fileId?: string;
 }
 
 export function rateFor(amounts: DuesAmounts, occupancy: Occupancy | ''): DuesRate {

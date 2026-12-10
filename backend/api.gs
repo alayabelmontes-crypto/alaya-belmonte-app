@@ -344,7 +344,8 @@ function actionTable_() {
         receivedOn: dateRule,
         notes: { type: 'string', max: 300, multiline: true, label: 'Notes' },
         occupancy: { type: 'string', enumValues: OCCUPANCIES, label: 'Owner or tenant' },
-        lateFee: { type: 'integer', min: 0, max: 10000000, label: 'Late fee' }
+        lateFee: { type: 'integer', min: 0, max: 10000000, label: 'Late fee' },
+        fileId: { type: 'string', pattern: FILE_ID_PATTERN, label: 'File' }
       },
       handler: recordDues_
     },
@@ -369,7 +370,8 @@ function actionTable_() {
       schema: {
         paymentId: { type: 'string', required: true, pattern: DUES_ID_PATTERN, max: 20, upper: true, label: 'Receipt number' },
         decision: { type: 'string', required: true, enumValues: DUES_REVIEW_DECISIONS, label: 'Decision' },
-        reason: { type: 'string', max: 300, label: 'Reason' }
+        reason: { type: 'string', max: 300, label: 'Reason' },
+        fileId: { type: 'string', pattern: FILE_ID_PATTERN, label: 'File' }
       },
       handler: reviewDues_
     },
@@ -388,6 +390,16 @@ function actionTable_() {
         dataBase64: { type: 'string', required: true, max: 3 * 1024 * 1024, trim: false, pattern: /^[A-Za-z0-9+\/]+={0,2}$/ }
       },
       handler: uploadDuesProof_
+    },
+    uploadDuesOfficeFile: {
+      roles: DUES_REVIEW_ROLES,
+      rate: 'upload',
+      schema: {
+        mimeType: { type: 'string', required: true, enumValues: ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'] },
+        fileName: { type: 'string', max: 120 },
+        dataBase64: { type: 'string', required: true, max: 3 * 1024 * 1024, trim: false, pattern: /^[A-Za-z0-9+\/]+={0,2}$/ }
+      },
+      handler: uploadDuesOfficeFile_
     },
     submitDues: {
       roles: ['resident'],

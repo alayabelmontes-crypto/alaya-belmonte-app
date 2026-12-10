@@ -6,7 +6,7 @@
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { setupBackend, call, login, makeUser, auditRows, sheetRows } = require('./helpers');
+const { setupBackend, call, login, makeUser, auditRows, sheetRows, SAMPLE_FILES } = require('./helpers');
 
 function world() {
   const env = setupBackend({ owner: 'admin@example.invalid' });
@@ -59,10 +59,9 @@ test('chairman and secretary set the last dates and late fees; residents cannot;
     monthlyDueDay: 10, yearlyDueDate: '04-30', monthlyLateFee: 50, yearlyLateFee: 50, lateFeeFrom: '',
   });
   assert.equal(got.canEdit, true);
-  assert.equal(call(env, 'duesSettings', {}, admin).data.canEdit, false, 'the admin only sees them here');
+  assert.equal(call(env, 'duesSettings', {}, admin).data.canEdit, true, 'the admin may change them too');
   assert.equal(call(env, 'duesSettings', {}, resident).error.code, 403);
   assert.equal(call(env, 'updateDuesSettings', { settings: { monthlyLateFee: 10 } }, resident).error.code, 403);
-  assert.equal(call(env, 'updateDuesSettings', { settings: { monthlyLateFee: 10 } }, admin).error.code, 403);
 
   const saved = call(env, 'updateDuesSettings', {
     settings: { monthlyDueDay: 5, yearlyDueDate: '05-15', monthlyLateFee: 25, yearlyLateFee: 200, lateFeeFrom: '2026-04', ownerMonthly: 3200 },
@@ -178,4 +177,33 @@ test('home summary: the committee figures in one call; the year cache is cleared
 
   assert.equal(call(env, 'setOccupancy', { occupancy: 'Tenant' }, resident).ok, true);
   assert.equal(call(env, 'duesFlat', { flatNo: 'A-101' }, chairman).data.occupancy.value, 'Tenant', 'occupancy cache cleared when a user is saved');
+});
+
+test('the admin approves too, and the office may add a file (optional) that the flat can open', () => {
+  const { env, admin, resident, secretary, start, fy, months } = world();
+  assert.equal(call(env, 'setOccupancy', { occupancy: 'Owner' }, resident).ok, true);
+  const p = call(env, 'submitDues', { fy, plan: 'Monthly', months: months[3], mode: 'Cash', reference: '57', paidOn: `${start}-07-05` }, resident).data;
+  assert.equal(call(env, 'duesInbox', {}, admin).data.canReview, true);
+
+  // Residents cannot upload office files; the admin (no flat) can.
+  assert.equal(call(env, 'uploadDuesOfficeFile', { mimeType: 'application/pdf', fileName: 'x.pdf', dataBase64: SAMPLE_FILES['application/pdf'] }, resident).error.code, 403);
+  const f = call(env, 'uploadDuesOfficeFile', { mimeType: 'application/pdf', fileName: 'bank.pdf', dataBase64: SAMPLE_FILES['application/pdf'] }, admin);
+  assert.equal(f.ok, true, JSON.stringify(f));
+  // Another person's staged file is refused.
+  assert.equal(call(env, 'reviewDues', { paymentId: p.paymentId, decision: 'Approve', fileId: f.data.fileId }, secretary).error.code, 400);
+
+  const ok = call(env, 'reviewDues', { paymentId: p.paymentId, decision: 'Approve', fileId: f.data.fileId }, admin);
+  assert.equal(ok.ok, true, JSON.stringify(ok));
+  assert.equal(ok.data.status, 'Active');
+  assert.equal(ok.data.reviewedByRole, 'admin');
+  assert.equal(ok.data.officeFileId, f.data.fileId);
+  assert.equal(call(env, 'getFileToken', { fileId: f.data.fileId }, resident).ok, true, 'the flat can open it with the receipt');
+
+  // Approving without a file still works; recording with one too.
+  const p2 = call(env, 'submitDues', { fy, plan: 'Monthly', months: months[4], mode: 'Cash', reference: '58', paidOn: `${start}-08-05` }, resident).data;
+  assert.equal(call(env, 'reviewDues', { paymentId: p2.paymentId, decision: 'Approve' }, secretary).data.officeFileId, '');
+  const f2 = call(env, 'uploadDuesOfficeFile', { mimeType: 'image/jpeg', fileName: 'cash.jpg', dataBase64: SAMPLE_FILES['image/jpeg'] }, secretary).data;
+  const rec = call(env, 'recordDues', { fy, flatNo: 'A-101', plan: 'Monthly', months: months[5], amount: 3000, lateFee: 0, mode: 'Cash', receivedOn: `${start}-09-05`, fileId: f2.fileId }, secretary);
+  assert.equal(rec.data.officeFileId, f2.fileId);
+  assert.equal(call(env, 'recordDues', { fy, flatNo: 'A-101', plan: 'Monthly', months: months[6], amount: 3000, lateFee: 0, mode: 'Cash', receivedOn: `${start}-10-05`, fileId: f2.fileId }, secretary).error.code, 400, 'a file is used once');
 });

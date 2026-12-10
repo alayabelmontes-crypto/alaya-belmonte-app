@@ -90,8 +90,16 @@ export class DuesService {
   }
 
   /** Chairman / secretary: approve a reported payment, or reject it with a reason. */
-  review(paymentId: string, decision: 'Approve' | 'Reject', reason?: string): Promise<DuesPayment> {
-    return this.api.call<DuesPayment>('reviewDues', reason ? { paymentId, decision, reason } : { paymentId, decision });
+  review(paymentId: string, decision: 'Approve' | 'Reject', reason?: string, fileId?: string): Promise<DuesPayment> {
+    const data: Record<string, string> = { paymentId, decision };
+    if (reason) data['reason'] = reason;
+    if (fileId) data['fileId'] = fileId;
+    return this.api.call<DuesPayment>('reviewDues', data);
+  }
+
+  /** Chairman / secretary / admin: stage the office's optional file (photo or PDF) for a payment. */
+  uploadOfficeFile(file: { mimeType: string; fileName: string; dataBase64: string }): Promise<{ fileId: string }> {
+    return this.api.call<{ fileId: string }>('uploadDuesOfficeFile', file);
   }
 
   /** Resident: owner or tenant (sets the rate; taken as given). */

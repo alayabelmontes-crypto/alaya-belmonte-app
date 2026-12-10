@@ -874,9 +874,9 @@
   "inbox.screenshot": "Screenshot",
   "inbox.approve": "Approve",
   "inbox.reject": "Reject",
-  "inbox.yours": "Your own payment: the other committee member confirms it.",
-  "inbox.committeeOnly": "You are signed in as admin, so you can only view these. To approve, sign in with the chairman's or secretary's Google account.",
-  "inbox.approveTitle": "Approve ₹{amount} from {flat}?",
+  "inbox.yours": "You reported this payment yourself, so another person (chairman, secretary or admin) must approve it.",
+  "inbox.committeeOnly": "Only the chairman, secretary or admin approves payments.",
+  "inbox.approveTitle": "Approve {amount} from {flat}?",
   "inbox.approveHelp": "Approve only after you see this amount in the society's bank or UPI account. The receipt is sent to the flat.",
   "inbox.rejectTitle": "Reject payment from {flat}?",
   "inbox.rejectHelp": "The resident sees your reason and can report it again.",
@@ -1034,5 +1034,10 @@
   "duesSet.err.number": "Please enter whole rupees (0 or more) in every amount.",
   "duesSet.err.big": "That amount looks too large. Please check it.",
   "inbox.openDetails": "Details",
-  "inbox.openAria": "Flat {flat}, {months}, {amount}: open details"
+  "inbox.openAria": "Flat {flat}, {months}, {amount}: open details",
+  "office.addFile": "Add a file",
+  "office.optional": "(optional)",
+  "office.fileHelp": "Bank statement, cash book page or cheque photo · photo or PDF",
+  "inbox.approveConfirm": "Confirm approval",
+  "dues.officeFile": "Office file"
 }

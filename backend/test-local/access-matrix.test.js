@@ -52,14 +52,15 @@ const MATRIX = {
   duesOverview:          [D,       A,       A,        D,         D,       A,     D,      D],
   duesFlat:              [A,       A,       A,        D,         D,       A,     D,      D],
   duesPayment:           [A,       A,       A,        D,         D,       A,     D,      D],
-  recordDues:            [D,       A,       A,        D,         D,       D,     D,      D],
-  voidDues:              [D,       A,       A,        D,         D,       D,     D,      D],
+  recordDues:            [D,       A,       A,        D,         D,       A,     D,      D],
+  voidDues:              [D,       A,       A,        D,         D,       A,     D,      D],
   duesInbox:             [D,       A,       A,        D,         D,       A,     D,      D],
   duesSettings:          [D,       A,       A,        D,         D,       A,     D,      D],
-  updateDuesSettings:    [D,       A,       A,        D,         D,       D,     D,      D],
-  reviewDues:            [D,       A,       A,        D,         D,       D,     D,      D],
+  updateDuesSettings:    [D,       A,       A,        D,         D,       A,     D,      D],
+  reviewDues:            [D,       A,       A,        D,         D,       A,     D,      D],
   setOccupancy:          [A,       D,       D,        D,         D,       D,     D,      D],
   uploadDuesProof:       [A,       D,       D,        D,         D,       D,     D,      D],
+  uploadDuesOfficeFile:  [D,       A,       A,        D,         D,       A,     D,      D],
   submitDues:            [A,       D,       D,        D,         D,       D,     D,      D],
   switchMode:            [D,       A,       A,        D,         D,       D,     D,      D],
 };
@@ -111,6 +112,7 @@ function sampleData(action, env, ctx = {}) {
     case 'reviewDues': return { paymentId: ctx.paymentId, decision: 'Approve' };
     case 'setOccupancy': return { occupancy: 'Owner' };
     case 'uploadDuesProof': return { mimeType: 'image/jpeg', fileName: 'upi.jpg', dataBase64: SAMPLE_FILES['image/jpeg'] };
+    case 'uploadDuesOfficeFile': return { mimeType: 'application/pdf', fileName: 'bank.pdf', dataBase64: SAMPLE_FILES['application/pdf'] };
     case 'submitDues': return { fy: env.ctx.currentFy_(), plan: 'Yearly', mode: 'UPI', reference: '412345678901' };
     case 'switchMode': return { mode: 'committee' };
     default: return undefined;

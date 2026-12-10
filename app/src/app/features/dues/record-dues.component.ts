@@ -29,6 +29,8 @@ import { RupeesPipe } from '../../shared/rupees.pipe';
 import { PAYMENT_MODES } from '../applications/application.model';
 import { DuesAmounts, DuesPayment, DuesPlan, DuesRules, LateFee, OCCUPANCIES, Occupancy, duesAmount, fyMonths, lateFeeFor, monthLabel } from './dues.model';
 import { DuesService } from './dues.service';
+import { OfficeFilePickerComponent } from './office-file-picker.component';
+import { PreparedFile } from '../applications/application.model';
 
 function today(): string {
   const d = new Date();
@@ -65,6 +67,7 @@ function today(): string {
     IonIcon,
     IonSpinner,
     FlatPickerComponent,
+    OfficeFilePickerComponent,
     RupeesPipe,
     TranslatePipe,
   ],
@@ -98,6 +101,8 @@ export class RecordDuesComponent {
   readonly waiting = signal<Set<number>>(new Set());
   readonly loadingFlat = signal(false);
   readonly saving = signal(false);
+  /** Optional file for the payment (bank statement, cash book page, cheque photo). */
+  readonly officeFile = signal<PreparedFile | null>(null);
   readonly error = signal<string | null>(null);
   readonly submitted = signal(false);
   readonly plan = signal<DuesPlan>('Monthly');
@@ -128,6 +133,7 @@ export class RecordDuesComponent {
   private reset(): void {
     this.form.reset({ flatNo: this.flatNo(), amount: 0, lateFee: 0, mode: '', reference: '', receivedOn: today(), notes: '' }, { emitEvent: false });
     this.late.set({ total: 0, items: [] });
+    this.officeFile.set(null);
     this.plan.set('Monthly');
     this.selected.set(new Set());
     this.paid.set(new Set());
@@ -224,7 +230,12 @@ export class RecordDuesComponent {
     this.saving.set(true);
     this.error.set(null);
     try {
+      const f = this.officeFile();
+      const fileId = f
+        ? (await this.dues.uploadOfficeFile({ mimeType: f.mimeType, fileName: f.name.slice(0, 120), dataBase64: f.dataBase64 })).fileId
+        : undefined;
       const p = await this.dues.record({
+        fileId,
         fy: this.fy(),
         flatNo: v.flatNo,
         plan: this.plan(),

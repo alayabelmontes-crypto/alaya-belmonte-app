@@ -164,7 +164,8 @@ function uploadFile_(data, ctx) {
  * attached (to an application, or to a maintenance payment for type 'dues').
  */
 function stageUpload_(data, ctx, allowed, type, fieldKey) {
-  if (!ctx.user.profile.flatNo) {
+  // Residents upload for their flat; the office (chairman, secretary, admin) may have none.
+  if (ctx.role === 'resident' && !ctx.user.profile.flatNo) {
     throw new ApiError(409, 'Your account is not linked to a flat yet. Please contact the society admin.');
   }
   if (allowed.indexOf(data.mimeType) < 0) {

@@ -55,7 +55,7 @@ test('owner / tenant: chosen by the resident, no confirmation; the admin can cor
   assert.equal(call(env, 'confirmOccupancy', { userId: residentId, decision: 'Approve' }, secretary).error.code, 400, 'no such action');
   const inbox = call(env, 'duesInbox', {}, admin).data;
   assert.equal(inbox.occupancy, undefined);
-  assert.equal(inbox.canReview, false, 'admin cannot approve payments');
+  assert.equal(inbox.canReview, true, 'the admin approves payments too');
   assert.equal(call(env, 'duesInbox', {}, secretary).data.canReview, true);
 
   // The admin corrects it on the user.
@@ -146,8 +146,7 @@ test('a reported payment waits for the chairman or secretary; approve gives the 
   assert.equal(inbox.payments[0].submittedByResident, true);
   assert.equal(inbox.payments[0].mine, false);
 
-  // Only the chairman and secretary decide.
-  assert.equal(call(env, 'reviewDues', { paymentId: p.paymentId, decision: 'Approve' }, admin).error.code, 403);
+  // The chairman, secretary or admin decides; never a resident.
   assert.equal(call(env, 'reviewDues', { paymentId: p.paymentId, decision: 'Approve' }, resident).error.code, 403);
   env.gas.__mails.length = 0;
   const ok = call(env, 'reviewDues', { paymentId: p.paymentId, decision: 'Approve' }, chairman).data;

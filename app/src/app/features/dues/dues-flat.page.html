@@ -228,6 +228,11 @@
               <ion-button fill="clear" size="small" [routerLink]="receiptLink(p)">
                 <ion-icon slot="start" name="receipt-outline" aria-hidden="true"></ion-icon>{{ 'receipt.view' | t }}
               </ion-button>
+              @if (p.officeFileId) {
+                <ion-button fill="clear" size="small" (click)="viewOfficeFile(p)" data-test="office-file">
+                  <ion-icon slot="start" name="attach-outline" aria-hidden="true"></ion-icon>{{ 'dues.officeFile' | t }}
+                </ion-button>
+              }
               @if (p.proofFileId) {
                 <ion-button fill="clear" size="small" (click)="viewProof(p)">
                   <ion-icon slot="start" name="image-outline" aria-hidden="true"></ion-icon>{{ 'inbox.screenshot' | t }}
