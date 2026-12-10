@@ -192,7 +192,8 @@ function actionTable_() {
       schema: {
         type: { type: 'string', required: true, enumValues: applicationTypes_() },
         fields: { type: 'object', required: true, maxKeys: 20 },
-        files: { type: 'object', maxKeys: 5 }
+        files: { type: 'object', maxKeys: 5 },
+        payment: { type: 'object', maxKeys: 4, label: 'Payment' }
       },
       handler: submitApplication_
     },

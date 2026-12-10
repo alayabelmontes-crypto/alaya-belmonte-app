@@ -69,7 +69,7 @@ const SUBJECTS = ['resident', 'chairman', 'secretary', 'supervisor', 'security',
 /** Valid input for each action, so "allow" really means the call succeeds. */
 function sampleData(action, env, ctx = {}) {
   switch (action) {
-    case 'submitApplication': return { type: 'liftUsage', fields: require('./helpers').sampleFields('liftUsage') };
+    case 'submitApplication': return { type: 'liftUsage', fields: require('./helpers').sampleFields('liftUsage'), payment: { mode: 'Cash', reference: 'R-1001' } };
     case 'uploadFile': return { type: 'issue', fieldKey: 'photos', mimeType: 'image/jpeg', dataBase64: require('./helpers').SAMPLE_FILES['image/jpeg'] };
     case 'myApplications': return {};
     case 'listApplications': return { page: 1 };

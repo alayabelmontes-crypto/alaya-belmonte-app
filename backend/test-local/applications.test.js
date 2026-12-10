@@ -70,12 +70,13 @@ test('submission: vehicle number normalised, rent agreement needs no payment', (
 test('submission: lift deposit follows the setting', () => {
   const { env, resident } = world();
   setSetting(env, 'liftDeposit', '0');
-  const l = submit(env, resident, 'liftUsage').data.application;
+  assert.equal(submit(env, resident, 'liftUsage').error.code, 400, 'no deposit: payment details refused');
+  const l = submit(env, resident, 'liftUsage', { payment: null }).data.application;
   assert.equal(l.paymentStatus, 'Not Required');
   assert.equal(l.paymentDue, null);
   setSetting(env, 'liftDeposit', '2500');
   assert.equal(submit(env, resident, 'liftUsage').data.application.paymentDue, 2500);
-  assert.deepEqual(call(env, 'me', {}, resident).data.society, { liftDeposit: 2500 });
+  assert.deepEqual(call(env, 'me', {}, resident).data.society, { liftDeposit: 2500, upi: null });
 });
 
 test('submission: field validation', () => {
@@ -402,4 +403,44 @@ test('repair work needs no payment; an older one still marked payment Pending ca
   const ok = call(env, 'decide', { appNo: old, decision: 'Approved' }, chairman);
   assert.equal(ok.ok, true, JSON.stringify(ok));
   assert.equal(ok.data.finalStatus, 'Approved');
+});
+
+test('lift deposit: the resident pays and sends the payment details with the application', () => {
+  const env = setupBackend({ owner: 'admin@example.invalid' });
+  const resident = makeUser(env, 'res@example.invalid', 'resident').token;
+  const chairman = makeUser(env, 'chair@example.invalid', 'chairman').token;
+  const lift = (payment) => submit(env, resident, 'liftUsage', { payment });
+  // Paying at the office: no details now; the committee enters them when approving.
+  const office = lift(null);
+  assert.equal(office.ok, true);
+  assert.equal(office.data.application.paymentReport, null);
+  assert.equal(office.data.application.paymentStatus, 'Pending');
+  assert.equal(lift({ mode: 'UPI' }).error.code, 400, 'reference or screenshot');
+  assert.equal(lift({ mode: 'Card', reference: '412345678901' }).error.code, 400);
+  assert.equal(lift({ mode: 'Cheque', reference: '12345' }).error.code, 400);
+  assert.equal(lift({ mode: 'UPI', reference: '412345678901', paidOn: '2999-01-01' }).error.code, 400);
+  assert.equal(lift({ mode: 'UPI', reference: '<b>' }).error.code, 400);
+  assert.equal(lift({ mode: 'UPI', reference: '412345678901', extra: 1 }).error.code, 400);
+  const proof = call(env, 'uploadDuesProof', { mimeType: 'image/jpeg', dataBase64: require('./helpers').SAMPLE_FILES['image/jpeg'] }, resident).data.fileId;
+  const ok = lift({ mode: 'UPI', reference: '412345678901', proofFileId: proof });
+  assert.equal(ok.ok, true, JSON.stringify(ok));
+  const a = ok.data.application;
+  assert.equal(a.paymentStatus, 'Pending', 'the committee still checks it');
+  assert.equal(a.paymentReport.mode, 'UPI');
+  assert.equal(a.paymentReport.reference, '412345678901');
+  assert.equal(a.paymentReport.proofFileId, proof);
+  assert.ok(a.files.some((f) => f.id === proof), 'screenshot attached to the application');
+  // The committee sees it in the list and on the details page.
+  const listed = call(env, 'listApplications', { status: 'ToAct' }, chairman).data.items.find((x) => x.appNo === ok.data.appNo);
+  assert.equal(listed.paymentReported, true);
+  assert.equal(call(env, 'getApplication', { appNo: ok.data.appNo }, chairman).data.paymentReport.reference, '412345678901');
+  // A screenshot can be used once only.
+  assert.equal(lift({ mode: 'UPI', proofFileId: proof }).error.code, 400);
+  // Rent agreement: no payment details.
+  assert.equal(submit(env, resident, 'rentAgreement', { payment: { mode: 'Cash', reference: 'R-1' } }).error.code, 400);
+  // Sticker: optional.
+  assert.equal(submit(env, resident, 'vehicleSticker').ok, true);
+  assert.equal(submit(env, resident, 'vehicleSticker', { payment: { mode: 'Cash', reference: 'R-77' } }).data.application.paymentReport.reference, 'R-77');
+  // me tells the app where to pay online.
+  assert.ok('upi' in call(env, 'me', {}, resident).data.society);
 });

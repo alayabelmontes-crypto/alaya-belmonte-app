@@ -24,6 +24,7 @@ import { ApplicationSummary, mainStatus } from '../application.model';
 import { ApplicationsService } from '../applications.service';
 import { StatusChipComponent } from '../components/status-chip.component';
 import { formType } from '../form-config';
+import { AppReceiptDownloadService } from '../../receipt/app-receipt-download.service';
 
 @Component({
   selector: 'app-my-applications',
@@ -81,6 +82,16 @@ import { formType } from '../form-config';
                     <app-status-chip [status]="'Active'" prefix="app.permit" [outline]="true"></app-status-chip>
                   }
                 </ion-label>
+                @if (hasLetter(a)) {
+                  <ion-button slot="end" size="small" (click)="download($event, a)" [disabled]="!!letters.busy()" data-test="my-download">
+                    @if (letters.busy() === a.appNo) {
+                      <ion-spinner slot="start" name="crescent"></ion-spinner>
+                    } @else {
+                      <ion-icon slot="start" name="download-outline" aria-hidden="true"></ion-icon>
+                    }
+                    {{ 'my.download' | t }}
+                  </ion-button>
+                }
               </ion-item>
             }
           </ion-list>
@@ -96,6 +107,7 @@ import { formType } from '../form-config';
 })
 export class MyApplicationsPage implements ViewWillEnter {
   private readonly apps = inject(ApplicationsService);
+  readonly letters = inject(AppReceiptDownloadService);
   readonly items = signal<ApplicationSummary[]>([]);
   readonly loading = signal(false);
   readonly error = signal<string | null>(null);
@@ -127,6 +139,17 @@ export class MyApplicationsPage implements ViewWillEnter {
 
   icon(type: string): string {
     return formType(type)?.icon ?? 'document-text-outline';
+  }
+
+  /** Approved, and the type has a permission letter / receipt. */
+  hasLetter(a: ApplicationSummary): boolean {
+    return a.finalStatus === 'Approved' && !!formType(a.type)?.receipt;
+  }
+
+  download(event: Event, a: ApplicationSummary): void {
+    event.preventDefault();
+    event.stopPropagation();
+    void this.letters.download(a.appNo);
   }
 
   status(a: ApplicationSummary): string {

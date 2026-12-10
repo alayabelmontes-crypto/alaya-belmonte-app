@@ -122,7 +122,8 @@ function summaryView_(app) {
     stickerStatus: r.sticker_status,
     permitStatus: r.permit_status,
     applicantName: p.applicant.name,
-    flatNo: p.applicant.flatNo
+    flatNo: p.applicant.flatNo,
+    paymentReported: !!p.paymentReport
   };
 }
 
@@ -145,6 +146,7 @@ function detailView_(app, ctx) {
   });
   view.paymentApplicable = app.row.payment_status !== 'Not Required' || paymentRequired_(app.row.type) || paymentOptional_(app.row.type);
   // An old record can still say payment Pending for a type that no longer needs one: it is then optional.
+  view.paymentReport = app.payload.paymentReport || null;
   view.paymentOptional = paymentOptional_(app.row.type) || (!paymentRequired_(app.row.type) && view.paymentApplicable);
   view.paymentDue = view.paymentApplicable ? paymentAmountDue_(app.row.type) : null;
   view.payment = p.payment || null;
@@ -180,6 +182,7 @@ function submitApplication_(data, ctx) {
   var form = formType_(data.type);
   var fields = validateApplicationFields_(data.type, data.fields || {});
   var staged = checkStagedFiles_(data.type, data.files || {}, ctx);
+  var report = checkPaymentReport_(data.type, data.payment, ctx);
 
   var issue = form.workflow === 'issue';
   var payment = issue ? 'Not Required' : (paymentRequired_(data.type) || paymentOptional_(data.type) ? 'Pending' : 'Not Required');
@@ -211,15 +214,78 @@ function submitApplication_(data, ctx) {
       feedbacks: [],
       supervisorRemarks: '',
       history: [],
-      lastNotifiedStatus: issue ? '' : 'Pending'
+      lastNotifiedStatus: issue ? '' : 'Pending',
+      paymentReport: report ? report.view : null
     }
   };
   addHistory_(app, ctx, 'submitted');
   saveApp_(app);
   attachFiles_(staged, app.row.app_no);
-  audit_(ctx, 'submit', app.row.app_no, 'ok', { type: data.type, files: staged.length });
+  if (report && report.proof) {
+    attachFiles_([report.proof], app.row.app_no);
+  }
+  audit_(ctx, 'submit', app.row.app_no, 'ok', { type: data.type, files: staged.length, paymentReported: !!report });
   mailCommitteeNewApplication_(app, staged.length);
   return { appNo: app.row.app_no, application: detailView_(app, ctx) };
+}
+
+/**
+ * What the resident says they paid online with the application (lift
+ * deposit, vehicle sticker fee). Optional: a resident who pays at the office
+ * sends none, and the committee enters the payment when approving.
+ * payment { mode, reference?, paidOn?, proofFileId? }, like a maintenance
+ * payment. The committee checks it when approving. Returns null when not given.
+ */
+function checkPaymentReport_(type, payment, ctx) {
+  var required = paymentRequired_(type);
+  if (payment === undefined || payment === null) {
+    return null;
+  }
+  if (!required && !paymentOptional_(type)) {
+    throw new ApiError(400, 'This application does not need payment.');
+  }
+  var extra = Object.keys(payment).filter(function (k) { return ['mode', 'reference', 'paidOn', 'proofFileId'].indexOf(k) < 0; });
+  if (extra.length) {
+    throw new ApiError(400, 'Invalid payment details.');
+  }
+  if (RESIDENT_PAY_MODES.indexOf(payment.mode) < 0) {
+    throw new ApiError(400, 'Please choose how you paid.');
+  }
+  var reference = payment.reference === undefined || payment.reference === null ? '' : payment.reference;
+  if (typeof reference !== 'string' || reference.trim().length > 40 || !/^[A-Za-z0-9\-\/ ]*$/.test(reference)) {
+    throw new ApiError(400, 'The payment reference may have letters, digits, - and / only (at most 40).');
+  }
+  reference = reference.trim().toUpperCase();
+  if (payment.mode === 'Cheque' && reference && !/^[0-9]{6}$/.test(reference)) {
+    throw new ApiError(400, 'A cheque number has exactly 6 digits.');
+  }
+  if (payment.mode === 'Bank transfer' && reference && reference.replace(/\s/g, '').length < 6) {
+    throw new ApiError(400, 'A bank reference has at least 6 characters.');
+  }
+  var paidOn = payment.paidOn === undefined || payment.paidOn === '' ? todayIst_() : payment.paidOn;
+  if (typeof paidOn !== 'string' || !/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(paidOn) || isNaN(Date.parse(paidOn))) {
+    throw new ApiError(400, 'Please enter the payment date.');
+  }
+  if (paidOn > todayIst_()) {
+    throw new ApiError(400, 'The payment date cannot be in the future.');
+  }
+  var proof = null;
+  if (payment.proofFileId !== undefined && payment.proofFileId !== '') {
+    if (typeof payment.proofFileId !== 'string' || !FILE_ID_PATTERN.test(payment.proofFileId)) {
+      throw new ApiError(400, 'The screenshot was not found. Please add it again.');
+    }
+    proof = findFile_(payment.proofFileId);
+    if (!proof || proof.deleted || proof.row.app_no || proof.row.uploaded_by_idx !== ctx.idx || proof.meta.type !== 'dues') {
+      throw new ApiError(400, 'The screenshot was not found. Please add it again.');
+    }
+  }
+  if (!reference && !proof) {
+    throw new ApiError(400, 'Please enter the payment reference (UTR, cheque or receipt number) or add a photo of the receipt.');
+  }
+  return {
+    proof: proof,
+    view: { mode: payment.mode, reference: reference, paidOn: paidOn, proofFileId: proof ? proof.id : '', reportedAt: nowIso_() }
+  };
 }
 
 /** The signed-in resident's own applications, newest first. */

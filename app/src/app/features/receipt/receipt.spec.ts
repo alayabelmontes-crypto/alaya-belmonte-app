@@ -46,6 +46,7 @@ describe('receipt', () => {
       { label: 'Moving', value: 'In' },
       { label: 'Shifting date', value: '12 Dec 2026' },
       { label: 'Time slot', value: '09:00-12:00' },
+      { label: 'Items being moved', value: 'Sofa' },
     ]);
     expect(r.payment[0]).toEqual({ label: 'receipt.amountReceived(label=Lift deposit)', value: '₹3,000' });
     expect(r.payment.map((l) => l.value)).toContain('4321');

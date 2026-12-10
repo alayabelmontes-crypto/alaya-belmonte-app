@@ -49,6 +49,7 @@ import {
 } from '../application.model';
 import { ApplicationsService } from '../applications.service';
 import { FileViewerComponent } from '../components/file-viewer.component';
+import { AppReceiptDownloadService } from '../../receipt/app-receipt-download.service';
 import { IssuePanelComponent } from '../components/issue-panel.component';
 import { StatusChipComponent } from '../components/status-chip.component';
 import { fieldLabel, formType } from '../form-config';
@@ -98,6 +99,7 @@ export class ApplicationDetailPage implements ViewWillEnter {
   private readonly i18n = inject(I18nService);
   private readonly fb = inject(FormBuilder);
   private readonly alerts = inject(AlertController);
+  readonly letters = inject(AppReceiptDownloadService);
 
   /** Route parameter :appNo. */
   readonly appNo = input.required<string>();
@@ -132,6 +134,12 @@ export class ApplicationDetailPage implements ViewWillEnter {
     return !!a && a.paymentApplicable && (a.paymentStatus === 'Pending' || a.paymentStatus === 'Rejected');
   });
   /** The fee may be skipped when approving (e.g. vehicle sticker). */
+  /** The screenshot the resident added to the payment. */
+  readonly proofFile = computed(() => {
+    const a = this.app();
+    const id = a?.paymentReport?.proofFileId;
+    return id ? (a!.files.find((f) => f.id === id && !f.deleted) ?? null) : null;
+  });
   readonly paymentOptional = computed(() => !!this.app()?.paymentOptional);
   readonly paymentLabel = computed(() => formType(this.app()?.type ?? '')?.paymentLabel || this.i18n.t('detail.payment'));
   readonly isIssue = computed(() => formType(this.app()?.type ?? '')?.workflow === 'issue');
@@ -179,6 +187,7 @@ export class ApplicationDetailPage implements ViewWillEnter {
   fileLabel(file: ApplicationFile): string {
     const a = this.app();
     if (file.fieldKey === 'migrated') return this.i18n.t('detail.migratedFile');
+    if (file.fieldKey === 'proof') return this.i18n.t('detail.paymentProof');
     return formType(a?.type ?? '')?.files.find((f) => f.key === file.fieldKey)?.label ?? file.fieldKey;
   }
 
@@ -201,7 +210,10 @@ export class ApplicationDetailPage implements ViewWillEnter {
     if (!a) return;
     const f = this.decisionForm.controls;
     // A rejection always needs a fresh reason; an approval starts from the current remarks.
-    this.decisionForm.reset({ amount: a.paymentDue ?? null, mode: 'Cash', reference: '', remarks: kind === 'reject' ? '' : a.remarks || '' });
+    // What the resident said they paid is filled in; the committee checks it against the bank / UPI app.
+    const pr = a.paymentReport;
+    const mode = pr && (PAYMENT_MODES as readonly string[]).includes(pr.mode) ? (pr.mode as PaymentMode) : 'Cash';
+    this.decisionForm.reset({ amount: a.paymentDue ?? null, mode, reference: pr?.reference ?? '', remarks: kind === 'reject' ? '' : a.remarks || '' });
     f.amount.setValidators(
       kind === 'approve' && this.needsPayment()
         ? [...(this.paymentOptional() ? [] : [Validators.required]), Validators.min(1), Validators.max(1000000), Validators.pattern(/^\d+$/)]

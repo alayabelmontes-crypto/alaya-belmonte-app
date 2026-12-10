@@ -93,10 +93,11 @@ export function buildReceipt(app: ApplicationDetail, t: Translate, origin: strin
   if (spec.showApplicant && app.applicant.name) {
     details.push({ label: t('receipt.applicant'), value: app.applicant.name });
   }
-  for (const key of spec.fields) {
-    const field = form.fields.find((f) => f.key === key);
+  // Every detail of the application (the email to the resident keeps the short list in spec.fields).
+  for (const field of form.fields) {
+    const key = field.key;
     const raw = app.fields[key];
-    if (!field || !raw) continue;
+    if (!raw) continue;
     const value = field.type === 'date' ? formatDate(raw) : field.type === 'vehicleNo' ? formatVehicle(raw) : raw;
     details.push({ label: fieldLabel(app.type, key).replace(/\s*\(optional\)$/i, ''), value });
   }

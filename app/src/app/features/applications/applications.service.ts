@@ -31,6 +31,7 @@ export class ApplicationsService {
     fields: Record<string, string>,
     files: Record<string, PreparedFile[]>,
     onProgress?: (p: SubmitProgress) => void,
+    payment?: { mode: string; reference: string; paidOn: string; proof: PreparedFile | null } | null,
   ): Promise<ApplicationDetail & { appNo: string }> {
     const total = Object.values(files).reduce((n, list) => n + list.length, 0);
     let done = 0;
@@ -54,10 +55,24 @@ export class ApplicationsService {
         onProgress?.({ done, total });
       }
     }
+    let pay: Record<string, string> | undefined;
+    if (payment) {
+      pay = { mode: payment.mode, paidOn: payment.paidOn };
+      if (payment.reference) pay['reference'] = payment.reference;
+      if (payment.proof) {
+        const up = await this.api.call<{ fileId: string }>('uploadDuesProof', {
+          mimeType: payment.proof.mimeType,
+          fileName: payment.proof.name.slice(0, 120),
+          dataBase64: payment.proof.dataBase64,
+        });
+        pay['proofFileId'] = up.fileId;
+      }
+    }
     const res = await this.api.call<{ appNo: string; application: ApplicationDetail }>('submitApplication', {
       type,
       fields,
       files: ids,
+      ...(pay ? { payment: pay } : {}),
     });
     return { ...res.application, appNo: res.appNo };
   }

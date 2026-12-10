@@ -20,6 +20,8 @@ export interface ApplicationSummary {
   applicantName?: string;
   flatNo?: string;
   tampered?: boolean;
+  /** The resident sent payment details with the application. */
+  paymentReported?: boolean;
 }
 
 export interface ApplicationFile {
@@ -39,7 +41,17 @@ export interface HistoryEntry {
   note: string;
 }
 
+/** What the resident paid with the application (lift deposit, sticker fee). */
+export interface PaymentReport {
+  mode: string;
+  reference: string;
+  paidOn: string;
+  proofFileId: string;
+  reportedAt: string;
+}
+
 export interface ApplicationDetail extends ApplicationSummary {
+  paymentReport?: PaymentReport | null;
   applicant: { name: string; email: string; mobile: string; flatNo: string };
   fields: Record<string, string>;
   remarks: string;

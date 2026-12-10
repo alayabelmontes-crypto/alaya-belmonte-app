@@ -75,7 +75,9 @@ type Filter = 'all' | 'approval' | 'issue';
               @if (a.issueStatus === 'Not Resolved') {
                 <span class="tag warn">{{ 'act.reopened' | t }}</span>
               }
-              @if (!issue && needsPayment(a)) {
+              @if (!issue && a.paymentReported && a.paymentStatus === 'Pending') {
+                <span class="tag paid" data-test="act-pay-reported">{{ 'act.paymentReported' | t }}</span>
+              } @else if (!issue && needsPayment(a)) {
                 <span class="tag">{{ 'act.paymentDue' | t }}</span>
               }
             </div>
@@ -157,7 +159,7 @@ type Filter = 'all' | 'approval' | 'issue';
     .who { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
     .flat { display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; border-radius: 8px; background: var(--ion-color-primary); color: #fff; font-weight: 800; }
     .name { font-weight: 600; }
-    .tag { padding: 2px 9px; border-radius: 999px; background: #eef2f7; color: #45566b; font-size: 0.75rem; font-weight: 600; &.warn { background: #fdecec; color: var(--ion-color-danger-shade); } }
+    .tag { padding: 2px 9px; border-radius: 999px; background: #eef2f7; color: #45566b; font-size: 0.75rem; font-weight: 600; &.warn { background: #fdecec; color: var(--ion-color-danger-shade); } &.paid { background: rgba(var(--ion-color-success-rgb), 0.14); color: var(--ion-color-success-shade); } }
     .track { display: flex; list-style: none; margin: 0; padding: 0; }
     .track li { position: relative; flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; font-size: 0.72rem; color: var(--ion-color-medium-shade); }
     .track li:not(:first-child)::before { content: ''; position: absolute; top: 10px; right: 50%; width: 100%; height: 3px; background: #dfe4ea; z-index: 0; }

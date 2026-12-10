@@ -199,6 +199,10 @@
           </section>
         }
 
+        @if (payConfig(); as pc) {
+          <app-app-payment [label]="pc.label" [amount]="pc.amount" [optional]="pc.optional" [upi]="upi()" [note]="pc.label + ' ' + (user()?.flatNo ?? '')" />
+        }
+
         @if (error()) {
           <p class="error submit-error" role="alert">{{ error() }}</p>
         }

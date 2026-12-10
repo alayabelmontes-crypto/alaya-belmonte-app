@@ -60,13 +60,23 @@
                 }
               </div>
             </div>
-            <ion-button expand="block" [routerLink]="['/applications', a.appNo, 'receipt']" data-test="open-receipt">
-              <ion-icon slot="start" [name]="a.permit ? 'qr-code-outline' : 'receipt-outline'" aria-hidden="true"></ion-icon>
-              {{ (a.permit ? 'detail.openPermit' : 'detail.openReceipt') | t }}
-            </ion-button>
+            <div class="receipt-buttons">
+              <ion-button (click)="letters.download(a)" [disabled]="!!letters.busy()" data-test="download-letter">
+                @if (letters.busy() === a.appNo) {
+                  <ion-spinner slot="start" name="crescent"></ion-spinner>
+                } @else {
+                  <ion-icon slot="start" name="download-outline" aria-hidden="true"></ion-icon>
+                }
+                {{ (a.permit ? 'detail.downloadPermit' : 'detail.downloadLetter') | t }}
+              </ion-button>
+              <ion-button fill="outline" [routerLink]="['/applications', a.appNo, 'receipt']" data-test="open-receipt">
+                <ion-icon slot="start" [name]="a.permit ? 'qr-code-outline' : 'receipt-outline'" aria-hidden="true"></ion-icon>
+                {{ (a.permit ? 'detail.openPermit' : 'detail.openReceipt') | t }}
+              </ion-button>
+            </div>
           </ion-card-content>
         </ion-card>
-      } @else if (!isCommittee() && needsPayment() && !paymentOptional() && a.finalStatus === 'Pending') {
+      } @else if (!isCommittee() && needsPayment() && !paymentOptional() && !a.paymentReport && a.finalStatus === 'Pending') {
         <ion-card class="due-card">
           <ion-card-content>
             <p class="due">
@@ -139,6 +149,32 @@
           </dl>
         </ion-card-content>
       </ion-card>
+
+      @if (a.paymentReport; as pr) {
+        <ion-card class="pay-report" data-test="payment-report">
+          <ion-card-header>
+            <ion-card-title>{{ 'detail.paymentSent' | t: { label: paymentLabel() } }}</ion-card-title>
+          </ion-card-header>
+          <ion-card-content>
+            <dl class="pr">
+              <dt>{{ 'receipt.mode' | t }}</dt><dd>{{ 'pay.mode.' + pr.mode | t }}</dd>
+              @if (pr.reference) {
+                <dt>{{ 'detail.ref' | t }}</dt><dd class="mono">{{ pr.reference }}</dd>
+              }
+              <dt>{{ 'pay.paidOn' | t }}</dt><dd>{{ pr.paidOn | date: 'd MMM y' }}</dd>
+              @if (a.paymentDue) {
+                <dt>{{ 'detail.amount' | t }}</dt><dd>{{ a.paymentDue | rupees }}</dd>
+              }
+            </dl>
+            <p class="hint">{{ (a.paymentStatus === 'Verified' ? 'detail.paymentChecked' : 'detail.paymentToCheck') | t }}</p>
+            @if (proofFile(); as pf) {
+              <ion-button fill="outline" size="small" (click)="openFile(pf)" data-test="payment-proof">
+                <ion-icon slot="start" name="image-outline" aria-hidden="true"></ion-icon>{{ 'inbox.screenshot' | t }}
+              </ion-button>
+            }
+          </ion-card-content>
+        </ion-card>
+      }
 
       @if (a.files.length) {
         <ion-card>

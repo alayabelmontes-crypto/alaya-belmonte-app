@@ -1,4 +1,4 @@
-import { Component, OnDestroy, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { Component, OnDestroy, computed, effect, inject, input, signal, untracked, viewChild } from '@angular/core';
 import {
   AbstractControl,
   FormControl,
@@ -33,6 +33,7 @@ import { I18nService } from '../../../core/i18n/i18n.service';
 import { TranslatePipe } from '../../../core/i18n/translate.pipe';
 import { SessionStore } from '../../../core/session/session.store';
 import { PreparedFile } from '../application.model';
+import { AppPaymentComponent } from '../components/app-payment.component';
 import { ApplicationsService } from '../applications.service';
 import { FilePrepError, acceptAttribute, prepareFile } from '../file-prep';
 import { FIELD_PATTERNS, FieldSpec, FileSpec, FormType, addDays, formType, todayIst } from '../form-config';
@@ -73,6 +74,7 @@ function dateOrderValidator(fields: FieldSpec[]): ValidatorFn {
 @Component({
   selector: 'app-apply',
   imports: [
+    AppPaymentComponent,
     InputMaskDirective,
     ReactiveFormsModule,
     RouterLink,
@@ -107,9 +109,23 @@ export class ApplyPage implements OnDestroy {
   readonly type = input.required<string>();
   readonly form = computed<FormType | null>(() => formType(this.type()));
   /** What the resident pays and when (the lift deposit amount comes from the society settings). */
-  readonly paymentNote = computed(() => {
+  /** Fee paid with the application: the lift deposit (required) or the sticker fee (optional). */
+  readonly payConfig = computed(() => {
     const f = this.form();
     if (!f) return null;
+    const deposit = this.user()?.society?.liftDeposit;
+    if (f.payment === 'setting:liftDeposit' && deposit !== 0) {
+      return { label: f.paymentLabel, amount: deposit ?? null, optional: true };
+    }
+    if (f.payment === 'optional') return { label: f.paymentLabel, amount: null, optional: true };
+    return null;
+  });
+  readonly upi = computed(() => this.user()?.society?.upi ?? null);
+  private readonly payment = viewChild(AppPaymentComponent);
+
+  readonly paymentNote = computed(() => {
+    const f = this.form();
+    if (!f || this.payConfig()) return null;
     const deposit = this.user()?.society?.liftDeposit;
     if (f.payment === 'setting:liftDeposit') {
       if (deposit === 0) return null;
@@ -278,8 +294,10 @@ export class ApplyPage implements OnDestroy {
         missingFile = true;
       }
     }
-    if (g.invalid || missingFile) {
-      this.error.set(this.i18n.t('apply.error.fix'));
+    const pay = this.payment();
+    const payOk = !pay || pay.check();
+    if (g.invalid || missingFile || !payOk) {
+      this.error.set(this.i18n.t(payOk ? 'apply.error.fix' : 'appPay.fix'));
       return;
     }
     const values = g.getRawValue() as Record<string, string>;
@@ -294,7 +312,7 @@ export class ApplyPage implements OnDestroy {
     }
     this.submitting.set(true);
     try {
-      const result = await this.apps.submit(this.type(), fields, this.files(), (p) => this.progress.set(p));
+      const result = await this.apps.submit(this.type(), fields, this.files(), (p) => this.progress.set(p), pay?.value() ?? null);
       this.releasePreviews();
       this.files.set({});
       const toast = await this.toasts.create({

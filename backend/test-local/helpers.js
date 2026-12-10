@@ -119,7 +119,11 @@ function submit(env, token, type, extra = {}) {
     assert.equal(up.ok, true, JSON.stringify(up));
     files[key] = [up.data.fileId];
   }
-  return call(env, 'submitApplication', { type, fields: sampleFields(type), files, ...extra }, token);
+  // The lift deposit is paid with the application (pass payment: null to leave it out).
+  const { payment = type === 'liftUsage' ? { mode: 'Cash', reference: 'R-1001' } : undefined, ...rest } = extra;
+  const body = { type, fields: sampleFields(type), files, ...rest };
+  if (payment) body.payment = payment;
+  return call(env, 'submitApplication', body, token);
 }
 
 module.exports = {
