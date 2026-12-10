@@ -875,7 +875,7 @@
   "inbox.approve": "Approve",
   "inbox.reject": "Reject",
   "inbox.yours": "Your own payment: the other committee member confirms it.",
-  "inbox.committeeOnly": "Only the chairman or secretary approves payments.",
+  "inbox.committeeOnly": "You are signed in as admin, so you can only view these. To approve, sign in with the chairman's or secretary's Google account.",
   "inbox.approveTitle": "Approve ₹{amount} from {flat}?",
   "inbox.approveHelp": "Approve only after you see this amount in the society's bank or UPI account. The receipt is sent to the flat.",
   "inbox.rejectTitle": "Reject payment from {flat}?",
