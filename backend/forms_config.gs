@@ -25,7 +25,7 @@ var FORM_CONFIG = {
       "description": "Ask the society before repair, interior or renovation work in your flat.",
       "icon": "construct-outline",
       "workflow": "approval",
-      "payment": "required",
+      "payment": "notRequired",
       "paymentLabel": "Fee",
       "receipt": {
         "title": "Work permission",

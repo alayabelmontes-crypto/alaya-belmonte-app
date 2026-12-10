@@ -39,7 +39,7 @@ test('submission: numbering AB-00001.., plain columns, encrypted payload', () =>
   assert.equal(a.data.appNo, 'AB-00001');
   assert.equal(b.data.appNo, 'AB-00002');
   assert.equal(a.data.application.finalStatus, 'Pending');
-  assert.equal(a.data.application.paymentStatus, 'Pending');
+  assert.equal(a.data.application.paymentStatus, 'Not Required', 'repair work needs no payment');
   assert.equal(b.data.application.issueStatus, 'Pending');
   assert.equal(b.data.application.finalStatus, '');
 
@@ -150,7 +150,7 @@ const mailsTo = (env, to) => env.gas.__mails.filter((m) => m.to.split(',').inclu
 
 test('workflow ANY: one approval + payment verified = Approved; one email per change', () => {
   const { env, resident, chairman, secretary } = world();
-  const appNo = submit(env, resident, 'maintenance').data.appNo;
+  const appNo = submit(env, resident, 'liftUsage').data.appNo;
   let d = call(env, 'decide', { appNo, chairmanDecision: 'Approved' }, chairman).data;
   assert.equal(d.finalStatus, 'Pending', 'payment still pending');
   assert.equal(mailsTo(env, 'res@example.invalid').length, 0);
@@ -272,7 +272,7 @@ test('workflow: reject wins; payment rejected rejects', () => {
   const a = submit(env, resident, 'rentAgreement').data.appNo;
   call(env, 'decide', { appNo: a, chairmanDecision: 'Approved' }, chairman);
   assert.equal(call(env, 'decide', { appNo: a, secretaryDecision: 'Rejected' }, secretary).data.finalStatus, 'Rejected');
-  const b = submit(env, resident, 'maintenance').data.appNo;
+  const b = submit(env, resident, 'liftUsage').data.appNo;
   call(env, 'decide', { appNo: b, chairmanDecision: 'Approved' }, chairman);
   assert.equal(call(env, 'decide', { appNo: b, paymentStatus: 'Rejected' }, chairman).data.finalStatus, 'Rejected');
 });
@@ -298,7 +298,7 @@ test('decide: role limits and payment rules', () => {
   assert.equal(call(env, 'decide', { appNo, paymentStatus: 'Verified' }, chairman).error.code, 400, 'no payment for rent agreement');
   assert.equal(call(env, 'decide', { appNo }, chairman).error.code, 400, 'nothing to change');
   assert.equal(call(env, 'decide', { appNo, finalStatus: 'Approved' }, admin).error.code, 400, 'client cannot send final status');
-  const m = submit(env, resident, 'maintenance').data.appNo;
+  const m = submit(env, resident, 'liftUsage').data.appNo;
   assert.equal(call(env, 'decide', { appNo: m, paymentStatus: 'Not Required' }, admin).error.code, 400);
   const i = submit(env, resident, 'issue').data.appNo;
   assert.equal(call(env, 'decide', { appNo: i, chairmanDecision: 'Approved' }, chairman).error.code, 400);
@@ -381,7 +381,25 @@ test('vehicle sticker: the fee is optional (approve with or without it)', () => 
   d = call(env, 'decide', { appNo: b, decision: 'Approved', payment: { amount: 200, mode: 'Cash' } }, chairman).data;
   assert.equal(d.finalStatus, 'Approved');
   assert.equal(d.paymentStatus, 'Verified');
-  // Other fees stay required.
-  const m = submit(env, resident, 'maintenance').data.appNo;
+  // The lift deposit stays required.
+  const m = submit(env, resident, 'liftUsage').data.appNo;
   assert.equal(call(env, 'decide', { appNo: m, decision: 'Approved' }, chairman).error.code, 400);
+});
+
+test('repair work needs no payment; an older one still marked payment Pending can be approved', () => {
+  const env = setupBackend({ owner: 'admin@example.invalid' });
+  const resident = makeUser(env, 'res@example.invalid', 'resident').token;
+  const chairman = makeUser(env, 'chair@example.invalid', 'chairman').token;
+  const fresh = submit(env, resident, 'maintenance').data;
+  assert.equal(fresh.application.paymentStatus, 'Not Required');
+  assert.equal(call(env, 'decide', { appNo: fresh.appNo, decision: 'Approved' }, chairman).data.finalStatus, 'Approved');
+  // Submitted when repair work still needed a fee.
+  const old = submit(env, resident, 'maintenance').data.appNo;
+  env.ctx.withLock_(() => { const app = env.ctx.loadApp_(old); app.row.payment_status = 'Pending'; env.ctx.saveApp_(app); });
+  const d = call(env, 'getApplication', { appNo: old }, chairman).data;
+  assert.equal(d.paymentStatus, 'Pending');
+  assert.equal(d.paymentOptional, true);
+  const ok = call(env, 'decide', { appNo: old, decision: 'Approved' }, chairman);
+  assert.equal(ok.ok, true, JSON.stringify(ok));
+  assert.equal(ok.data.finalStatus, 'Approved');
 });

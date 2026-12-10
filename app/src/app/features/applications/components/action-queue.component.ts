@@ -243,7 +243,8 @@ export class ActionQueueComponent {
 
   /** Money must be entered before approving (an optional fee, like the sticker fee, can be skipped). */
   needsPayment(a: ApplicationSummary): boolean {
-    if (formType(a.type)?.payment === 'optional') return false;
+    const rule = formType(a.type)?.payment;
+    if (rule === 'optional' || rule === 'notRequired') return false;
     return a.paymentStatus === 'Pending' || a.paymentStatus === 'Rejected';
   }
 
@@ -266,7 +267,8 @@ export class ActionQueueComponent {
       ];
     }
     const steps: Step[] = [{ label: t('act.step.submitted'), state: 'done' }];
-    const optional = formType(a.type)?.payment === 'optional';
+    const rule = formType(a.type)?.payment;
+    const optional = rule === 'optional' || rule === 'notRequired';
     const payment = a.paymentStatus && a.paymentStatus !== 'Not Required' && (!optional || a.paymentStatus === 'Verified');
     if (payment) steps.push({ label: t('act.step.payment'), state: a.paymentStatus === 'Verified' ? 'done' : 'now' });
     const paid = !payment || a.paymentStatus === 'Verified';

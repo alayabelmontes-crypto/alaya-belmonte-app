@@ -144,7 +144,8 @@ function detailView_(app, ctx) {
     return { id: f.id, fieldKey: f.fieldKey, name: f.name, mimeType: f.mimeType, sizeBytes: f.sizeBytes, deleted: f.deleted };
   });
   view.paymentApplicable = app.row.payment_status !== 'Not Required' || paymentRequired_(app.row.type) || paymentOptional_(app.row.type);
-  view.paymentOptional = paymentOptional_(app.row.type);
+  // An old record can still say payment Pending for a type that no longer needs one: it is then optional.
+  view.paymentOptional = paymentOptional_(app.row.type) || (!paymentRequired_(app.row.type) && view.paymentApplicable);
   view.paymentDue = view.paymentApplicable ? paymentAmountDue_(app.row.type) : null;
   view.payment = p.payment || null;
   view.approvedAt = app.row.final_status === 'Approved' ? (p.approvedAt || '') : '';
@@ -345,7 +346,9 @@ function decide_(data, ctx) {
   if (isIssueType_(row.type)) {
     throw new ApiError(400, 'Use the issue screen for society issues.');
   }
-  var optional = paymentOptional_(row.type);
+  // Optional fee, or a type that no longer needs one (older applications may still say Pending).
+  var optional = paymentOptional_(row.type) ||
+    (!paymentRequired_(row.type) && (row.payment_status === 'Pending' || row.payment_status === 'Rejected'));
   var paymentApplies = paymentRequired_(row.type) || optional || row.payment_status !== 'Not Required';
   if (data.paymentStatus !== undefined) {
     if (!paymentApplies && data.paymentStatus !== 'Not Required') {
