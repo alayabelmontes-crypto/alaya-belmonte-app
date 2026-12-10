@@ -49,9 +49,7 @@
       @if (error()) {
         <p class="error" role="alert">{{ error() }}</p>
       }
-      @if (d.tampered) {
-        <p class="error" role="alert">{{ 'dash.tampered' | t: { n: d.tampered } }}</p>
-      }
+      <app-integrity-notice [count]="d.tampered" kind="records" />
 
       <div class="body" [class.reloading]="loading()">
         <!-- Applications -->

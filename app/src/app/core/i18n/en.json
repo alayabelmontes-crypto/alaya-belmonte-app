@@ -403,7 +403,6 @@
   "dues.dueTill": "Due till {month}. Months after that are not due yet.",
   "dues.notStarted": "The year {fy} has not started yet.",
   "dues.noRates": "Maintenance rates are not set. The admin can set them in Admin → Settings.",
-  "dues.tampered": "{n} payment record(s) failed an integrity check and are left out. Please tell the admin.",
   "dues.state.yearly": "Full year paid",
   "dues.state.pending": "{n} month(s) pending",
   "dues.state.upToDate": "Up to date",
@@ -460,7 +459,6 @@
   "home.dashboard": "Open the dashboard",
   "dash.updated": "Updated {time}",
   "dash.refresh": "Refresh",
-  "dash.tampered": "{n} record(s) failed an integrity check and are left out. Please tell the admin.",
   "dash.applications": "Applications",
   "dash.requests": "Requests received",
   "dash.requestsNote": "Not counting complaints",
@@ -949,5 +947,11 @@
   "dues.tapWaiting": "{month} is being checked by the chairman or secretary.",
   "pay.err.ref.chars": "Use only letters, digits, spaces, - and / in the number.",
   "pay.err.ref.cheque": "A cheque number has exactly 6 digits. You typed fewer.",
-  "pay.err.ref.short": "A bank reference has at least 6 characters. Copy it from your bank app or SMS."
+  "pay.err.ref.short": "A bank reference has at least 6 characters. Copy it from your bank app or SMS.",
+  "integrity.title": "{n} record(s) on hold for a check",
+  "integrity.body.payments": "One or more payment records were changed outside the app, so they are hidden for safety. Your other payments are not affected. Please let the chairman or secretary know so the admin can fix it.",
+  "integrity.body.records": "Some records were changed outside the app, so they are hidden from these totals for safety. Please let the admin know.",
+  "integrity.titleAdmin": "{n} record(s) failed the integrity check",
+  "integrity.bodyAdmin": "A row was edited directly in the Sheet. Run the integrity scan to find it, then restore it from the Sheet's version history or delete it if it was a test row.",
+  "integrity.openScan": "Open integrity scan"
 }

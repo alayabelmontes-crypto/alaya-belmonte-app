@@ -26,6 +26,7 @@ import {
 import { ApiRequestError } from '../../core/api/api.service';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { TranslatePipe } from '../../core/i18n/translate.pipe';
+import { IntegrityNoticeComponent } from '../../shared/integrity-notice.component';
 import { SOCIETY, flatMatches } from '../../core/society/society';
 import { RupeesPipe } from '../../shared/rupees.pipe';
 import { DuesOverview, DuesPayment, FlatDues, flatState, fyOptions, monthLabel } from './dues.model';
@@ -45,7 +46,7 @@ type Show = 'pending' | 'paid' | 'all';
  */
 @Component({
   selector: 'app-dues',
-  imports: [
+  imports: [IntegrityNoticeComponent, 
     IonHeader,
     IonToolbar,
     IonTitle,

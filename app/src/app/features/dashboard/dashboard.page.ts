@@ -20,6 +20,7 @@ import {
 import { ApiRequestError } from '../../core/api/api.service';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { TranslatePipe } from '../../core/i18n/translate.pipe';
+import { IntegrityNoticeComponent } from '../../shared/integrity-notice.component';
 import { formType } from '../applications/form-config';
 import { fyOptions, monthLabel } from '../dues/dues.model';
 import { formatRupees } from '../receipt/receipt';
@@ -46,7 +47,7 @@ interface Tile {
  */
 @Component({
   selector: 'app-dashboard',
-  imports: [
+  imports: [IntegrityNoticeComponent, 
     DatePipe,
     NgTemplateOutlet,
     RouterLink,

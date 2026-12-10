@@ -46,9 +46,7 @@
         </ion-button>
       </div>
 
-      @if (d.tampered) {
-        <p class="error" role="alert">{{ 'dues.tampered' | t: { n: d.tampered } }}</p>
-      }
+      <app-integrity-notice [count]="d.tampered" />
       @if (!d.amounts.owner.monthly && !d.amounts.tenant.monthly) {
         <p class="note surface">{{ 'dues.noRates' | t }}</p>
       } @else {

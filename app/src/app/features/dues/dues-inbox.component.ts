@@ -5,6 +5,7 @@ import { AlertController, IonButton, IonIcon, IonSpinner, ModalController, Toast
 import { ApiRequestError } from '../../core/api/api.service';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { TranslatePipe } from '../../core/i18n/translate.pipe';
+import { IntegrityNoticeComponent } from '../../shared/integrity-notice.component';
 import { RupeesPipe } from '../../shared/rupees.pipe';
 import { FileViewerComponent } from '../applications/components/file-viewer.component';
 import { formatDate } from '../receipt/receipt';
@@ -19,7 +20,7 @@ import { DuesService } from './dues.service';
  */
 @Component({
   selector: 'app-dues-inbox',
-  imports: [RouterLink, IonButton, IonIcon, IonSpinner, RupeesPipe, TranslatePipe],
+  imports: [IntegrityNoticeComponent, RouterLink, IonButton, IonIcon, IonSpinner, RupeesPipe, TranslatePipe],
   template: `
     @if (inbox(); as box) {
       @if (box.payments.length) {
@@ -28,9 +29,7 @@ import { DuesService } from './dues.service';
             <ion-icon name="notifications-outline" aria-hidden="true"></ion-icon>
             {{ 'inbox.title' | t: { n: box.payments.length } }}
           </h2>
-          @if (box.tampered) {
-            <p class="error" role="alert">{{ 'dues.tampered' | t: { n: box.tampered } }}</p>
-          }
+          <app-integrity-notice [count]="box.tampered" />
           @for (p of box.payments; track p.paymentId) {
             <div class="card surface" [class.focus]="focus() === p.paymentId" [attr.data-inbox-payment]="p.paymentId">
               @if (focus() === p.paymentId) {
