@@ -1,5 +1,5 @@
 import { Component, ElementRef, OnInit, effect, inject, input, output, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Router } from '@angular/router';
 import { AlertController, IonButton, IonIcon, IonSpinner, ModalController, ToastController } from '@ionic/angular/standalone';
 
 import { ApiRequestError } from '../../core/api/api.service';
@@ -20,7 +20,7 @@ import { DuesService } from './dues.service';
  */
 @Component({
   selector: 'app-dues-inbox',
-  imports: [IntegrityNoticeComponent, RouterLink, IonButton, IonIcon, IonSpinner, RupeesPipe, TranslatePipe],
+  imports: [IntegrityNoticeComponent, IonButton, IonIcon, IonSpinner, RupeesPipe, TranslatePipe],
   template: `
     @if (inbox(); as box) {
       @if (box.payments.length) {
@@ -31,19 +31,37 @@ import { DuesService } from './dues.service';
           </h2>
           <app-integrity-notice [count]="box.tampered" />
           @for (p of box.payments; track p.paymentId) {
-            <div class="card surface" [class.focus]="focus() === p.paymentId" [attr.data-inbox-payment]="p.paymentId">
+            <div
+              class="card surface"
+              [class.focus]="focus() === p.paymentId"
+              [attr.data-inbox-payment]="p.paymentId"
+              role="link"
+              tabindex="0"
+              [attr.aria-label]="'inbox.openAria' | t: { flat: p.flatNo, months: summary(p), amount: (p.amount | rupees) }"
+              (click)="open(p, $event)"
+              (keydown.enter)="open(p, $event)"
+            >
               @if (focus() === p.paymentId) {
                 <div class="focus-tag">{{ 'inbox.fromEmail' | t }}</div>
               }
-              <div class="line1">
-                <strong>{{ p.amount | rupees }}</strong>
-                <a class="flat" [routerLink]="['/dues/flat', p.flatNo]" [queryParams]="{ fy: p.fy }">{{ p.flatNo }}</a>
+              <div class="head">
+                <span class="flat-badge" data-test="inbox-flat">
+                  <ion-icon name="business-outline" aria-hidden="true"></ion-icon>{{ p.flatNo }}
+                </span>
+                <strong class="amount" data-test="inbox-amount">{{ p.amount | rupees }}</strong>
               </div>
-              <div class="line2">{{ summary(p) }} · {{ 'dues.planName.' + p.plan | t }}{{ p.occupancy ? ' · ' + ('dues.occ.' + p.occupancy | t) : '' }}</div>
-              @if (p.lateFee) {
-                <div class="late" data-test="inbox-late">{{ 'inbox.lateFee' | t: { amount: (p.lateFee | rupees) } }}</div>
-              }
-              <div class="line3">
+              <div class="months" data-test="inbox-months">{{ summary(p) }}</div>
+              <div class="tags">
+                <span class="tag">{{ 'dues.planName.' + p.plan | t }}</span>
+                @if (p.occupancy) {
+                  <span class="tag">{{ 'dues.occ.' + p.occupancy | t }}</span>
+                }
+                @if (p.lateFee) {
+                  <span class="tag late" data-test="inbox-late">{{ 'inbox.lateFee' | t: { amount: (p.lateFee | rupees) } }}</span>
+                }
+              </div>
+              <div class="meta">
+                <ion-icon [name]="p.mode === 'Cash' ? 'cash-outline' : p.mode === 'Cheque' ? 'document-outline' : p.mode === 'UPI' ? 'phone-portrait-outline' : 'business-outline'" aria-hidden="true"></ion-icon>
                 {{ 'inbox.paidOn' | t: { date: date(p.receivedOn), mode: p.mode } }}
                 @if (p.reference) {
                   · {{ 'inbox.ref' | t }} <span class="ref">{{ p.reference }}</span>
@@ -70,6 +88,7 @@ import { DuesService } from './dues.service';
                 @if (busy() === p.paymentId) {
                   <ion-spinner name="crescent"></ion-spinner>
                 }
+                <span class="open-hint" aria-hidden="true">{{ 'inbox.openDetails' | t }} <ion-icon name="chevron-forward-outline"></ion-icon></span>
               </div>
             </div>
           }
@@ -80,16 +99,22 @@ import { DuesService } from './dues.service';
   styles: `
     .inbox { margin-bottom: 16px; }
     h2 { display: flex; align-items: center; gap: 8px; font-size: 1.05rem; margin: 4px 0 10px; }
-    .card { padding: 14px 16px; margin-bottom: 10px; border-left: 4px solid var(--ion-color-warning); transition: box-shadow 0.3s ease; }
+    .card { position: relative; padding: 14px 16px; margin-bottom: 12px; border-left: 5px solid var(--ion-color-warning); border-radius: 16px; cursor: pointer; transition: box-shadow 0.2s ease, transform 0.15s ease; }
+    .card:focus-visible { outline: 3px solid var(--ion-color-secondary); outline-offset: 2px; }
+    @media (hover: hover) { .card:hover { transform: translateY(-1px); box-shadow: 0 8px 22px rgba(20, 40, 80, 0.12); } }
     .card.focus { box-shadow: 0 0 0 3px var(--ion-color-secondary), var(--ab-shadow-strong); }
     .focus-tag { display: inline-block; margin-bottom: 6px; padding: 2px 10px; border-radius: 999px; background: var(--ion-color-secondary); color: #fff; font-size: 0.75rem; font-weight: 700; }
-    .line1 { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
-    .line1 strong { font-size: 1.1rem; }
-    .flat { font-weight: 700; color: var(--ion-color-primary-shade); }
-    .line2, .line3 { font-size: 0.88rem; color: var(--ion-color-medium-shade); margin-top: 2px; }
-    .late { font-size: 0.85rem; color: var(--ion-color-danger-shade); font-weight: 600; margin-top: 2px; }
+    .head { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+    .flat-badge { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 10px; background: var(--ion-color-primary); color: #fff; font-weight: 800; font-size: 1.05rem; letter-spacing: 0.02em; ion-icon { font-size: 1rem; } }
+    .amount { font-size: 1.45rem; font-weight: 800; color: var(--ion-color-primary-shade); white-space: nowrap; }
+    .months { margin-top: 10px; font-size: 1.2rem; font-weight: 700; color: var(--ion-text-color); }
+    .tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+    .tag { padding: 2px 10px; border-radius: 999px; background: #eef2f7; color: #45566b; font-size: 0.78rem; font-weight: 600; }
+    .tag.late { background: #fdecec; color: var(--ion-color-danger-shade); }
+    .meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 8px; font-size: 0.86rem; color: var(--ion-color-medium-shade); ion-icon { font-size: 1rem; } }
     .ref { font-family: monospace; color: var(--ion-text-color); }
-    .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
+    .open-hint { margin-left: auto; display: inline-flex; align-items: center; gap: 2px; font-size: 0.85rem; font-weight: 600; color: var(--ion-color-primary); }
+    .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 10px; padding-top: 10px; border-top: 1px solid #eef1f5; }
     .muted { font-size: 0.85rem; color: var(--ion-color-medium-shade); }
     .error { color: var(--ion-color-danger); }
   `,
@@ -100,6 +125,7 @@ export class DuesInboxComponent implements OnInit {
   private readonly alerts = inject(AlertController);
   private readonly toasts = inject(ToastController);
   private readonly modals = inject(ModalController);
+  private readonly router = inject(Router);
 
   private readonly host = inject(ElementRef<HTMLElement>);
   /** Fired after a payment is approved or rejected, so the page reloads its figures. */
@@ -140,6 +166,12 @@ export class DuesInboxComponent implements OnInit {
       // The rest of the screen still works; the list shows again on the next refresh.
       this.inbox.set(null);
     }
+  }
+
+  /** Opens the flat's page at this payment (buttons on the card keep their own action). */
+  open(p: DuesPayment, event: Event): void {
+    if ((event.target as HTMLElement | null)?.closest('ion-button, button, a')) return;
+    void this.router.navigate(['/dues/flat', p.flatNo], { queryParams: { fy: p.fy, payment: p.paymentId } });
   }
 
   summary(p: DuesPayment): string {

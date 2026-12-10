@@ -131,8 +131,12 @@ button.cell {
   color: inherit;
   cursor: pointer;
 }
-.line1 { display: flex; justify-content: space-between; align-items: center; gap: 8px; strong, s { font-size: 1.2rem; } }
-.line2 { font-size: 0.92rem; font-weight: 500; }
+.line1 { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+/* The month is the headline; the amount comes next. */
+.mtitle { font-size: 1.3rem; font-weight: 800; letter-spacing: -0.01em; line-height: 1.2; color: var(--ion-color-primary-shade); }
+.line2 { font-size: 0.92rem; font-weight: 500; color: var(--ion-color-medium-shade); }
+.amt { font-size: 1.05rem; font-weight: 700; color: var(--ion-text-color); }
+.payment.focus { box-shadow: 0 0 0 3px var(--ion-color-secondary), 0 8px 22px rgba(20, 40, 80, 0.14); }
 .line3 { font-size: 0.8rem; color: var(--ion-color-medium-shade); }
 .reason { margin-top: 6px; padding: 8px 10px; border-radius: 10px; background: #fdecec; color: #8f1d1d; font-size: 0.85rem; }
 .notes { white-space: pre-line; font-style: italic; }

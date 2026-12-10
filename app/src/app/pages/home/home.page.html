@@ -45,9 +45,10 @@
             @for (p of myWaiting(); track p.paymentId) {
               <a class="pay-track" routerLink="/my-dues" data-test="home-waiting">
                 <span class="pay-track-head">
-                  <strong>{{ p.amount | rupees }}</strong>
+                  <strong class="pt-month">{{ monthsText(p.months) }}</strong>
                   <app-pay-status-pill status="Pending" />
                 </span>
+                <span class="pt-amount">{{ p.amount | rupees }}</span>
                 <app-pay-progress status="Pending" />
               </a>
             }

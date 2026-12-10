@@ -1032,5 +1032,7 @@
   "duesSet.save": "Save settings",
   "duesSet.saved": "Maintenance settings saved.",
   "duesSet.err.number": "Please enter whole rupees (0 or more) in every amount.",
-  "duesSet.err.big": "That amount looks too large. Please check it."
+  "duesSet.err.big": "That amount looks too large. Please check it.",
+  "inbox.openDetails": "Details",
+  "inbox.openAria": "Flat {flat}, {months}, {amount}: open details"
 }

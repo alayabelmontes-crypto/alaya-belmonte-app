@@ -86,6 +86,8 @@ export class DuesFlatPage implements ViewWillEnter {
   readonly fyParam = input<string>('', { alias: 'fy' });
   /** Optional query parameter ?pay=now or ?pay=paid: opens the pay screen straight away (from Home). */
   readonly payParam = input<string>('', { alias: 'pay' });
+  /** Optional ?payment=MD-00012 (from the "To confirm" list): that payment is highlighted and scrolled to. */
+  readonly focusPayment = input<string>('', { alias: 'payment' });
 
   readonly isCommittee = computed(() => COMMITTEE_ROLES.includes(this.session.role() ?? 'resident'));
   readonly data = signal<FlatYear | null>(null);
@@ -187,6 +189,10 @@ export class DuesFlatPage implements ViewWillEnter {
       const d = await this.dues.flat(this.fy() || undefined, this.isCommittee() ? this.flatNo() : undefined);
       this.data.set(d);
       this.fy.set(d.fy);
+      const focus = this.focusPayment();
+      if (focus) {
+        setTimeout(() => document.querySelector(`[data-payment="${CSS.escape(focus)}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 300);
+      }
     } catch (err) {
       this.error.set(err instanceof ApiRequestError ? err.message : this.i18n.t('error.generic'));
     } finally {
