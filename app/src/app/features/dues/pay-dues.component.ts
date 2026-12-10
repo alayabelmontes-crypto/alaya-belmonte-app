@@ -95,6 +95,8 @@ export class PayDuesComponent {
   readonly year = input.required<FlatYear>();
   /** Which tab opens first. */
   readonly startWith = input<PayKind>('pay');
+  /** Months to start with (indexes, April = 0), e.g. the month tile the resident tapped. */
+  readonly startMonths = input<number[]>([]);
   readonly closed = output<void>();
   readonly saved = output<DuesPayment>();
 
@@ -160,9 +162,10 @@ export class PayDuesComponent {
     this.kind.set(this.online() ? this.startWith() : 'paid');
     this.occupancy.set(this.year().occupancy.value);
     this.plan.set('Monthly');
-    // Start with the oldest month still due, so the usual case is one tap.
+    // Start with the tapped month, else the oldest month still due, so the usual case is one tap.
+    const wanted = this.startMonths().filter((i) => i >= 0 && i < 12 && !this.taken().has(i));
     const first = this.year().pending.find((i) => !this.taken().has(i));
-    this.selected.set(first === undefined ? new Set() : new Set([first]));
+    this.selected.set(wanted.length ? new Set(wanted) : first === undefined ? new Set() : new Set([first]));
     this.mode.set('UPI');
     this.reference.set('');
     this.paidOn.set(today());

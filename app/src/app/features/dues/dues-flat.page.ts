@@ -91,6 +91,8 @@ export class DuesFlatPage implements ViewWillEnter {
   readonly recording = signal(false);
   readonly paying = signal(false);
   readonly payKind = signal<PayKind>('pay');
+  /** Months ticked when the pay screen opens (from a tapped month tile). */
+  readonly payMonths = signal<number[]>([]);
   readonly savingOccupancy = signal(false);
   readonly occupancies = OCCUPANCIES;
   readonly canRecord = computed(() => DUES_RECORD_ROLES.includes(this.session.role() ?? 'resident'));
@@ -112,9 +114,30 @@ export class DuesFlatPage implements ViewWillEnter {
     });
   }
 
-  openPay(kind: PayKind): void {
+  openPay(kind: PayKind, months: number[] = []): void {
     this.payKind.set(kind);
+    this.payMonths.set(months);
     this.paying.set(true);
+  }
+
+  /**
+   * Resident taps a month tile: a month to pay opens the pay screen with it
+   * ticked; a paid month opens its receipt; a month being checked says so.
+   */
+  async tapMonth(i: number): Promise<void> {
+    const d = this.data();
+    if (!d || this.isCommittee()) return;
+    const s = this.state(i);
+    if (s === 'paid') {
+      const p = this.active().find((x) => x.months.includes(d.months[i]));
+      if (p) this.openReceipt(p);
+      return;
+    }
+    if (s === 'waiting') {
+      await this.toast(this.i18n.t('dues.tapWaiting', { month: monthLabel(d.months[i]) }), 'medium');
+      return;
+    }
+    if (this.canPay()) this.openPay(d.upi ? 'pay' : 'paid', [i]);
   }
 
   readonly years = computed(() => {

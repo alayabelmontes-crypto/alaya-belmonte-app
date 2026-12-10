@@ -104,7 +104,7 @@
       </section>
 
       @if (!isCommittee()) {
-        <section class="occupancy surface" data-test="occupancy">
+        <section class="occupancy surface" [class.set]="!!d.occupancy.value" data-test="occupancy">
           @if (!d.occupancy.value) {
             <strong>{{ 'occ.question' | t }}</strong>
             <p class="muted">{{ 'occ.why' | t: { owner: (d.amounts.owner.monthly | rupees), tenant: (d.amounts.tenant.monthly | rupees) } }}</p>
@@ -128,14 +128,39 @@
 
       <div class="main-col">
       <h2 class="first">{{ 'dues.months' | t }}</h2>
+      @if (!isCommittee()) {
+        <p class="muted small tap-hint">{{ 'dues.tapHint' | t }}</p>
+      }
       <div class="grid" role="list" [attr.aria-label]="'dues.months' | t">
         @for (m of d.months; track m; let i = $index) {
           @let s = state(i);
-          <div class="cell" [class]="'cell ' + s" role="listitem" [attr.data-month]="m">
-            <strong>{{ monthName(m, true) }}</strong>
-            <small>{{ m.slice(0, 4) }}</small>
-            <span class="tag">{{ 'dues.cell.' + s | t }}</span>
-          </div>
+          @if (isCommittee()) {
+            <div class="cell" [class]="'cell ' + s" role="listitem" [attr.data-month]="m">
+              <strong>{{ monthName(m, true) }}</strong>
+              <small>{{ m.slice(0, 4) }}</small>
+              <span class="tag">{{ 'dues.cell.' + s | t }}</span>
+            </div>
+          } @else {
+            <div role="listitem">
+              <button
+                type="button"
+                class="cell tap"
+                [class]="'cell tap ' + s"
+                [attr.data-month]="m"
+                [attr.aria-label]="monthName(m) + ': ' + ('dues.cell.' + s | t) + (s === 'paid' ? ', ' + ('dues.tapReceipt' | t) : s === 'waiting' ? '' : ', ' + ('dues.tapPay' | t))"
+                (click)="tapMonth(i)"
+              >
+                <strong>{{ monthName(m, true) }}</strong>
+                <small>{{ m.slice(0, 4) }}</small>
+                <span class="tag">{{ 'dues.cell.' + s | t }}</span>
+                @if (s === 'due' || s === 'later') {
+                  <span class="action">{{ 'dues.tapPay' | t }} ›</span>
+                } @else if (s === 'paid') {
+                  <span class="action">{{ 'dues.receipt' | t }} ›</span>
+                }
+              </button>
+            </div>
+          }
         }
       </div>
 
@@ -231,7 +256,7 @@
     }
   </main>
   @if (!isCommittee() && data(); as y) {
-    <app-pay-dues [isOpen]="paying()" [year]="y" [startWith]="payKind()" (closed)="paying.set(false)" (saved)="onPaid($event)"></app-pay-dues>
+    <app-pay-dues [isOpen]="paying()" [year]="y" [startWith]="payKind()" [startMonths]="payMonths()" (closed)="paying.set(false)" (saved)="onPaid($event)"></app-pay-dues>
   }
   @if (canRecord() && fy()) {
     <app-record-dues

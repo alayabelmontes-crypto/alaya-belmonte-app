@@ -80,6 +80,28 @@ h2.first { margin-top: 4px; }
   &.waiting { background: rgba(var(--ion-color-warning-rgb), 0.18); color: var(--ion-color-warning-shade); }
   &.later { background: var(--ion-color-step-100, #f2f4f7); color: var(--ion-color-medium-shade); }
 }
+/* Resident: each month is a button (pay it, or open its receipt). */
+button.cell {
+  width: 100%;
+  height: 100%;
+  border: 1.5px solid transparent;
+  font: inherit;
+  cursor: pointer;
+  transition: transform 0.12s ease, box-shadow 0.12s ease, border-color 0.12s ease;
+  &:hover { transform: translateY(-2px); box-shadow: var(--ab-shadow); border-color: currentColor; }
+  &:active { transform: scale(0.97); }
+  &:focus-visible { outline: 3px solid var(--ion-color-secondary); outline-offset: 2px; }
+  &.waiting { cursor: default; }
+  .action {
+    margin-top: 6px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: #fff;
+    font-size: 0.7rem;
+    font-weight: 700;
+  }
+}
+.tap-hint { margin: -4px 0 10px; }
 .payments { display: flex; flex-direction: column; gap: 10px; }
 .payment {
   display: flex;
@@ -117,5 +139,12 @@ h2.first { margin-top: 4px; }
   margin: 0 0 14px;
   p { margin: 0; font-size: 0.88rem; }
   span { display: flex; align-items: center; gap: 6px; ion-icon { color: var(--ion-color-success); font-size: 1.2rem; } }
+}
+.occupancy.set {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 8px 8px 14px;
+  ion-button { margin: 0; }
 }
 .occ-buttons { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 6px; }

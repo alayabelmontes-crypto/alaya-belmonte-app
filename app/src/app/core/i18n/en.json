@@ -943,5 +943,9 @@
   "pay.report": "Submit payment",
   "pay.reportHelp": "Paid at the society office or by transfer? Add the details and a photo of the receipt; the chairman or secretary approves it and your receipt is ready.",
   "admin.users.occupancy": "Owner or tenant",
-  "admin.users.occupancyNone": "Not given yet"
+  "admin.users.occupancyNone": "Not given yet",
+  "dues.tapHint": "Tap a month to pay it, or a paid month for its receipt.",
+  "dues.tapPay": "Pay",
+  "dues.tapReceipt": "open the receipt",
+  "dues.tapWaiting": "{month} is being checked by the chairman or secretary."
 }
