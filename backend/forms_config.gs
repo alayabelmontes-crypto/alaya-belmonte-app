@@ -21,8 +21,8 @@ var FORM_CONFIG = {
   },
   "types": {
     "maintenance": {
-      "label": "Maintenance / Renovation work",
-      "description": "Permission for repair, interior or renovation work in your flat.",
+      "label": "Renovation / Repair work",
+      "description": "Ask the society before repair, interior or renovation work in your flat.",
       "icon": "construct-outline",
       "workflow": "approval",
       "payment": "required",

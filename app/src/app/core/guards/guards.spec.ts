@@ -10,9 +10,9 @@ describe('route guards', () => {
   let session: SessionStore;
   let router: Router;
 
-  const run = (guard: CanActivateFn) =>
+  const run = (guard: CanActivateFn, url = '/x') =>
     TestBed.runInInjectionContext(() =>
-      guard({} as ActivatedRouteSnapshot, {} as RouterStateSnapshot),
+      guard({} as ActivatedRouteSnapshot, { url } as RouterStateSnapshot),
     );
   const urlOf = (result: unknown) => (result instanceof UrlTree ? router.serializeUrl(result) : result);
   const user = (patch: Partial<SessionUser>): SessionUser => ({
@@ -106,7 +106,13 @@ describe('route guards', () => {
     it('lets the chairman in while acting as a resident of their flat', () => {
       session.setUser(user({ role: 'resident', realRole: 'chairman', testRole: 'resident', mode: 'resident' }));
       expect(run(realRoleGuard(['chairman', 'secretary']))).toBeTrue();
-      expect(urlOf(run(roleGuard(['chairman', 'secretary'])))).toBe('/home');
+      expect(urlOf(run(roleGuard(['resident', 'admin'])))).toBeTrue();
+    });
+    it('offers the mode choice when a resident-mode chairman opens a committee link', () => {
+      session.setUser(user({ role: 'resident', realRole: 'chairman', testRole: 'resident', mode: 'resident' }));
+      expect(urlOf(run(roleGuard(['chairman', 'secretary']), '/dues?review=MD-00002'))).toBe(
+        '/choose-mode?next=%2Fdues%3Freview%3DMD-00002',
+      );
     });
     it('keeps residents and signed-out users out', () => {
       session.setUser(user({ role: 'resident' }));

@@ -1,153 +1,219 @@
-<ion-modal [isOpen]="isOpen()" (didDismiss)="closed.emit()">
+<ion-modal [isOpen]="isOpen()" (didDismiss)="closed.emit()" class="ab-modal-wide">
   <ng-template>
     <ion-header>
       <ion-toolbar>
         <ion-buttons slot="start">
           <ion-button (click)="closed.emit()">{{ 'common.cancel' | t }}</ion-button>
         </ion-buttons>
-        <ion-title>{{ 'pay.title' | t }}</ion-title>
+        <ion-title>{{ (kind() === 'pay' ? 'pay.title' : 'pay.titlePaid') | t }}</ion-title>
+      </ion-toolbar>
+      <ion-toolbar class="kind-bar">
+        <ion-segment [value]="kind()" (ionChange)="setKind($event.detail.value)" data-field="pay-kind">
+          <ion-segment-button value="pay">
+            <ion-icon name="qr-code-outline" aria-hidden="true"></ion-icon>
+            <ion-label>{{ 'pay.kind.pay' | t }}</ion-label>
+          </ion-segment-button>
+          <ion-segment-button value="paid" data-test="pay-kind-paid">
+            <ion-icon name="receipt-outline" aria-hidden="true"></ion-icon>
+            <ion-label>{{ 'pay.kind.paid' | t }}</ion-label>
+          </ion-segment-button>
+        </ion-segment>
       </ion-toolbar>
     </ion-header>
     <ion-content class="ion-padding">
       @let y = year();
       <div class="pay">
-        <p class="who">
-          <ion-icon name="business-outline" aria-hidden="true"></ion-icon>
-          {{ y.flatNo }} · {{ 'dues.occ.' + y.occupancy.value | t }} · {{ y.fy }}
-        </p>
+        <div class="col">
+          <p class="who">
+            <ion-icon name="business-outline" aria-hidden="true"></ion-icon>
+            <span>{{ 'pay.who' | t: { flat: y.flatNo, fy: y.fy } }}</span>
+            @if (occupancy() && !needsOccupancy()) {
+              <span class="pill">{{ 'dues.occ.' + occupancy() | t }}</span>
+            }
+          </p>
 
-        <h2><span class="step">1</span> {{ 'pay.step1' | t }}</h2>
-        <ion-segment [value]="plan()" (ionChange)="setPlan($event.detail.value)" data-field="pay-plan">
-          <ion-segment-button value="Monthly"><ion-label>{{ 'dues.planName.Monthly' | t }}</ion-label></ion-segment-button>
-          <ion-segment-button value="Yearly" [disabled]="!yearlyAllowed()"><ion-label>{{ 'dues.planName.Yearly' | t }}</ion-label></ion-segment-button>
-        </ion-segment>
-        <ion-note class="hint">
-          @if (!yearlyAllowed()) {
-            {{ 'pay.yearlyNotAllowed' | t }}
-          } @else if (y.amounts.discountMonths > 0) {
-            {{ 'pay.yearlyOffer' | t: { yearly: (rate().yearly | rupees), months: 12 - y.amounts.discountMonths, free: y.amounts.discountMonths, saving: (saving12() | rupees) } }}
-          } @else {
-            {{ 'pay.monthlyRate' | t: { monthly: (rate().monthly | rupees) } }}
+          @if (needsOccupancy()) {
+            <section class="block" data-test="pay-occupancy">
+              <h2>{{ 'pay.youAre' | t }}</h2>
+              <div class="choices" role="radiogroup" [attr.aria-label]="'pay.youAre' | t">
+                @for (o of occupancies; track o) {
+                  <button
+                    type="button"
+                    class="choice"
+                    role="radio"
+                    [class.on]="occupancy() === o"
+                    [attr.aria-checked]="occupancy() === o"
+                    [attr.data-occupancy]="o"
+                    (click)="setOccupancy(o)"
+                  >
+                    <ion-icon [name]="o === 'Owner' ? 'home-outline' : 'key-outline'" aria-hidden="true"></ion-icon>
+                    <strong>{{ 'dues.occ.' + o | t }}</strong>
+                    <small>{{ 'pay.perMonth' | t: { amount: ((o === 'Owner' ? y.amounts.owner.monthly : y.amounts.tenant.monthly) | rupees) } }}</small>
+                  </button>
+                }
+              </div>
+              <ion-note class="hint">{{ 'pay.occupancyHelp' | t }}</ion-note>
+            </section>
           }
-        </ion-note>
 
-        <div class="months" role="group" [attr.aria-label]="'dues.chooseMonths' | t">
-          @for (m of y.months; track m; let i = $index) {
-            @let tk = isTaken(i);
-            @let on = plan() === 'Yearly' || selected().has(i);
-            <button
-              type="button"
-              class="month"
-              [class.paid]="tk === 'paid'"
-              [class.waiting]="tk === 'waiting'"
-              [class.on]="on && !tk"
-              [disabled]="!!tk || plan() === 'Yearly'"
-              [attr.aria-pressed]="on"
-              [attr.data-month]="m"
-              (click)="toggle(i)"
-            >
-              <span>{{ label(m) }}</span>
-              <small>{{ tk ? ('dues.cell.' + tk | t) : m.slice(0, 4) }}</small>
-            </button>
-          }
-        </div>
-
-        <div class="total" data-test="pay-amount">
-          <span>{{ 'pay.toPay' | t }}</span>
-          <strong>{{ amount() | rupees }}</strong>
-        </div>
-
-        <h2><span class="step">2</span> {{ 'pay.step2' | t }}</h2>
-        @if (y.upi; as upi) {
-          @if (link(); as l) {
-            <div class="upi surface">
-              @if (qr(); as q) {
-                <img class="qr" [src]="q" [alt]="'pay.qrAlt' | t: { amount: (amount() | rupees) }" width="200" height="200" />
-              }
-              <p class="payee"><strong>{{ upi.name }}</strong><br />{{ upi.id }}</p>
-              <ion-button fill="clear" size="small" (click)="copyUpi()">
-                <ion-icon slot="start" [name]="copied() ? 'checkmark-outline' : 'copy-outline'" aria-hidden="true"></ion-icon>
-                {{ (copied() ? 'pay.copied' : 'pay.copyUpi') | t }}
-              </ion-button>
-              <ion-button expand="block" [href]="l" data-test="pay-upi-app">
-                <ion-icon slot="start" name="phone-portrait-outline" aria-hidden="true"></ion-icon>
-                {{ 'pay.openUpi' | t: { amount: (amount() | rupees) } }}
-              </ion-button>
-              <ion-note class="hint">{{ 'pay.qrHelp' | t }}</ion-note>
-            </div>
-          } @else {
-            <p class="muted">{{ 'pay.chooseFirst' | t }}</p>
-          }
-        } @else {
-          <p class="note surface">{{ 'pay.noUpi' | t }}</p>
-        }
-
-        <h2><span class="step">3</span> {{ 'pay.step3' | t }}</h2>
-        <p class="muted small">{{ 'pay.step3Help' | t }}</p>
-        <ion-select
-          [value]="mode()"
-          (ionChange)="setMode($event.detail.value)"
-          [label]="'receipt.mode' | t"
-          labelPlacement="stacked"
-          fill="outline"
-          interface="popover"
-          data-field="pay-mode"
-        >
-          @for (m of modes; track m) {
-            <ion-select-option [value]="m">{{ m }}</ion-select-option>
-          }
-        </ion-select>
-        <ion-input
-          [ngModel]="reference()"
-          (ngModelChange)="reference.set($event ?? '')"
-          data-field="pay-reference"
-          [label]="(mode() === 'UPI' ? 'pay.utr' : 'pay.bankRef') | t"
-          labelPlacement="stacked"
-          fill="outline"
-          maxlength="40"
-          [inputmode]="mode() === 'UPI' ? 'numeric' : 'text'"
-          [helperText]="(mode() === 'UPI' ? 'pay.utrHelp' : 'pay.bankRefHelp') | t"
-        ></ion-input>
-        @if (refProblem() === 'utr') {
-          <ion-note class="hint warn">{{ 'pay.utrCheck' | t }}</ion-note>
-        }
-        <ion-input
-          type="date"
-          [ngModel]="paidOn()"
-          (ngModelChange)="paidOn.set($event ?? '')"
-          data-field="pay-date"
-          [label]="'pay.paidOn' | t"
-          labelPlacement="stacked"
-          fill="outline"
-          [max]="maxDate"
-        ></ion-input>
-
-        <div class="proof">
-          @if (proof(); as p) {
-            <div class="proof-item surface">
-              @if (p.previewUrl) {
-                <img [src]="p.previewUrl" alt="" />
+          <section class="block">
+            <h2><span class="step">1</span> {{ 'pay.step1' | t }}</h2>
+            <ion-segment [value]="plan()" (ionChange)="setPlan($event.detail.value)" data-field="pay-plan">
+              <ion-segment-button value="Monthly"><ion-label>{{ 'dues.planName.Monthly' | t }}</ion-label></ion-segment-button>
+              <ion-segment-button value="Yearly" [disabled]="!yearlyAllowed()"><ion-label>{{ 'dues.planName.Yearly' | t }}</ion-label></ion-segment-button>
+            </ion-segment>
+            <ion-note class="hint">
+              @if (!yearlyAllowed()) {
+                {{ 'pay.yearlyNotAllowed' | t }}
+              } @else if (y.amounts.discountMonths > 0) {
+                {{ 'pay.yearlyOffer' | t: { yearly: (rate().yearly | rupees), months: 12 - y.amounts.discountMonths, free: y.amounts.discountMonths, saving: (saving12() | rupees) } }}
               } @else {
-                <ion-icon name="document-outline" aria-hidden="true"></ion-icon>
+                {{ 'pay.monthlyRate' | t: { monthly: (rate().monthly | rupees) } }}
               }
-              <span>{{ p.name }}</span>
-              <ion-button fill="clear" color="danger" size="small" (click)="removeProof()" [attr.aria-label]="'pay.removeProof' | t">
-                <ion-icon slot="icon-only" name="close-outline" aria-hidden="true"></ion-icon>
-              </ion-button>
+            </ion-note>
+
+            <div class="months" role="group" [attr.aria-label]="'dues.chooseMonths' | t">
+              @for (m of y.months; track m; let i = $index) {
+                @let tk = isTaken(i);
+                @let on = plan() === 'Yearly' || selected().has(i);
+                <button
+                  type="button"
+                  class="month"
+                  [class.paid]="tk === 'paid'"
+                  [class.waiting]="tk === 'waiting'"
+                  [class.on]="on && !tk"
+                  [disabled]="!!tk || plan() === 'Yearly'"
+                  [attr.aria-pressed]="on"
+                  [attr.data-month]="m"
+                  (click)="toggle(i)"
+                >
+                  <span>{{ label(m) }}</span>
+                  <small>{{ tk ? ('dues.cell.' + tk | t) : m.slice(0, 4) }}</small>
+                </button>
+              }
             </div>
-          } @else {
-            <label class="add-proof">
-              <input type="file" accept="image/*,application/pdf" (change)="chooseProof($event)" data-field="pay-proof" />
-              @if (preparing()) {
-                <ion-spinner name="crescent"></ion-spinner>
-              } @else {
-                <ion-icon name="image-outline" aria-hidden="true"></ion-icon>
-              }
-              {{ 'pay.addProof' | t }}
-            </label>
-          }
+
+            <div class="total" data-test="pay-amount">
+              <span>{{ (kind() === 'pay' ? 'pay.toPay' : 'pay.youPaid') | t }}</span>
+              <strong>{{ amount() | rupees }}</strong>
+            </div>
+          </section>
         </div>
 
+        <div class="col">
+          @if (kind() === 'pay') {
+            <section class="block">
+              <h2><span class="step">2</span> {{ 'pay.step2' | t }}</h2>
+              @if (y.upi; as upi) {
+                @if (link(); as l) {
+                  <div class="upi surface">
+                    @if (qr(); as q) {
+                      <img class="qr" [src]="q" [alt]="'pay.qrAlt' | t: { amount: (amount() | rupees) }" width="200" height="200" />
+                    }
+                    <p class="payee"><strong>{{ upi.name }}</strong><br />{{ upi.id }}</p>
+                    <ion-button fill="clear" size="small" (click)="copyUpi()">
+                      <ion-icon slot="start" [name]="copied() ? 'checkmark-outline' : 'copy-outline'" aria-hidden="true"></ion-icon>
+                      {{ (copied() ? 'pay.copied' : 'pay.copyUpi') | t }}
+                    </ion-button>
+                    <ion-button expand="block" [href]="l" data-test="pay-upi-app">
+                      <ion-icon slot="start" name="phone-portrait-outline" aria-hidden="true"></ion-icon>
+                      {{ 'pay.openUpi' | t: { amount: (amount() | rupees) } }}
+                    </ion-button>
+                    <ion-note class="hint">{{ 'pay.qrHelp' | t }}</ion-note>
+                  </div>
+                } @else {
+                  <p class="muted">{{ (occupancy() ? 'pay.chooseFirst' : 'pay.chooseOccupancyFirst') | t }}</p>
+                }
+              } @else {
+                <div class="note surface">
+                  <p>{{ 'pay.noUpi' | t }}</p>
+                  <ion-button fill="outline" size="small" (click)="setKind('paid')">{{ 'pay.kind.paid' | t }}</ion-button>
+                </div>
+              }
+            </section>
+          }
+
+          <section class="block">
+            <h2>
+              <span class="step">{{ kind() === 'pay' ? 3 : 2 }}</span>
+              {{ (kind() === 'pay' ? 'pay.step3' : 'pay.step3Paid') | t }}
+            </h2>
+            <p class="muted small">{{ (kind() === 'pay' ? 'pay.step3Help' : 'pay.step3PaidHelp') | t }}</p>
+            <div class="chips" role="radiogroup" [attr.aria-label]="'receipt.mode' | t" data-field="pay-mode">
+              @for (m of modes(); track m) {
+                <button
+                  type="button"
+                  class="chip"
+                  role="radio"
+                  [class.on]="mode() === m"
+                  [attr.aria-checked]="mode() === m"
+                  [attr.data-mode]="m"
+                  (click)="setMode(m)"
+                >
+                  <ion-icon [name]="m === 'UPI' ? 'phone-portrait-outline' : m === 'Bank transfer' ? 'business-outline' : m === 'Cash' ? 'cash-outline' : 'document-outline'" aria-hidden="true"></ion-icon>
+                  {{ 'pay.mode.' + m | t }}
+                </button>
+              }
+            </div>
+            <ion-input
+              [ngModel]="reference()"
+              (ngModelChange)="reference.set($event ?? '')"
+              data-field="pay-reference"
+              [label]="refKey('label') | t"
+              labelPlacement="stacked"
+              fill="outline"
+              maxlength="40"
+              [inputmode]="mode() === 'UPI' || mode() === 'Cheque' ? 'numeric' : 'text'"
+              [helperText]="refKey('help') | t"
+            ></ion-input>
+            @if (refProblem() === 'utr') {
+              <ion-note class="hint warn">{{ 'pay.utrCheck' | t }}</ion-note>
+            }
+            <ion-input
+              type="date"
+              [ngModel]="paidOn()"
+              (ngModelChange)="paidOn.set($event ?? '')"
+              data-field="pay-date"
+              [label]="'pay.paidOn' | t"
+              labelPlacement="stacked"
+              fill="outline"
+              [max]="maxDate"
+            ></ion-input>
+
+            <div class="proof">
+              @if (proof(); as p) {
+                <div class="proof-item surface">
+                  @if (p.previewUrl) {
+                    <img [src]="p.previewUrl" alt="" />
+                  } @else {
+                    <ion-icon name="document-outline" aria-hidden="true"></ion-icon>
+                  }
+                  <span>{{ p.name }}</span>
+                  <ion-button fill="clear" color="danger" size="small" (click)="removeProof()" [attr.aria-label]="'pay.removeProof' | t">
+                    <ion-icon slot="icon-only" name="close-outline" aria-hidden="true"></ion-icon>
+                  </ion-button>
+                </div>
+              } @else {
+                <label class="add-proof">
+                  <input type="file" accept="image/*,application/pdf" (change)="chooseProof($event)" data-field="pay-proof" />
+                  @if (preparing()) {
+                    <ion-spinner name="crescent"></ion-spinner>
+                  } @else {
+                    <ion-icon name="camera-outline" aria-hidden="true"></ion-icon>
+                  }
+                  <span>
+                    {{ (mode() === 'Cash' || mode() === 'Cheque' ? 'pay.addReceiptPhoto' : 'pay.addProof') | t }}
+                    <small>{{ 'pay.proofTypes' | t }}</small>
+                  </span>
+                </label>
+              }
+            </div>
+          </section>
+        </div>
+      </div>
+    </ion-content>
+    <ion-footer class="pay-footer">
+      <div class="footer-inner">
         @if (submitted() && problem(); as key) {
           <p class="error" role="alert">{{ key | t }}</p>
         }
@@ -158,11 +224,12 @@
           @if (saving()) {
             <ion-spinner name="crescent"></ion-spinner>
           } @else {
-            {{ 'pay.send' | t: { amount: (amount() | rupees) } }}
+            <ion-icon slot="start" name="send-outline" aria-hidden="true"></ion-icon>
+            {{ (kind() === 'pay' ? 'pay.send' : 'pay.sendPaid') | t: { amount: (amount() | rupees) } }}
           }
         </ion-button>
         <ion-note class="hint center-text">{{ 'pay.afterSend' | t }}</ion-note>
       </div>
-    </ion-content>
+    </ion-footer>
   </ng-template>
 </ion-modal>

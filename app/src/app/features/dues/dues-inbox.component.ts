@@ -1,4 +1,4 @@
-import { Component, OnInit, inject, output, signal } from '@angular/core';
+import { Component, ElementRef, OnInit, effect, inject, input, output, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { AlertController, IonButton, IonIcon, IonSpinner, ModalController, ToastController } from '@ionic/angular/standalone';
 
@@ -32,7 +32,10 @@ import { DuesService } from './dues.service';
             <p class="error" role="alert">{{ 'dues.tampered' | t: { n: box.tampered } }}</p>
           }
           @for (p of box.payments; track p.paymentId) {
-            <div class="card surface" [attr.data-inbox-payment]="p.paymentId">
+            <div class="card surface" [class.focus]="focus() === p.paymentId" [attr.data-inbox-payment]="p.paymentId">
+              @if (focus() === p.paymentId) {
+                <div class="focus-tag">{{ 'inbox.fromEmail' | t }}</div>
+              }
               <div class="line1">
                 <strong>{{ p.amount | rupees }}</strong>
                 <a class="flat" [routerLink]="['/dues/flat', p.flatNo]" [queryParams]="{ fy: p.fy }">{{ p.flatNo }}</a>
@@ -44,6 +47,9 @@ import { DuesService } from './dues.service';
                   · {{ 'inbox.ref' | t }} <span class="ref">{{ p.reference }}</span>
                 }
               </div>
+              @if (p.occupancyUnconfirmed) {
+                <div class="line3 occ-note">{{ 'inbox.alsoConfirms' | t: { choice: ('dues.occ.' + p.occupancy | t) } }}</div>
+              }
               <div class="actions">
                 @if (p.proofFileId) {
                   <ion-button fill="outline" size="small" (click)="viewProof(p)" data-test="inbox-proof">
@@ -69,7 +75,7 @@ import { DuesService } from './dues.service';
             </div>
           }
           @for (o of box.occupancy; track o.userId) {
-            <div class="card surface occ" [attr.data-inbox-occupancy]="o.flatNo">
+            <div class="card surface occ" [class.focus]="focus() === 'occupancy'" [attr.data-inbox-occupancy]="o.flatNo">
               <div class="line1">
                 <strong>{{ 'inbox.occTitle' | t: { name: o.name || o.flatNo, choice: ('dues.occ.' + o.occupancy | t) } }}</strong>
                 <span class="flat">{{ o.flatNo }}</span>
@@ -97,7 +103,10 @@ import { DuesService } from './dues.service';
   styles: `
     .inbox { margin-bottom: 16px; }
     h2 { display: flex; align-items: center; gap: 8px; font-size: 1.05rem; margin: 4px 0 10px; }
-    .card { padding: 12px 14px; margin-bottom: 10px; border-left: 4px solid var(--ion-color-warning); }
+    .card { padding: 14px 16px; margin-bottom: 10px; border-left: 4px solid var(--ion-color-warning); transition: box-shadow 0.3s ease; }
+    .card.focus { box-shadow: 0 0 0 3px var(--ion-color-secondary), var(--ab-shadow-strong); }
+    .focus-tag { display: inline-block; margin-bottom: 6px; padding: 2px 10px; border-radius: 999px; background: var(--ion-color-secondary); color: #fff; font-size: 0.75rem; font-weight: 700; }
+    .occ-note { color: var(--ion-color-primary); font-weight: 600; }
     .card.occ { border-left-color: var(--ion-color-primary); }
     .line1 { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
     .line1 strong { font-size: 1.1rem; }
@@ -116,11 +125,31 @@ export class DuesInboxComponent implements OnInit {
   private readonly toasts = inject(ToastController);
   private readonly modals = inject(ModalController);
 
+  private readonly host = inject(ElementRef<HTMLElement>);
   /** Fired after a payment is approved or rejected, so the page reloads its figures. */
   readonly changed = output<void>();
+  /** From an email link (?review=MD-00012 or ?review=occupancy): that card is highlighted and scrolled to. */
+  readonly focus = input<string>('');
+  private shownFocus = '';
   readonly inbox = signal<DuesInbox | null>(null);
   readonly busy = signal<string | null>(null);
   private loadedAt = 0;
+
+  constructor() {
+    effect(() => {
+      const f = this.focus();
+      const box = this.inbox();
+      if (!f || !box || f === this.shownFocus) return;
+      this.shownFocus = f;
+      const found = f === 'occupancy' ? box.occupancy.length > 0 : box.payments.some((p) => p.paymentId === f);
+      if (!found) {
+        void this.toast(this.i18n.t(f === 'occupancy' ? 'inbox.occDone' : 'inbox.alreadyReviewed', { id: f }), 'medium');
+        return;
+      }
+      const selector = f === 'occupancy' ? '[data-inbox-occupancy]' : `[data-inbox-payment="${f}"]`;
+      setTimeout(() => (this.host.nativeElement as HTMLElement).querySelector(selector)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 350);
+    });
+  }
 
   ngOnInit(): void {
     void this.load();

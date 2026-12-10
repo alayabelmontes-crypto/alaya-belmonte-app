@@ -43,7 +43,7 @@
                     [label]="label(type(), f) + (f.required ? ' *' : '')"
                     labelPlacement="stacked"
                     fill="outline"
-                    interface="action-sheet"
+                    interface="popover"
                     [placeholder]="'apply.choose' | t"
                     [cancelText]="'common.cancel' | t"
                   >
@@ -79,6 +79,8 @@
                     type="tel"
                     inputmode="numeric"
                     autocomplete="off"
+                    abMask="mobile"
+                    placeholder="98765 43210"
                     [formControlName]="f.key"
                     [label]="label(type(), f) + (f.required ? ' *' : '')"
                     labelPlacement="stacked"
@@ -92,6 +94,8 @@
                   <ion-input
                     autocapitalize="characters"
                     autocomplete="off"
+                    abMask="vehicle"
+                    placeholder="GJ 01 AB 1234"
                     [formControlName]="f.key"
                     [label]="label(type(), f) + (f.required ? ' *' : '')"
                     labelPlacement="stacked"

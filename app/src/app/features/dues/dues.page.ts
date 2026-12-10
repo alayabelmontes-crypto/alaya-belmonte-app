@@ -85,6 +85,8 @@ export class DuesPage implements ViewWillEnter {
 
   /** Optional query parameter ?fy=2026-27. */
   readonly fyParam = input<string>('', { alias: 'fy' });
+  /** ?review=MD-00012 (or =occupancy) from the email to the chairman and secretary. */
+  readonly reviewParam = input<string>('', { alias: 'review' });
 
   readonly data = signal<DuesOverview | null>(null);
   readonly fy = signal('');

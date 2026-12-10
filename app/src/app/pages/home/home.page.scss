@@ -1,13 +1,34 @@
 .hero {
-  padding: calc(28px + env(safe-area-inset-top)) 20px 64px;
+  position: relative;
+  overflow: hidden;
+  padding: calc(28px + env(safe-area-inset-top)) 20px 72px;
   background: var(--ab-gradient);
   color: #fff;
 }
 
+/* Soft decorative circles in the header. */
+.hero::before,
+.hero::after {
+  content: '';
+  position: absolute;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.07);
+  pointer-events: none;
+}
+.hero::before { width: 320px; height: 320px; right: -80px; top: -140px; }
+.hero::after { width: 180px; height: 180px; right: 18%; bottom: -110px; }
+
 .hero-inner,
 .body {
-  max-width: 960px;
+  position: relative;
+  max-width: 1180px;
   margin: 0 auto;
+}
+
+@media (min-width: 992px) {
+  .hero { padding: 40px 32px 88px; }
+  h1 { font-size: 2.4rem !important; }
+  .body { padding: 0 32px 40px !important; }
 }
 
 .hello {
@@ -40,7 +61,7 @@ h1 {
 }
 
 .body {
-  margin-top: -44px;
+  margin-top: -52px;
   padding: 0 16px 24px;
 }
 
@@ -227,33 +248,99 @@ h2 {
   }
 }
 
-.dues-card {
+.dues-hero {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 18px;
+  margin-bottom: 8px;
+  border-top: 4px solid #a3263f;
+
+  &.ok { border-top-color: #0f6b5f; }
+}
+
+.dues-main {
   display: flex;
   align-items: center;
   gap: 14px;
-  padding: 14px 16px;
-  margin-bottom: 18px;
   text-decoration: none;
   color: var(--ion-text-color);
-  border-left: 4px solid #a3263f;
 
-  &.ok {
-    border-left-color: #0f6b5f;
-  }
+  .tile-icon { margin: 0; flex: none; }
+  .chev { color: var(--ion-color-medium); font-size: 1.3rem; }
+}
 
-  .dues-text {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-  }
+.dues-text {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
 
-  strong {
-    font-size: 1.02rem;
-  }
+  > span { font-size: 0.92rem; color: var(--ion-color-medium-shade); }
+  strong { font-size: 1.05rem; }
+}
 
-  span span {
-    font-size: 0.9rem;
-    color: var(--ion-color-medium-shade);
+.eyebrow {
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--ion-color-medium-shade);
+}
+
+.dues-text strong.dues-big {
+  font-size: 1.75rem;
+  font-weight: 800;
+  line-height: 1.1;
+  color: var(--ion-color-primary);
+}
+
+.dues-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+
+  ion-button { margin: 0; min-height: 48px; }
+}
+
+/* Big screens: amount on the left, buttons on the right. */
+@media (min-width: 768px) {
+  .dues-hero {
+    flex-direction: row;
+    align-items: center;
+    padding: 20px 24px;
   }
+  .dues-main { flex: 1; }
+  .dues-main .chev { display: none; }
+  .dues-actions { grid-template-columns: auto auto; }
+  .dues-actions ion-button { min-width: 190px; }
+}
+
+.columns {
+  display: flex;
+  flex-direction: column;
+}
+
+@media (min-width: 992px) {
+  .columns {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(300px, 1fr);
+    gap: 24px;
+    align-items: start;
+  }
+  .tiles { grid-template-columns: repeat(3, 1fr); }
+}
+
+.empty {
+  margin: 0;
+  padding: 18px 16px;
+  color: var(--ion-color-medium-shade);
+  font-size: 0.92rem;
+}
+
+/* Committee: big screens show the stats in one row and the buttons side by side. */
+@media (min-width: 992px) {
+  .stats { grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); }
+  .committee-actions { display: flex; gap: 12px; ion-button { flex: 1; } }
 }

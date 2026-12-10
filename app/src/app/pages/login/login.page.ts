@@ -75,8 +75,14 @@ export class LoginPage implements AfterViewInit {
       if (user.status !== 'approved') {
         await this.router.navigateByUrl('/pending');
       } else if (user.mode) {
-        // Chairman / secretary: choose how to continue (committee work or their own flat).
-        await this.router.navigate(['/choose-mode'], { queryParams: { next: takeReturnUrl() } });
+        const next = takeReturnUrl();
+        if (user.mode === 'committee' && next.startsWith('/dues?review=')) {
+          // A review link from the email: straight to that payment.
+          await this.router.navigateByUrl(next);
+        } else {
+          // Chairman / secretary: choose how to continue (committee work or their own flat).
+          await this.router.navigate(['/choose-mode'], { queryParams: { next } });
+        }
       } else {
         await this.router.navigateByUrl(takeReturnUrl());
       }

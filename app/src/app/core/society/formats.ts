@@ -46,3 +46,40 @@ export const emailValidator: ValidatorFn = (c: AbstractControl): ValidationError
 
 export const flatValidator: ValidatorFn = (c: AbstractControl): ValidationErrors | null =>
   !c.value || isFlat(c.value) ? null : { flat: true };
+
+/* ------------------------------------------------------------------ */
+/* Input masks: tidy the value while it is typed.                      */
+/* ------------------------------------------------------------------ */
+
+export type MaskKind = 'mobile' | 'vehicle' | 'upper' | 'digits';
+
+/** "+91 98765-43210" / "9876543210" -> "98765 43210" (10 digits, space after 5). */
+export function maskMobile(value: string): string {
+  let digits = (value ?? '').replace(/\D/g, '');
+  if (/^\+?\s*91/.test(value ?? '') && digits.length > 10) digits = digits.slice(2);
+  else if (digits.length > 10 && digits.startsWith('0')) digits = digits.slice(1);
+  digits = digits.slice(0, 10);
+  return digits.length > 5 ? `${digits.slice(0, 5)} ${digits.slice(5)}` : digits;
+}
+
+/**
+ * "gj01ab1234" -> "GJ 01 AB 1234", "22bh1234ab" -> "22 BH 1234 AB": capitals,
+ * a space wherever letters and digits meet, at most 10 letters and digits.
+ */
+export function maskVehicle(value: string): string {
+  const v = (value ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10);
+  return v.replace(/([A-Z])(?=\d)|(\d)(?=[A-Z])/g, '$1$2 ');
+}
+
+export function applyMask(kind: MaskKind, value: string): string {
+  switch (kind) {
+    case 'mobile':
+      return maskMobile(value);
+    case 'vehicle':
+      return maskVehicle(value);
+    case 'upper':
+      return (value ?? '').toUpperCase();
+    case 'digits':
+      return (value ?? '').replace(/\D/g, '');
+  }
+}

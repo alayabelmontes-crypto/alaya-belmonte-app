@@ -20,11 +20,12 @@ import { takeReturnUrl } from '../../core/guards/return-url';
 import { SessionStore } from '../../core/session/session.store';
 import { NAME_PATTERN, flatValidator, mobileValidator, normaliseMobile } from '../../core/society/formats';
 import { FlatPickerComponent } from '../../shared/flat-picker.component';
-
+import { InputMaskDirective } from '../../shared/input-mask.directive';
 
 @Component({
   selector: 'app-pending',
   imports: [
+    InputMaskDirective,
     ReactiveFormsModule,
     IonContent,
     IonButton,

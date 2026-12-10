@@ -1,6 +1,8 @@
 import { addIcons } from 'ionicons';
 import {
   addCircleOutline,
+  keyOutline,
+  sendOutline,
   alertCircleOutline,
   checkmarkCircleOutline,
   closeCircleOutline,
@@ -135,5 +137,7 @@ export function registerIcons(): void {
     'log-out-outline': logOutOutline,
     'person-circle-outline': personCircleOutline,
     'shield-checkmark-outline': shieldCheckmarkOutline,
+    'key-outline': keyOutline,
+    'send-outline': sendOutline,
   });
 }

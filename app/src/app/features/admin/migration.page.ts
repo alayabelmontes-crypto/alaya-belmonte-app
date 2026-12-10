@@ -106,7 +106,7 @@ import { MigrationService, MigrationStopped } from './migration.service';
                   @if (tab.changed) { <span class="warnchip">{{ 'mig.changed' | t }}</span> }
                 </summary>
                 <div class="tabbody">
-                  <ion-select [ngModel]="tab.type" (ngModelChange)="setType(tab, $event)" [name]="'type' + ti"
+                  <ion-select interface="popover" [ngModel]="tab.type" (ngModelChange)="setType(tab, $event)" [name]="'type' + ti"
                     [label]="'mig.holds' | t" labelPlacement="stacked" fill="outline" data-field="mig-type" [disabled]="locked()">
                     <ion-select-option value="skip">{{ 'mig.type.skip' | t }}</ion-select-option>
                     @for (t of types; track t) {
@@ -116,7 +116,7 @@ import { MigrationService, MigrationStopped } from './migration.service';
                   </ion-select>
 
                   @if (tab.type === 'column') {
-                    <ion-select [ngModel]="tab.typeCol" (ngModelChange)="setTypeCol(tab, $event)" [name]="'typeCol' + ti"
+                    <ion-select interface="popover" [ngModel]="tab.typeCol" (ngModelChange)="setTypeCol(tab, $event)" [name]="'typeCol' + ti"
                       [label]="'mig.typeCol' | t" labelPlacement="stacked" fill="outline" [disabled]="locked()">
                       @for (h of tab.headers; track $index) {
                         <ion-select-option [value]="$index">{{ h || ('mig.column' | t: { n: $index + 1 }) }}</ion-select-option>
@@ -125,7 +125,7 @@ import { MigrationService, MigrationStopped } from './migration.service';
                     @if (tab.typeValues?.length) {
                       <p class="label">{{ 'mig.typeValues' | t }}</p>
                       @for (v of tab.typeValues; track v) {
-                        <ion-select [ngModel]="tab.typeMap?.[v]" (ngModelChange)="setTypeValue(tab, v, $event)" [name]="'tv' + ti + '-' + $index"
+                        <ion-select interface="popover" [ngModel]="tab.typeMap?.[v]" (ngModelChange)="setTypeValue(tab, v, $event)" [name]="'tv' + ti + '-' + $index"
                           [label]="v" labelPlacement="stacked" fill="outline" [disabled]="locked()">
                           <ion-select-option value="skip">{{ 'mig.type.skip' | t }}</ion-select-option>
                           @for (t of types; track t) {
@@ -137,7 +137,7 @@ import { MigrationService, MigrationStopped } from './migration.service';
                   }
 
                   @if (tab.type !== 'skip') {
-                    <ion-select [(ngModel)]="tab.defaultStatus" [name]="'ds' + ti" [label]="'mig.defaultStatus' | t"
+                    <ion-select interface="popover" [(ngModel)]="tab.defaultStatus" [name]="'ds' + ti" [label]="'mig.defaultStatus' | t"
                       labelPlacement="stacked" fill="outline" [disabled]="locked()" data-field="mig-default-status">
                       @for (s of statuses(tab); track s) {
                         <ion-select-option [value]="s">{{ ('status.' + s) | t }}</ion-select-option>
@@ -149,7 +149,7 @@ import { MigrationService, MigrationStopped } from './migration.service';
                       @for (h of tab.headers; track $index; let c = $index) {
                         @if (c !== tab.typeCol) {
                           <li>
-                            <ion-select [ngModel]="tab.cols[c]" (ngModelChange)="tab.cols[c] = $event; touch()" [name]="'c' + ti + '-' + c"
+                            <ion-select interface="popover" [ngModel]="tab.cols[c]" (ngModelChange)="tab.cols[c] = $event; touch()" [name]="'c' + ti + '-' + c"
                               [label]="h || ('mig.column' | t: { n: c + 1 })" labelPlacement="stacked" fill="outline"
                               [attr.data-col]="c" [disabled]="locked()" [class.keep]="tab.cols[c] === 'legacy'">
                               @for (o of options(tab); track o.value) {

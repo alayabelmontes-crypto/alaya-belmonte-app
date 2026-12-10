@@ -51,10 +51,10 @@ test('owner / tenant: chosen by the resident, confirmed once by the committee', 
   const flat = call(env, 'duesFlat', {}, resident).data;
   assert.deepEqual(flat.occupancy, { value: 'Tenant', verified: false });
   assert.deepEqual(flat.upi, { id: 'alayabelmonte@okaxis', name: 'Alaya Belmonte' });
-  // Not confirmed yet: pay at the office.
-  const early = call(env, 'submitDues', { fy, plan: 'Yearly', mode: 'UPI', reference: '412345678901' }, resident);
-  assert.equal(early.error.code, 409);
-  assert.match(early.error.message, /society office/);
+  // The chairman and secretary are told, with a link straight to the request.
+  const occMail = env.gas.__mails.find((m) => /owner or tenant to confirm/.test(m.subject));
+  assert.ok(occMail, 'committee mailed about the choice');
+  assert.match(occMail.body, /https:\/\/app\.example\.invalid\/dues\?review=occupancy/);
 
   const inbox = call(env, 'duesInbox', {}, admin).data;
   assert.equal(inbox.occupancy.length, 1);
@@ -108,7 +108,8 @@ test('rates: owner 3000 / tenant 3500 a month; the full year at once is 11 month
   confirmed(w4, 'Owner');
   const s = (d) => call(w4.env, 'submitDues', Object.assign({ fy: w4.fy, plan: 'Monthly', months: w4.months[0], mode: 'UPI', reference: '412345678901' }, d), w4.resident);
   assert.equal(s({ amount: 1 }).error.code, 400, 'amount is not an input');
-  assert.equal(s({ mode: 'Cash' }).error.code, 400);
+  assert.equal(s({ mode: 'Cash', reference: '57' }).ok, true, 'cash paid at the office can be reported');
+  assert.equal(s({ mode: 'Card' }).error.code, 400);
   assert.equal(s({ reference: undefined }).error.code, 400, 'reference or screenshot needed');
   assert.equal(s({ reference: '<script>' }).error.code, 400);
   assert.equal(s({ paidOn: '2099-01-01' }).error.code, 400);
@@ -134,6 +135,8 @@ test('a reported payment waits for the chairman or secretary; approve gives the 
   assert.ok(mail, 'committee told');
   assert.match(mail.to, /sec@example.invalid/);
   assert.match(mail.to, /chair@example.invalid/);
+  assert.match(mail.body, /https:\/\/app\.example\.invalid\/dues\?review=MD-00001/, 'direct link to the payment');
+  assert.doesNotMatch(mail.body, /Approving the payment also confirms/);
 
   // Waiting: not counted, shown to the resident, no receipt yet, the month cannot be paid twice.
   let flat = call(env, 'duesFlat', {}, resident).data;
@@ -172,6 +175,57 @@ test('a reported payment waits for the chairman or secretary; approve gives the 
   assert.equal(call(env, 'duesOverview', {}, secretary).data.collected, 3000);
   assert.ok(auditRows(env).some((r) => r[3] === 'dues_submit'));
   assert.ok(auditRows(env).some((r) => r[3] === 'dues_review'));
+});
+
+test('paying before owner / tenant is confirmed: approving the payment confirms it', () => {
+  const w = world();
+  const { env, resident, secretary, chairman, residentId, fy, months } = w;
+  // Nothing chosen and nothing sent: asked first.
+  const none = call(env, 'submitDues', { fy, plan: 'Monthly', months: months[0], mode: 'UPI', reference: '412345678901' }, resident);
+  assert.equal(none.error.code, 400);
+  assert.match(none.error.message, /owner of the flat or a tenant/);
+
+  // Chosen on the pay screen: the tenant rate, waiting for the committee.
+  const p = call(env, 'submitDues', { fy, plan: 'Monthly', months: months[0] + ',' + months[1], mode: 'Cash', reference: '57', occupancy: 'Tenant' }, resident).data;
+  assert.equal(p.amount, 7000);
+  assert.equal(p.mode, 'Cash');
+  assert.equal(p.occupancyUnconfirmed, true);
+  let me = call(env, 'me', {}, resident).data;
+  assert.equal(me.occupancy, 'Tenant');
+  assert.equal(me.occupancyVerified, false);
+  const mail = env.gas.__mails.find((m) => /payment to confirm/.test(m.subject));
+  assert.match(mail.body, /Cash/);
+  assert.match(mail.body, /Approving the payment also confirms this/);
+
+  const box = call(env, 'duesInbox', {}, secretary).data;
+  assert.equal(box.payments[0].occupancyUnconfirmed, true);
+  assert.equal(box.occupancy.length, 1);
+
+  // Approving confirms tenant too; the request leaves the list.
+  const ok = call(env, 'reviewDues', { paymentId: p.paymentId, decision: 'Approve' }, chairman).data;
+  assert.equal(ok.status, 'Active');
+  assert.equal(ok.occupancyUnconfirmed, false);
+  me = call(env, 'me', {}, resident).data;
+  assert.equal(me.occupancyVerified, true);
+  assert.equal(me.occupancy, 'Tenant');
+  assert.equal(call(env, 'duesInbox', {}, secretary).data.occupancy.length, 0);
+  assert.ok(auditRows(env).some((r) => r[3] === 'occupancy_confirm'));
+
+  // Once confirmed, the app cannot change it through a payment.
+  const later = call(env, 'submitDues', { fy, plan: 'Monthly', months: months[2], mode: 'UPI', reference: '412345678903', occupancy: 'Owner' }, resident).data;
+  assert.equal(later.occupancy, 'Tenant');
+  assert.equal(later.amount, 3500);
+  assert.equal(later.occupancyUnconfirmed, false);
+
+  // Sent as one thing, then changed to another: approving is refused.
+  const w2 = world();
+  const q = call(w2.env, 'submitDues', { fy: w2.fy, plan: 'Monthly', months: w2.months[0], mode: 'UPI', reference: '412345678901', occupancy: 'Owner' }, w2.resident).data;
+  call(w2.env, 'confirmOccupancy', { userId: w2.residentId, decision: 'Approve', occupancy: 'Tenant' }, w2.secretary);
+  const clash = call(w2.env, 'reviewDues', { paymentId: q.paymentId, decision: 'Approve' }, w2.chairman);
+  assert.equal(clash.error.code, 409);
+  assert.match(clash.error.message, /Reject it/);
+  assert.equal(call(w2.env, 'reviewDues', { paymentId: q.paymentId, decision: 'Reject', reason: 'Tenant rate applies' }, w2.chairman).ok, true);
+  void residentId;
 });
 
 test('a rejected payment frees the months and tells the resident why', () => {

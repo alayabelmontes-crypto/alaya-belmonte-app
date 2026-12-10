@@ -4,6 +4,7 @@ import {
   IonButton,
   IonButtons,
   IonContent,
+  IonFooter,
   IonHeader,
   IonIcon,
   IonInput,
@@ -12,8 +13,6 @@ import {
   IonNote,
   IonSegment,
   IonSegmentButton,
-  IonSelect,
-  IonSelectOption,
   IonSpinner,
   IonTitle,
   IonToolbar,
@@ -30,6 +29,9 @@ import {
   DuesPayment,
   DuesPlan,
   FlatYear,
+  OCCUPANCIES,
+  ONLINE_PAY_MODES,
+  Occupancy,
   RESIDENT_PAY_MODES,
   ResidentPayMode,
   duesAmount,
@@ -46,14 +48,20 @@ function today(): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
+/** "Pay now" (UPI from the app) or "Already paid" (cash, cheque or a transfer made earlier). */
+export type PayKind = 'pay' | 'paid';
+
 /**
- * Resident pays maintenance online, in three steps on one screen:
+ * Resident pays maintenance, or reports a payment already made, on one screen:
  *  1. choose months (or the full year at the discounted price);
- *  2. pay the exact amount to the society's UPI ID (QR code, or the
- *     "Pay with UPI app" button on a phone);
- *  3. report it: the UPI reference (UTR) and/or a screenshot.
- * The payment then waits for the chairman or secretary; the receipt is
- * ready once they approve it. The server works out the amount itself.
+ *  2. "Pay now": pay the exact amount to the society's UPI ID (QR code, or
+ *     the "Pay with UPI app" button on a phone);
+ *  3. the details: how it was paid, the reference and/or a photo of the
+ *     screenshot or receipt.
+ * Owner or tenant (it sets the rate) is asked here until the committee has
+ * confirmed it; approving the payment confirms it. The payment waits for the
+ * chairman or secretary; the receipt is ready once they approve it. The
+ * server works out the amount itself.
  */
 @Component({
   selector: 'app-pay-dues',
@@ -66,12 +74,11 @@ function today(): string {
     IonButtons,
     IonButton,
     IonContent,
+    IonFooter,
     IonSegment,
     IonSegmentButton,
     IonLabel,
     IonInput,
-    IonSelect,
-    IonSelectOption,
     IonNote,
     IonIcon,
     IonSpinner,
@@ -87,11 +94,18 @@ export class PayDuesComponent {
 
   readonly isOpen = input(false);
   readonly year = input.required<FlatYear>();
+  /** Which tab opens first. */
+  readonly startWith = input<PayKind>('pay');
   readonly closed = output<void>();
   readonly saved = output<DuesPayment>();
 
-  readonly modes = RESIDENT_PAY_MODES;
+  readonly occupancies = OCCUPANCIES;
   readonly maxDate = today();
+  readonly kind = signal<PayKind>('pay');
+  /** Owner or tenant: confirmed by the committee, else the resident's choice here. */
+  readonly occupancy = signal<Occupancy | ''>('');
+  readonly needsOccupancy = computed(() => !this.year().occupancy.verified);
+  readonly modes = computed<readonly ResidentPayMode[]>(() => (this.kind() === 'pay' ? ONLINE_PAY_MODES : RESIDENT_PAY_MODES));
   readonly plan = signal<DuesPlan>('Monthly');
   readonly selected = signal<Set<number>>(new Set());
   readonly mode = signal<ResidentPayMode>('UPI');
@@ -108,11 +122,11 @@ export class PayDuesComponent {
   /** Months that cannot be chosen: paid, or waiting for confirmation. */
   readonly taken = computed(() => new Set([...this.year().paid, ...this.year().waiting]));
   readonly yearlyAllowed = computed(() => this.taken().size === 0);
-  readonly rate = computed(() => rateFor(this.year().amounts, this.year().occupancy.value));
+  readonly rate = computed(() => rateFor(this.year().amounts, this.occupancy()));
   readonly monthKeys = computed(() =>
     this.plan() === 'Yearly' ? [...this.year().months] : [...this.selected()].sort((a, b) => a - b).map((i) => this.year().months[i]),
   );
-  readonly amount = computed(() => duesAmount(this.year().amounts, this.year().occupancy.value, this.plan(), this.selected().size));
+  readonly amount = computed(() => duesAmount(this.year().amounts, this.occupancy(), this.plan(), this.selected().size));
   readonly saving12 = computed(() => this.rate().monthly * 12 - this.rate().yearly);
   readonly link = computed(() => {
     const upi = this.year().upi;
@@ -142,6 +156,8 @@ export class PayDuesComponent {
   }
 
   private reset(): void {
+    this.kind.set(this.startWith());
+    this.occupancy.set(this.year().occupancy.value);
     this.plan.set('Monthly');
     // Start with the oldest month still due, so the usual case is one tap.
     const first = this.year().pending.find((i) => !this.taken().has(i));
@@ -159,8 +175,25 @@ export class PayDuesComponent {
     this.plan.set(value === 'Yearly' && this.yearlyAllowed() ? 'Yearly' : 'Monthly');
   }
 
-  setMode(value: unknown): void {
-    if ((RESIDENT_PAY_MODES as readonly unknown[]).includes(value)) this.mode.set(value as ResidentPayMode);
+  setKind(value: unknown): void {
+    const kind: PayKind = value === 'paid' ? 'paid' : 'pay';
+    this.kind.set(kind);
+    if (!this.modes().includes(this.mode())) this.mode.set('UPI');
+    this.submitted.set(false);
+  }
+
+  setMode(value: ResidentPayMode): void {
+    if (this.modes().includes(value)) this.mode.set(value);
+  }
+
+  setOccupancy(value: unknown): void {
+    if (this.needsOccupancy() && (OCCUPANCIES as readonly unknown[]).includes(value)) this.occupancy.set(value as Occupancy);
+  }
+
+  /** i18n key of the reference field's label / help for the chosen mode. */
+  refKey(part: 'label' | 'help'): string {
+    const key = { UPI: 'utr', 'Bank transfer': 'bank', Cash: 'cash', Cheque: 'cheque' }[this.mode()];
+    return `pay.ref.${key}.${part}`;
   }
 
   toggle(i: number): void {
@@ -215,6 +248,7 @@ export class PayDuesComponent {
 
   /** What stops the report from being sent, as an i18n key (null = ready). */
   problem(): string | null {
+    if (!this.occupancy()) return 'pay.err.occupancy';
     if (this.plan() === 'Monthly' && this.selected().size === 0) return 'pay.err.months';
     if (!this.reference().trim() && !this.proof()) return 'pay.err.proof';
     if (this.refProblem() === 'format') return 'pay.err.reference';
@@ -241,6 +275,7 @@ export class PayDuesComponent {
         plan: this.plan(),
         months: this.plan() === 'Monthly' ? this.monthKeys().join(',') : undefined,
         mode: this.mode(),
+        occupancy: this.needsOccupancy() ? (this.occupancy() as Occupancy) : undefined,
         reference: this.reference().trim().replace(/\s+/g, ' '),
         paidOn: this.paidOn(),
         proofFileId,

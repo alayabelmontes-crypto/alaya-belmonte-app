@@ -15,7 +15,10 @@ export type Occupancy = 'Owner' | 'Tenant';
 export const OCCUPANCIES: readonly Occupancy[] = ['Owner', 'Tenant'];
 
 /** Ways a resident can report an online payment (cash is paid at the office). */
-export const RESIDENT_PAY_MODES = ['UPI', 'Bank transfer'] as const;
+/** How a resident says they paid: online, or cash / cheque given at the society office. */
+export const RESIDENT_PAY_MODES = ['UPI', 'Bank transfer', 'Cash', 'Cheque'] as const;
+/** Modes for "Pay now": the resident pays the society's UPI ID or bank account from the app. */
+export const ONLINE_PAY_MODES = ['UPI', 'Bank transfer'] as const;
 export type ResidentPayMode = (typeof RESIDENT_PAY_MODES)[number];
 
 export interface DuesRate {
@@ -74,6 +77,8 @@ export interface DuesPayment {
   occupancy: Occupancy | '';
   /** Reported by a resident (paid online), not entered by the office. */
   submittedByResident: boolean;
+  /** Sent before the committee confirmed owner/tenant: approving it confirms that too. */
+  occupancyUnconfirmed?: boolean;
   /** Screenshot of the payment, if the resident added one. */
   proofFileId: string;
   reviewedByRole: string;
@@ -135,6 +140,8 @@ export interface SubmitDuesRequest {
   plan: DuesPlan;
   months?: string;
   mode: ResidentPayMode;
+  /** Only before the committee has confirmed it: the resident's own choice. */
+  occupancy?: Occupancy;
   reference?: string;
   paidOn?: string;
   proofFileId?: string;
@@ -184,7 +191,9 @@ export function upiLink(payee: UpiPayee, amount: number, note: string): string {
 export function referenceProblem(value: string, mode: ResidentPayMode): 'format' | 'utr' | null {
   const v = value.trim();
   if (!v) return null;
-  if (!/^[A-Za-z0-9\-/ ]{6,40}$/.test(v)) return 'format';
+  // A cash receipt number can be short ("57"); bank, UPI and cheque numbers are not.
+  const min = mode === 'Cash' ? 1 : 6;
+  if (v.length < min || !/^[A-Za-z0-9\-/ ]{1,40}$/.test(v)) return 'format';
   if (mode === 'UPI' && !/^\d{12}$/.test(v.replace(/\s/g, ''))) return 'utr';
   return null;
 }

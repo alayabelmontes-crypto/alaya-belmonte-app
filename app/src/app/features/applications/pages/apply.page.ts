@@ -42,10 +42,12 @@ import {
   emailValidator,
   formatVehicle,
   mobileValidator,
+  maskMobile,
   normaliseMobile,
   normaliseVehicle,
   vehicleValidator,
 } from '../../../core/society/formats';
+import { InputMaskDirective } from '../../../shared/input-mask.directive';
 
 /** Date must be on or after today + n days (India time). */
 function minDateValidator(days: number): ValidatorFn {
@@ -68,10 +70,10 @@ function dateOrderValidator(fields: FieldSpec[]): ValidatorFn {
     return null;
   };
 }
-
 @Component({
   selector: 'app-apply',
   imports: [
+    InputMaskDirective,
     ReactiveFormsModule,
     RouterLink,
     IonHeader,
@@ -174,7 +176,7 @@ export class ApplyPage implements OnDestroy {
     if (f.type === 'vehicleNo') c.setValue(formatVehicle(c.value));
     if (f.type === 'mobile') {
       const m = normaliseMobile(c.value);
-      if (/^\d{10}$/.test(m)) c.setValue(m);
+      if (/^\d{10}$/.test(m)) c.setValue(maskMobile(m));
     }
     if (f.type === 'email') c.setValue(String(c.value).trim().toLowerCase());
   }

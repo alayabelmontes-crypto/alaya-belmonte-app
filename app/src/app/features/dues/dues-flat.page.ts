@@ -1,4 +1,4 @@
-import { Component, computed, inject, input, signal } from '@angular/core';
+import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import {
   AlertController,
@@ -31,7 +31,7 @@ import { RupeesPipe } from '../../shared/rupees.pipe';
 import { FileViewerComponent } from '../applications/components/file-viewer.component';
 import { DUES_RECORD_ROLES, DuesPayment, FlatYear, OCCUPANCIES, Occupancy, fyOptions, monthLabel, monthsSummary, rateFor } from './dues.model';
 import { DuesService } from './dues.service';
-import { PayDuesComponent } from './pay-dues.component';
+import { PayDuesComponent, PayKind } from './pay-dues.component';
 import { RecordDuesComponent } from './record-dues.component';
 
 /**
@@ -80,6 +80,8 @@ export class DuesFlatPage implements ViewWillEnter {
   readonly flatNo = input<string>('');
   /** Optional query parameter ?fy=2026-27. */
   readonly fyParam = input<string>('', { alias: 'fy' });
+  /** Optional query parameter ?pay=now or ?pay=paid: opens the pay screen straight away (from Home). */
+  readonly payParam = input<string>('', { alias: 'pay' });
 
   readonly isCommittee = computed(() => COMMITTEE_ROLES.includes(this.session.role() ?? 'resident'));
   readonly data = signal<FlatYear | null>(null);
@@ -88,14 +90,32 @@ export class DuesFlatPage implements ViewWillEnter {
   readonly error = signal<string | null>(null);
   readonly recording = signal(false);
   readonly paying = signal(false);
+  readonly payKind = signal<PayKind>('pay');
   readonly savingOccupancy = signal(false);
   readonly occupancies = OCCUPANCIES;
   readonly canRecord = computed(() => DUES_RECORD_ROLES.includes(this.session.role() ?? 'resident'));
-  /** Resident: confirmed owner/tenant and at least one month left to pay. */
+  /** Resident: at least one month left to pay (owner/tenant is asked on the pay screen if needed). */
   readonly canPay = computed(() => {
     const d = this.data();
-    return !!d && !this.isCommittee() && d.occupancy.verified && d.paid.length + d.waiting.length < 12;
+    return !!d && !this.isCommittee() && d.paid.length + d.waiting.length < 12;
   });
+
+  constructor() {
+    // ?pay=now|paid (from Home): open the pay screen once the year has loaded, then drop the parameter.
+    effect(() => {
+      const want = this.payParam();
+      if (!want || !this.data()) return;
+      untracked(() => {
+        if (this.canPay()) this.openPay(want === 'paid' ? 'paid' : 'pay');
+        void this.router.navigate([], { queryParams: { pay: null }, queryParamsHandling: 'merge', replaceUrl: true });
+      });
+    });
+  }
+
+  openPay(kind: PayKind): void {
+    this.payKind.set(kind);
+    this.paying.set(true);
+  }
 
   readonly years = computed(() => {
     const d = this.data();

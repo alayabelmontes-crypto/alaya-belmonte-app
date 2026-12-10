@@ -5,17 +5,60 @@
 .small { width: 20px; height: 20px; }
 p.small { width: auto; height: auto; font-size: 0.88rem; margin: 6px 0 0; }
 h2 { font-size: 1.05rem; margin: 22px 0 10px; }
+.layout {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  margin-top: 14px;
+}
+/* Big screens: summary and paying on the left, months and payments on the right. */
+@media (min-width: 992px) {
+  .layout {
+    display: grid;
+    grid-template-columns: minmax(300px, 380px) 1fr;
+    gap: 24px;
+    align-items: start;
+  }
+  .side { position: sticky; top: 12px; }
+  .grid { grid-template-columns: repeat(6, 1fr); }
+}
+h2.first { margin-top: 4px; }
 .summary {
   display: flex;
-  gap: 12px;
-  align-items: flex-start;
-  padding: 14px;
-  margin: 14px 0;
-  border-left: 4px solid var(--ion-color-danger);
-  ion-icon { font-size: 1.8rem; color: var(--ion-color-danger); flex: none; }
+  flex-direction: column;
+  gap: 8px;
+  padding: 18px;
+  margin: 0 0 14px;
+  border-top: 4px solid var(--ion-color-danger);
+  &.ok { border-top-color: var(--ion-color-success); .summary-icon { background: rgba(var(--ion-color-success-rgb), 0.12); color: var(--ion-color-success); } }
+}
+.summary-head {
+  display: flex;
+  gap: 14px;
+  align-items: center;
   div { display: flex; flex-direction: column; gap: 2px; }
-  small { color: var(--ion-color-medium-shade); }
-  &.ok { border-left-color: var(--ion-color-success); ion-icon { color: var(--ion-color-success); } }
+  span { color: var(--ion-color-medium-shade); }
+}
+.summary-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 52px;
+  height: 52px;
+  border-radius: 16px;
+  background: rgba(var(--ion-color-danger-rgb), 0.1);
+  color: var(--ion-color-danger);
+  ion-icon { font-size: 1.7rem; }
+}
+.eyebrow { text-transform: uppercase; letter-spacing: 0.06em; font-weight: 700; font-size: 0.72rem; color: var(--ion-color-medium-shade); }
+.big { font-size: 1.8rem; font-weight: 800; color: var(--ion-color-primary); line-height: 1.1; }
+.note-line { display: flex; align-items: center; gap: 6px; color: var(--ion-color-medium-shade); ion-icon { flex: none; } }
+.pay-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 6px;
+  ion-button { margin: 0; min-height: 50px; }
 }
 .grid {
   display: grid;

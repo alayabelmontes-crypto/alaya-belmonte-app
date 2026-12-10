@@ -33,6 +33,19 @@ ion-tab-button {
   margin: 0 auto;
 }
 
+/* Pages with two columns on big screens. */
+.page-wide {
+  max-width: 1200px;
+  margin: 0 auto;
+}
+
+@media (min-width: 992px) {
+  .page-narrow.ion-padding,
+  .page-wide.ion-padding {
+    padding: 24px 32px 40px;
+  }
+}
+
 /* ------------------------------------------------------------------ */
 /* Modern look: rounded cards, soft shadows, friendly buttons.          */
 /* ------------------------------------------------------------------ */
@@ -102,6 +115,118 @@ ion-tab-bar {
 
 ion-tab-button {
   font-weight: 600;
+}
+
+/* Header title: a little larger and centred in a wide window. */
+@media (min-width: 992px) {
+  ion-header ion-toolbar {
+    --min-height: 64px;
+    --padding-start: 16px;
+    --padding-end: 16px;
+  }
+  ion-title {
+    font-size: 1.2rem;
+  }
+}
+
+/* Inputs: clear outline, soft focus ring. */
+ion-input.input-fill-outline,
+ion-textarea.textarea-fill-outline,
+ion-select.select-fill-outline {
+  --highlight-color-focused: var(--ion-color-secondary);
+  --border-width: 1.5px;
+  min-height: 56px;
+}
+
+ion-input.has-focus.input-fill-outline,
+ion-textarea.has-focus.textarea-fill-outline {
+  --border-color: var(--ion-color-secondary);
+}
+
+ion-select::part(icon) {
+  color: var(--ion-color-primary);
+  opacity: 0.8;
+}
+
+ion-select::part(placeholder) {
+  color: #6b7685;
+  opacity: 1;
+}
+
+/* Dropdowns: a clean card under the field instead of a full-screen list. */
+ion-popover.select-popover {
+  --border-radius: 14px;
+  --box-shadow: 0 12px 32px rgba(23, 54, 93, 0.18), 0 2px 6px rgba(23, 54, 93, 0.08);
+  --max-height: 60vh;
+  --min-width: 220px;
+
+  ion-list {
+    padding: 6px;
+    border-radius: 0;
+    background: #fff;
+  }
+
+  ion-list-header {
+    min-height: 32px;
+    font-size: 0.8rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--ion-color-medium-shade);
+  }
+
+  ion-item {
+    --border-radius: 10px;
+    --min-height: 46px;
+    --inner-border-width: 0;
+    --border-width: 0;
+    --background-hover: rgba(47, 117, 181, 0.08);
+    --background-hover-opacity: 1;
+    margin: 2px 0;
+    font-weight: 500;
+  }
+
+  ion-item.item-radio-checked {
+    --background: rgba(23, 54, 93, 0.08);
+    --color: var(--ion-color-primary);
+    font-weight: 700;
+  }
+
+  ion-radio {
+    --color-checked: var(--ion-color-primary);
+  }
+}
+
+/* Dialogs: rounded cards on tablets and computers. */
+@media (min-width: 768px) {
+  ion-modal {
+    --border-radius: 20px;
+    --box-shadow: 0 24px 64px rgba(10, 25, 45, 0.28);
+  }
+  ion-modal.ab-modal-wide {
+    --width: min(1040px, 94vw);
+    --height: min(90vh, 900px);
+  }
+}
+
+/* Alerts and action sheets match the app. */
+ion-alert {
+  --border-radius: 18px;
+  .alert-wrapper { border-radius: 18px; }
+  .alert-button { text-transform: none; font-weight: 600; }
+}
+
+ion-toast {
+  --border-radius: 12px;
+  font-weight: 600;
+}
+
+ion-segment-button {
+  min-height: 44px;
+}
+
+ion-card-content {
+  line-height: 1.45;
 }
 
 /* A white rounded section used on many pages. */

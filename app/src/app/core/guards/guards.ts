@@ -53,12 +53,18 @@ export const guestGuard: CanActivateFn = () => {
  * the role again on every call.
  */
 export function roleGuard(roles: readonly Role[]): CanActivateFn {
-  return () => {
+  return (_route, state) => {
     const session = inject(SessionStore);
     const router = inject(Router);
     const role = session.role();
     if (role && session.isApproved() && roles.includes(role)) {
       return true;
+    }
+    // Chairman or secretary in resident mode opening a committee link (e.g. from an
+    // email): offer the mode choice, then continue to the page.
+    const real = session.realRole();
+    if (session.isApproved() && session.user()?.mode === 'resident' && real && roles.includes(real)) {
+      return router.createUrlTree(['/choose-mode'], { queryParams: { next: state.url } });
     }
     return router.parseUrl(session.user() ? '/home' : '/login');
   };

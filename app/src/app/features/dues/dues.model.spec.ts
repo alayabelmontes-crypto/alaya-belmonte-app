@@ -94,5 +94,9 @@ describe('dues model', () => {
     expect(referenceProblem('NEFT-998877', 'Bank transfer')).toBeNull();
     expect(referenceProblem('<script>', 'Bank transfer')).toBe('format');
     expect(referenceProblem('123', 'Bank transfer')).toBe('format');
+    expect(referenceProblem('57', 'Cash')).toBeNull();
+    expect(referenceProblem('<b>', 'Cash')).toBe('format');
+    expect(referenceProblem('000123', 'Cheque')).toBeNull();
+    expect(referenceProblem('12', 'Cheque')).toBe('format');
   });
 });

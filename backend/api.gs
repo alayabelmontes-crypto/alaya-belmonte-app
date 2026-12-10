@@ -379,7 +379,8 @@ function actionTable_() {
         plan: { type: 'string', required: true, enumValues: DUES_PLANS, label: 'Plan' },
         months: { type: 'string', max: 100, label: 'Months' },
         mode: { type: 'string', required: true, enumValues: RESIDENT_PAY_MODES, label: 'Paid by' },
-        reference: { type: 'string', max: 40, pattern: /^[A-Za-z0-9\-\/ ]+$/, label: 'UPI reference (UTR)' },
+        occupancy: { type: 'string', enumValues: OCCUPANCIES, label: 'Owner or tenant' },
+        reference: { type: 'string', max: 40, pattern: /^[A-Za-z0-9\-\/ ]+$/, label: 'Payment reference' },
         paidOn: dateRule,
         proofFileId: { type: 'string', pattern: FILE_ID_PATTERN, label: 'Screenshot' }
       },

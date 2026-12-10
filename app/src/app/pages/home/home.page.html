@@ -21,48 +21,61 @@
 
     <main class="body">
       @if (isResident()) {
-        @if (myDues(); as d) {
-          <a class="dues-card surface" routerLink="/my-dues" [class.ok]="myOwed() === 0" data-test="home-dues">
+        <section class="dues-hero surface" [class.ok]="myDues() && myOwed() === 0" data-test="home-dues-card">
+          <a class="dues-main" routerLink="/my-dues" data-test="home-dues">
             <span class="tile-icon" [class]="'tile-icon ' + (myOwed() ? 'tone-rose' : 'tone-teal')">
               <ion-icon name="wallet-outline" aria-hidden="true"></ion-icon>
             </span>
             <span class="dues-text">
-              <strong>{{ 'home.maintenance' | t: { fy: d.fy } }}</strong>
-              @if (myOwed()) {
-                <span>
-                  {{ 'dues.pendingMonths' | t: { n: myOwed() } }}
-                  @if (myDuesAmount() !== null) {
-                    · {{ myDuesAmount()! | rupees }}
-                  }
-                </span>
+              <small class="eyebrow">{{ myDues() ? ('home.maintenance' | t: { fy: myDues()!.fy }) : ('nav.myDues' | t) }}</small>
+              @if (myDues(); as d) {
+                @if (myOwed()) {
+                  <strong class="dues-big">{{ myDuesAmount() !== null ? (myDuesAmount()! | rupees) : ('dues.pendingMonths' | t: { n: myOwed() }) }}</strong>
+                  <span>{{ 'home.duesDue' | t: { n: myOwed() } }}</span>
+                } @else {
+                  <strong>{{ (d.waiting.length ? 'dues.allReported' : d.dueCount ? 'dues.allClear' : 'dues.nothingYet') | t }}</strong>
+                }
               } @else {
-                <span>{{ (d.dueCount ? 'dues.allClear' : 'dues.nothingYet') | t }}</span>
+                <strong>{{ 'home.payIntro' | t }}</strong>
               }
             </span>
-            <ion-icon name="chevron-forward-outline" aria-hidden="true"></ion-icon>
+            <ion-icon class="chev" name="chevron-forward-outline" aria-hidden="true"></ion-icon>
           </a>
-        }
-        <h2>{{ 'home.services' | t }}</h2>
-        <div class="tiles">
-          @for (s of services; track s.type) {
-            <a class="tile" [routerLink]="['/apply', s.type]">
-              <span class="tile-icon" [class]="'tile-icon tone-' + s.tone">
-                <ion-icon [name]="s.icon" aria-hidden="true"></ion-icon>
-              </span>
-              <span class="label">{{ s.label }}</span>
-              <span class="desc">{{ s.description }}</span>
-            </a>
-          }
-        </div>
+          <div class="dues-actions">
+            <ion-button routerLink="/my-dues" [queryParams]="{ pay: 'now' }" data-test="home-pay">
+              <ion-icon slot="start" name="card-outline" aria-hidden="true"></ion-icon>
+              {{ 'home.payNow' | t }}
+            </ion-button>
+            <ion-button fill="outline" routerLink="/my-dues" [queryParams]="{ pay: 'paid' }" data-test="home-paid">
+              <ion-icon slot="start" name="receipt-outline" aria-hidden="true"></ion-icon>
+              {{ 'pay.alreadyPaid' | t }}
+            </ion-button>
+          </div>
+        </section>
 
-        @if (recent(); as list) {
-          @if (list.length) {
+        <div class="columns">
+          <section class="col-main">
+            <h2>{{ 'home.services' | t }}</h2>
+            <div class="tiles">
+              @for (s of services; track s.type) {
+                <a class="tile" [routerLink]="['/apply', s.type]" [attr.data-service]="s.type">
+                  <span class="tile-icon" [class]="'tile-icon tone-' + s.tone">
+                    <ion-icon [name]="s.icon" aria-hidden="true"></ion-icon>
+                  </span>
+                  <span class="label">{{ s.label }}</span>
+                  <span class="desc">{{ s.description }}</span>
+                </a>
+              }
+            </div>
+          </section>
+
+          <section class="col-side">
             <div class="section-head">
               <h2>{{ 'home.recent' | t }}</h2>
               <a routerLink="/my-applications">{{ 'home.seeAll' | t }}</a>
             </div>
             <div class="recent surface">
-              @for (a of list; track a.appNo) {
+              @for (a of recent() ?? []; track a.appNo) {
                 <a class="row" [routerLink]="['/applications', a.appNo]">
                   <ion-icon [name]="icon(a.type)" aria-hidden="true"></ion-icon>
                   <span class="row-text">
@@ -71,10 +84,12 @@
                   </span>
                   <app-status-chip [status]="status(a)"></app-status-chip>
                 </a>
+              } @empty {
+                <p class="empty">{{ 'home.noRecent' | t }}</p>
               }
             </div>
-          }
-        }
+          </section>
+        </div>
       } @else if (stats().length) {
         <div class="stats">
           @for (s of stats(); track s.labelKey) {
@@ -88,15 +103,17 @@
           }
         </div>
         <p class="hint">{{ (isSupervisor() ? 'home.supervisorIntro' : 'home.committeeIntro') | t }}</p>
-        @if (isSupervisor()) {
-          <ion-button expand="block" routerLink="/stickers">{{ 'home.openStickers' | t }}</ion-button>
-        } @else {
-          <ion-button expand="block" routerLink="/applications" [queryParams]="{ status: 'Pending' }">{{ 'home.pending' | t }}</ion-button>
-          <ion-button expand="block" fill="outline" routerLink="/dashboard" data-test="home-dashboard">
-            <ion-icon slot="start" name="stats-chart-outline" aria-hidden="true"></ion-icon>
-            {{ 'home.dashboard' | t }}
-          </ion-button>
-        }
+        <div class="committee-actions">
+          @if (isSupervisor()) {
+            <ion-button expand="block" routerLink="/stickers">{{ 'home.openStickers' | t }}</ion-button>
+          } @else {
+            <ion-button expand="block" routerLink="/applications" [queryParams]="{ status: 'Pending' }">{{ 'home.pending' | t }}</ion-button>
+            <ion-button expand="block" fill="outline" routerLink="/dashboard" data-test="home-dashboard">
+              <ion-icon slot="start" name="stats-chart-outline" aria-hidden="true"></ion-icon>
+              {{ 'home.dashboard' | t }}
+            </ion-button>
+          }
+        </div>
       } @else if (role() === 'security') {
         <a class="scan-tile surface" routerLink="/scan" data-test="home-scan">
           <span class="tile-icon tone-blue"><ion-icon name="qr-code-outline" aria-hidden="true"></ion-icon></span>

@@ -9,7 +9,7 @@
     <ion-refresher-content></ion-refresher-content>
   </ion-refresher>
   <main class="page-narrow ion-padding">
-    <app-dues-inbox (changed)="load()"></app-dues-inbox>
+    <app-dues-inbox [focus]="reviewParam()" (changed)="load()"></app-dues-inbox>
     @if (error() && !data()) {
       <div class="center">
         <p class="error" role="alert">{{ error() }}</p>

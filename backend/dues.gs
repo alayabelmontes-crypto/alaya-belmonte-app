@@ -24,8 +24,11 @@
 var DUES_PLANS = ['Monthly', 'Yearly'];
 var OCCUPANCIES = ['Owner', 'Tenant'];
 var DUES_REVIEW_DECISIONS = ['Approve', 'Reject'];
-/** How a resident may say they paid online; cash is paid at the office and recorded by the committee. */
-var RESIDENT_PAY_MODES = ['UPI', 'Bank transfer'];
+/**
+ * How a resident may say they paid: online, or cash / cheque already given at
+ * the society office. Every one waits for the chairman or secretary.
+ */
+var RESIDENT_PAY_MODES = ['UPI', 'Bank transfer', 'Cash', 'Cheque'];
 /** A UPI ID (virtual payment address): name@handle. */
 var UPI_ID_PATTERN = /^[A-Za-z0-9._-]{2,64}@[A-Za-z][A-Za-z0-9]{1,31}$/;
 /** Roles that review and record payments (no admin: the society asked for these two only). */
@@ -179,6 +182,7 @@ function duesPaymentView_(r, withDetails) {
     view.voidReason = d.voidReason || '';
     view.voidedAt = d.voidedAt || '';
     view.occupancy = d.occupancy || '';
+    view.occupancyUnconfirmed = d.occupancyVerified === false;
     view.submittedByResident = !!d.submittedByIdx;
     view.proofFileId = d.proofFileId || '';
     view.reviewedByRole = d.reviewedByRole || '';
@@ -458,6 +462,7 @@ function setOccupancy_(data, ctx) {
   p.occupancyRequestedAt = nowIso_();
   saveUser_(user);
   audit_(ctx, 'occupancy_request', '', 'ok', { flatNo: p.flatNo, occupancy: data.occupancy });
+  mailCommitteeOccupancy_(p.flatNo, p.name || '', data.occupancy);
   return { occupancy: p.occupancy, verified: false };
 }
 
@@ -520,8 +525,16 @@ function submitDues_(data, ctx) {
   if (!p.flatNo) {
     throw new ApiError(409, 'Your account is not linked to a flat yet. Please contact the society admin.');
   }
-  if (!p.occupancy || !p.occupancyVerified) {
-    throw new ApiError(409, 'The committee has not confirmed yet whether you are the owner or a tenant. Until then, please pay at the society office.');
+  // Owner or tenant decides the rate. Until the committee confirms it, the
+  // resident's choice is used, and approving the payment confirms it too.
+  if (!p.occupancyVerified && data.occupancy && data.occupancy !== p.occupancy) {
+    p.occupancy = data.occupancy;
+    p.occupancyRequestedAt = nowIso_();
+    saveUser_(ctx.user);
+    audit_(ctx, 'occupancy_request', '', 'ok', { flatNo: p.flatNo, occupancy: data.occupancy });
+  }
+  if (!p.occupancy) {
+    throw new ApiError(400, 'Please say whether you are the owner of the flat or a tenant.');
   }
   var fy = data.fy;
   var start = checkFy_(fy);
@@ -531,7 +544,7 @@ function submitDues_(data, ctx) {
   }
   var months = duesMonthsFor_(fy, data.plan, data.months);
   if (!data.reference && !data.proofFileId) {
-    throw new ApiError(400, 'Please enter the UPI reference (UTR) or add a screenshot of the payment.');
+    throw new ApiError(400, 'Please enter the payment reference (UTR, cheque or receipt number) or add a photo of the receipt.');
   }
   var paidOn = data.paidOn || todayIst_();
   if (paidOn > todayIst_()) {
@@ -569,6 +582,7 @@ function submitDues_(data, ctx) {
       reference: data.reference || '',
       notes: '',
       occupancy: p.occupancy,
+      occupancyVerified: !!p.occupancyVerified,
       submittedByIdx: ctx.idx,
       proofFileId: proof ? proof.id : ''
     })
@@ -611,6 +625,9 @@ function reviewDues_(data, ctx) {
     if (clash.length) {
       throw new ApiError(409, 'Already paid: ' + clash.map(formatMonth_).join(', ') + '. Reject this payment instead.');
     }
+    if (d.occupancyVerified === false) {
+      confirmOccupancyWithPayment_(d, r, ctx);
+    }
     r.status = 'Active';
     d.recordedByRole = ctx.role;
   } else {
@@ -634,6 +651,29 @@ function reviewDues_(data, ctx) {
     mailDuesRejected_(view);
   }
   return view;
+}
+
+/**
+ * A payment sent before the committee confirmed owner/tenant: approving it
+ * confirms the resident's choice too, unless the two no longer match.
+ */
+function confirmOccupancyWithPayment_(d, r, ctx) {
+  var user = findUser_(d.submittedByIdx);
+  var p = user && user.profile;
+  if (!p || p.flatNo !== r.flat_no) {
+    return;
+  }
+  if (p.occupancy !== d.occupancy) {
+    throw new ApiError(409, 'This payment was sent as ' + d.occupancy + ', but the resident is now ' + (p.occupancyVerified ? 'confirmed' : 'marked') + ' as ' + (p.occupancy || 'neither') + '. Reject it and ask them to send it again.');
+  }
+  if (!p.occupancyVerified) {
+    p.occupancyVerified = true;
+    p.occupancyVerifiedAt = nowIso_();
+    p.occupancyVerifiedByRole = ctx.role;
+    saveUser_(user);
+    audit_(ctx, 'occupancy_confirm', '', 'ok', { flatNo: p.flatNo, decision: 'Approve', requested: d.occupancy, occupancy: d.occupancy, via: r.payment_id });
+  }
+  d.occupancyVerified = true;
 }
 
 /**
