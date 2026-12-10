@@ -21,11 +21,15 @@
             <ion-icon name="alert-circle-outline" aria-hidden="true"></ion-icon>
             {{ 'login.notConfigured' | t }}
           </p>
-        } @else if (!supportedHere) {
-          <p class="notice" role="status">
-            <ion-icon name="alert-circle-outline" aria-hidden="true"></ion-icon>
-            {{ 'login.nativeNotYet' | t }}
-          </p>
+        } @else if (native) {
+          @if (!busy()) {
+            <ion-button expand="block" shape="round" class="native-google" (click)="nativeSignIn()" data-test="native-google">
+              <ion-icon slot="start" name="logo-google" aria-hidden="true"></ion-icon>
+              {{ 'login.withGoogle' | t }}
+            </ion-button>
+          } @else {
+            <p class="busy" role="status"><ion-spinner name="crescent"></ion-spinner> {{ 'login.signingIn' | t }}</p>
+          }
         } @else {
           <div class="google-button" #googleButton [hidden]="busy()"></div>
           @if (busy()) {

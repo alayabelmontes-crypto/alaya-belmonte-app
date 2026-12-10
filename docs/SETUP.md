@@ -8,7 +8,7 @@ This guide sets up the app from nothing. Everything is free. Do every step while
 
 1. Create the society Gmail account.
 2. Turn on **2-Step Verification** (myaccount.google.com → Security). Print the **backup codes** and keep them with the committee's sealed records.
-3. Create a **GitHub** account with the same email. Later, create a **Cloudflare** account with it too *(Phase 10)*.
+3. Create a **GitHub** account with the same email. Create a **Cloudflare** account with it too (the web app is hosted there; see `docs/DEPLOY.md`).
 
 Anyone who controls the society Google account can read the encryption keys. Protect it. See `docs/SECURITY.md`.
 

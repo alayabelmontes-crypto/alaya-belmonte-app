@@ -1,0 +1,90 @@
+name: Android APK
+
+# Builds the Android app. Start it by hand (Actions -> Android APK -> Run workflow)
+# or by pushing a tag such as v1.0.0, which also attaches the APK to a GitHub release.
+#
+# Signing (needed for Google sign-in inside the app, and for updates to install
+# over the previous version) uses four repository secrets, see docs/DEPLOY.md:
+#   ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD
+# Without them a debug APK is built (fine for a look, but Google sign-in will not work in it).
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    env:
+      ANDROID_VERSION_CODE: ${{ github.run_number }}
+      ANDROID_VERSION_NAME: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || format('1.0.{0}', github.run_number) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: android-actions/setup-android@v3
+
+      - name: Build the web app and copy it into the Android project
+        working-directory: app
+        run: |
+          npm ci
+          npm run build:prod
+          npx cap sync android
+
+      - name: Signing key
+        id: sign
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+            echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+            echo "type=release" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::No signing key secrets: building a debug APK (Google sign-in will not work in it). See docs/DEPLOY.md."
+            echo "type=debug" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build APK
+        working-directory: app/android
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          chmod +x gradlew
+          if [ "${{ steps.sign.outputs.type }}" = release ]; then
+            ./gradlew --no-daemon assembleRelease
+            src=app/build/outputs/apk/release/app-release.apk
+          else
+            ./gradlew --no-daemon assembleDebug
+            src=app/build/outputs/apk/debug/app-debug.apk
+          fi
+          mkdir -p "$GITHUB_WORKSPACE/out"
+          cp "$src" "$GITHUB_WORKSPACE/out/alaya-belmonte-${ANDROID_VERSION_NAME}-${{ steps.sign.outputs.type }}.apk"
+          rm -f "$RUNNER_TEMP/release.jks"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: alaya-belmonte-apk
+          path: out/*.apk
+          retention-days: 30
+
+      - name: Attach to a GitHub release (tags only)
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" out/*.apk --title "Alaya Belmonte $GITHUB_REF_NAME" \
+            --notes "Android app. To install, open this file on the phone and allow installing from this source."

@@ -49,7 +49,7 @@ export class LoginPage implements AfterViewInit {
   private readonly buttonHost = viewChild<ElementRef<HTMLElement>>('googleButton');
 
   readonly configured = this.google.configured;
-  readonly supportedHere = this.google.supportedHere;
+  readonly native = this.google.native;
   readonly devPreview = environment.devPreview && !environment.production;
   readonly roles = ROLES;
   readonly busy = signal(false);
@@ -57,13 +57,26 @@ export class LoginPage implements AfterViewInit {
 
   async ngAfterViewInit(): Promise<void> {
     const host = this.buttonHost()?.nativeElement;
-    if (!host || !this.configured || !this.supportedHere) {
+    if (!host || !this.configured || this.native) {
       return;
     }
     try {
       await this.google.renderButton(host, (idToken) => this.signIn(idToken));
     } catch (err) {
       this.error.set(err instanceof Error ? err.message : this.i18n.t('login.error'));
+    }
+  }
+
+  /** Android app: native Google account picker. */
+  async nativeSignIn(): Promise<void> {
+    this.error.set(null);
+    try {
+      const idToken = await this.google.nativeSignIn();
+      if (idToken) {
+        await this.signIn(idToken);
+      }
+    } catch (err) {
+      this.error.set(err instanceof Error && err.message ? err.message : this.i18n.t('login.error'));
     }
   }
 

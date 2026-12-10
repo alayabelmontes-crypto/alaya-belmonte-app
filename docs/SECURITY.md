@@ -13,7 +13,7 @@ If you find a security problem, do **not** open a public GitHub issue. Email the
 | Google Sheet (private, shared with nobody) | Application number, type, dates, decisions and statuses, key version, and blind indexes (keyed hashes) of emails and flat numbers | Names, emails, mobile numbers, flat numbers, every form field, remarks, feedback and audit details |
 | Google Drive folder (private) | Nothing useful: each file is named `<random id>.bin` | The file bytes, encrypted with the same AES + MAC scheme. The original file name is encrypted in the Sheet |
 | Script Properties (Apps Script project settings) | **The keys** | — |
-| Your phone or browser | The session token (sessionStorage on the web, app storage on Android) | Offline drafts *(Phase 10)* |
+| Your phone or browser | The session token (sessionStorage on the web, app storage on Android) | The service worker keeps only the app's own files for offline use, never API answers or personal data. The Android app turns off cloud backup of its storage. |
 
 ## Encryption design
 
@@ -128,6 +128,13 @@ An approved lift application gets a permit. The receipt shows a QR code with `AB
   - 10 uploads per hour per user
 - **Errors:** the app only ever receives generic messages. Details stay in the Apps Script logs, and stack traces are never returned.
 - **Formula injection:** every value written to the Sheet that starts with `= + - @` (or a tab or carriage return) gets a `'` prefix. All columns are formatted as plain text.
+
+## Web app and Android app
+
+- **Security headers** (`app/public/_headers`): a strict Content-Security-Policy allows only the app itself, the Apps Script API and Google sign-in; no framing by other sites; HTTPS only (HSTS); camera only for the app itself. Details in `docs/DEPLOY.md`.
+- **Service worker:** caches only the app's own files (HTML, scripts, styles, icons). API answers, personal data, documents and receipts are never cached.
+- **Android app:** HTTPS only (no plain HTTP), cloud backup of app storage turned off, signed with the society's own key (kept offline; only its encoded copy is a GitHub secret). Google sign-in uses Android's account picker and the same server-side token check as the web.
+- **Deploy secrets** (Cloudflare token, Android signing key) live only in GitHub repository secrets, never in the repository.
 
 ## What this protects against
 

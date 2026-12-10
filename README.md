@@ -4,21 +4,21 @@ A free, open-source society management app for the **Alaya Belmonte** housing so
 
 Residents apply for maintenance, vehicle stickers, rent agreements and lift usage, and report society issues, from their own phones. The committee reviews and decides. The supervisor issues stickers, and the security guard checks lift permits by scanning a QR code.
 
-- **Zero cost.** Every service runs on a free tier: Google Apps Script, Google Sheets and Drive, Cloudflare Pages and GitHub.
+- **Zero cost.** Every service runs on a free tier: Google Apps Script, Google Sheets and Drive, Cloudflare Workers and GitHub.
 - **Private by design.** Personal data is encrypted *inside* the Google Sheet, and documents are encrypted in Google Drive. Files can only be opened through the app. See [docs/SECURITY.md](docs/SECURITY.md).
 - **MIT licence.** No secrets are ever committed to this repository.
 
 ## Live app
 
-https://alaya-belmonte-app.alayabelmontes.workers.dev (hosted free on Cloudflare Workers static assets; config in `wrangler.jsonc`).
+https://alaya-belmonte-app.alayabelmontes.workers.dev (hosted free on Cloudflare Workers static assets; config in `wrangler.jsonc`). Every change that passes the checks is published automatically, and the Android APK is built on GitHub: see [docs/DEPLOY.md](docs/DEPLOY.md).
 
 ## Repository layout
 
 ```
 app/        Ionic 8 + Angular 20 (standalone) + Capacitor 8: web app, PWA and Android APK
 backend/    Google Apps Script API (deployed with clasp) and local tests with Apps Script mocks
-docs/       SETUP.md, SECURITY.md, PRIVACY.md, ADMIN-GUIDE.md
-.github/    CI (tests, build, dependency audit, secret check) and Dependabot
+docs/       SETUP.md, DEPLOY.md, SECURITY.md, PRIVACY.md, ADMIN-GUIDE.md
+.github/    CI (tests, build, dependency audit, secret check), web deploy, Android APK build, Dependabot
 ```
 
 ## Build status by phase
@@ -36,7 +36,7 @@ docs/       SETUP.md, SECURITY.md, PRIVACY.md, ADMIN-GUIDE.md
 | 9 | Migration from the old Google Form: column mapping in the app, dry run, resumable encrypted import with uploads, report, archive | Done |
 | 9b | Owner/tenant rates with the full-year discount, residents pay by UPI (QR / UPI app) and report it, approval by the chairman or secretary, office payments, receipts; chairman/secretary choose committee or resident mode; app icons | Done |
 | 9c | Submit payment (cash, cheque, transfer, UPI) from Home with approval by the chairman or secretary; owner/tenant asked once, no confirmation step; UPI QR optional (off until a UPI ID is set); email links straight to the payment to approve, input masks (mobile, vehicle number), new dropdowns, modern layout for phones and big screens | Done |
-| 10 | PWA (offline, install), Android APK, security headers, deployment, docs | Next |
+| 10 | Installable web app that opens offline with an update prompt, Android APK with native Google sign-in, security headers, automatic Cloudflare deploys, app version on the Account page, docs | Done |
 
 ## Quick start for developers
 
@@ -67,7 +67,7 @@ Society account: **alayabelmontes@gmail.com** (owner of the Google, GitHub and C
 
 ## Open-source libraries used in the app
 
-Besides Angular, Ionic and Capacitor (MIT): pdf.js (Apache-2.0) to show PDFs, jsPDF (MIT) for receipt PDFs, qrcode (MIT) to draw permit QR codes, jsQR (Apache-2.0) to read them where the phone has no built-in reader, fflate (MIT) to write Excel files and backup ZIPs, browser-image-compression (MIT) and CryptoJS (MIT, backend).
+Besides Angular, Ionic and Capacitor (MIT): pdf.js (Apache-2.0) to show PDFs, jsPDF (MIT) for receipt PDFs, qrcode (MIT) to draw permit QR codes, jsQR (Apache-2.0) to read them where the phone has no built-in reader, fflate (MIT) to write Excel files and backup ZIPs, browser-image-compression (MIT), @capgo/capacitor-social-login (MPL-2.0, Google sign-in in the Android app) and CryptoJS (MIT, backend).
 
 ## Licence
 

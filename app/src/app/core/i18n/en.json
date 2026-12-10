@@ -46,7 +46,6 @@
   "common.loading": "Loading…",
   "common.confirm": "Confirm",
   "login.error": "Sign-in failed. Please try again.",
-  "login.nativeNotYet": "Sign-in inside the Android app arrives with the APK build. For now, open the app in Chrome and use \"Install app\".",
   "login.signingIn": "Signing you in…",
   "pending.formTitle": "Welcome to Alaya Belmonte",
   "pending.formIntro": "Tell us who you are. This takes less than a minute, and you only do it once.",
@@ -978,5 +977,10 @@
   "receipt.downloadShort": "Download receipt",
   "receipt.view": "View",
   "receipt.downloaded": "Receipt saved: {file}",
-  "home.latestReceipt": "Latest receipt"
+  "home.latestReceipt": "Latest receipt",
+  "pwa.updateReady": "A new version of the app is ready.",
+  "pwa.reload": "Reload",
+  "pwa.later": "Later",
+  "pwa.offline": "You are offline. The app still opens, but loading and sending need internet.",
+  "login.withGoogle": "Sign in with Google"
 }

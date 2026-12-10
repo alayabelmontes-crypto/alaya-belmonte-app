@@ -34,12 +34,45 @@ export class GoogleSignInService {
   }
 
   /**
-   * Google blocks its sign-in page inside app WebViews, so the Android APK
-   * needs a native sign-in plugin (added with the APK build). Until then,
-   * phones use the web app / installed PWA.
+   * Android app: Google blocks its sign-in page inside app WebViews, so the
+   * app uses Android's own Google account picker (Credential Manager) through
+   * a native plugin. It returns the same kind of ID token (for the web client
+   * ID), so the server checks it exactly like a web sign-in.
    */
-  get supportedHere(): boolean {
-    return !Capacitor.isNativePlatform();
+  readonly native = Capacitor.isNativePlatform();
+  private nativeReady: Promise<typeof import('@capgo/capacitor-social-login').SocialLogin> | null = null;
+
+  private nativePlugin(): Promise<typeof import('@capgo/capacitor-social-login').SocialLogin> {
+    if (!this.nativeReady) {
+      this.nativeReady = import('@capgo/capacitor-social-login').then(async ({ SocialLogin }) => {
+        await SocialLogin.initialize({ google: { webClientId: environment.googleClientId, mode: 'online' } });
+        return SocialLogin;
+      });
+      this.nativeReady.catch(() => (this.nativeReady = null));
+    }
+    return this.nativeReady;
+  }
+
+  /**
+   * Android app: shows the Google account picker and returns the ID token,
+   * or null when the user closed the picker.
+   */
+  async nativeSignIn(): Promise<string | null> {
+    const plugin = await this.nativePlugin();
+    try {
+      const res = await plugin.login({ provider: 'google', options: {} });
+      const result = res.result as { idToken?: string | null };
+      if (!result.idToken) {
+        throw new Error('Google did not return a sign-in token. Please try again.');
+      }
+      return result.idToken;
+    } catch (err) {
+      const text = String((err as { message?: string })?.message ?? err);
+      if (/cancel/i.test(text)) {
+        return null;
+      }
+      throw err;
+    }
   }
 
   private load(): Promise<void> {
@@ -88,5 +121,8 @@ export class GoogleSignInService {
   /** After sign-out, do not sign the same account in automatically. */
   disableAutoSelect(): void {
     window.google?.accounts?.id?.disableAutoSelect();
+    if (this.native && this.nativeReady) {
+      void this.nativeReady.then((p) => p.logout({ provider: 'google' })).catch(() => undefined);
+    }
   }
 }
