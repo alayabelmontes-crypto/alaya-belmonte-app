@@ -33,7 +33,7 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
-      - uses: android-actions/setup-android@v3
+      # The Android SDK is already installed on GitHub's Ubuntu runners (ANDROID_HOME).
 
       - name: Build the web app and copy it into the Android project
         working-directory: app
