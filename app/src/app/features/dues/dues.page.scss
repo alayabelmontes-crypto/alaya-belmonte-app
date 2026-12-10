@@ -103,3 +103,35 @@
 }
 .foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding-top: 8px; border-top: 1px solid #eef1f5; }
 .view { display: inline-flex; align-items: center; gap: 2px; font-size: 0.85rem; font-weight: 700; color: var(--ion-color-primary); }
+.view-switch {
+  display: flex; gap: 6px; padding: 4px; margin: 6px 0 12px; border-radius: 14px; background: #eef2f7;
+  button {
+    flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 9px 10px; border: 0; border-radius: 10px;
+    background: transparent; font: inherit; font-size: 0.9rem; font-weight: 600; white-space: nowrap; color: var(--ion-color-medium-shade); cursor: pointer;
+    &.on { background: #fff; color: var(--ion-color-primary); box-shadow: 0 2px 8px rgba(20, 40, 80, 0.12); }
+  }
+}
+.month-sum {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 14px; margin-bottom: 12px;
+  .mname { font-size: 1.25rem; }
+}
+.pills { display: flex; flex-wrap: wrap; gap: 6px; }
+.pill {
+  border: 2px solid transparent; padding: 5px 12px; border-radius: 999px; font: inherit; font-size: 0.85rem; cursor: pointer;
+  b { font-size: 1rem; }
+  &.due { background: rgba(var(--ion-color-danger-rgb), 0.12); color: var(--ion-color-danger-shade); }
+  &.wait { background: rgba(var(--ion-color-warning-rgb), 0.2); color: var(--ion-color-warning-shade); }
+  &.paid { background: rgba(var(--ion-color-success-rgb), 0.14); color: var(--ion-color-success-shade); }
+  &.on { border-color: currentColor; }
+}
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; padding-bottom: 80px; }
+.tile {
+  display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 12px 6px; border: 0; border-radius: 14px;
+  font: inherit; cursor: pointer; background: #f2f4f7; color: var(--ion-color-medium-shade);
+  strong { font-size: 1.1rem; font-weight: 800; }
+  span { font-size: 0.75rem; font-weight: 600; }
+  &.due { background: var(--ion-color-danger); color: #fff; }
+  &.waiting { background: rgba(var(--ion-color-warning-rgb), 0.25); color: var(--ion-color-warning-shade); }
+  &.paid { background: rgba(var(--ion-color-success-rgb), 0.14); color: var(--ion-color-success-shade); }
+  &:focus-visible { outline: 3px solid var(--ion-color-primary); outline-offset: 2px; }
+}

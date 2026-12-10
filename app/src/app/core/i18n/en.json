@@ -1050,5 +1050,17 @@
   "dues.card.progress": "{paid} of {due} months paid",
   "dues.card.nothingPaid": "Nothing paid yet",
   "dues.card.view": "View",
-  "dues.state.waiting": "Waiting for approval"
+  "dues.state.waiting": "Waiting for approval",
+  "dues.view.thisMonth": "This month ({month})",
+  "dues.show.notPaid": "Not paid",
+  "dues.show.paidMonth": "Paid",
+  "dues.tile.paid": "Paid ✓",
+  "dues.tile.waiting": "Waiting approval",
+  "dues.tile.due": "{amount} due",
+  "dues.tile.notPaid": "Not paid",
+  "dues.tile.later": "Not due yet",
+  "dues.tile.sumDue": "not paid",
+  "dues.tile.sumWaiting": "waiting",
+  "dues.tile.sumPaid": "paid",
+  "dues.view.wholeYear": "Whole year"
 }

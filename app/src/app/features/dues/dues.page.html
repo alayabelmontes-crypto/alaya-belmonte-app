@@ -86,9 +86,20 @@
         }
       </p>
 
+      <div class="view-switch" role="group" [attr.aria-label]="'dues.month' | t">
+        @if (thisMonth() >= 0) {
+          <button type="button" [class.on]="month() === thisMonth()" (click)="setMonth(thisMonth())" data-test="dues-this-month">
+            <ion-icon name="calendar-outline" aria-hidden="true"></ion-icon>{{ 'dues.view.thisMonth' | t: { month: short(d.months[thisMonth()]) } }}
+          </button>
+        }
+        <button type="button" [class.on]="month() === -1" (click)="setMonth(-1)" data-test="dues-whole-year">
+          <ion-icon name="grid-outline" aria-hidden="true"></ion-icon>{{ 'dues.view.wholeYear' | t }}
+        </button>
+      </div>
+
       <ion-segment [value]="show()" (ionChange)="setShow($event.detail.value)" data-field="dues-show">
-        <ion-segment-button value="pending"><ion-label>{{ 'dues.show.pending' | t }}</ion-label></ion-segment-button>
-        <ion-segment-button value="paid"><ion-label>{{ 'dues.show.paid' | t }}</ion-label></ion-segment-button>
+        <ion-segment-button value="pending"><ion-label>{{ (month() >= 0 ? 'dues.show.notPaid' : 'dues.show.pending') | t }}</ion-label></ion-segment-button>
+        <ion-segment-button value="paid"><ion-label>{{ (month() >= 0 ? 'dues.show.paidMonth' : 'dues.show.paid') | t }}</ion-label></ion-segment-button>
         <ion-segment-button value="all"><ion-label>{{ 'dues.show.all' | t }}</ion-label></ion-segment-button>
       </ion-segment>
 
@@ -126,6 +137,32 @@
       @if (visible().length === 0) {
         <p class="center">{{ 'dues.noneHere' | t }}</p>
       }
+      @if (month() >= 0) {
+        @let mc = monthCounts();
+        <div class="month-sum surface" data-test="dues-month-summary">
+          <strong class="mname">{{ monthName(d.months[month()]) }}</strong>
+          <div class="pills">
+            <button type="button" class="pill due" [class.on]="show() === 'pending'" (click)="setShow('pending')">
+              <b>{{ mc.due }}</b> {{ 'dues.tile.sumDue' | t }}
+            </button>
+            @if (mc.waiting) {
+              <span class="pill wait"><b>{{ mc.waiting }}</b> {{ 'dues.tile.sumWaiting' | t }}</span>
+            }
+            <button type="button" class="pill paid" [class.on]="show() === 'paid'" (click)="setShow('paid')">
+              <b>{{ mc.paid }}</b> {{ 'dues.tile.sumPaid' | t }}
+            </button>
+          </div>
+        </div>
+        <div class="tiles">
+          @for (f of visible(); track f.flatNo) {
+            @let st = dot(f, month());
+            <button type="button" class="tile" [class]="'tile ' + st" (click)="open(f)" [attr.data-flat]="f.flatNo" [attr.aria-label]="f.flatNo + ' · ' + tileText(f, month())">
+              <strong>{{ f.flatNo }}</strong>
+              <span>{{ tileText(f, month()) }}</span>
+            </button>
+          }
+        </div>
+      } @else {
       <div class="flats">
         @for (f of visible(); track f.flatNo) {
           @let c = card(f);
@@ -180,6 +217,7 @@
           </button>
         }
       </div>
+      }
     }
   </main>
 

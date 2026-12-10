@@ -29,6 +29,7 @@ import { TranslatePipe } from '../../core/i18n/translate.pipe';
 import { IntegrityNoticeComponent } from '../../shared/integrity-notice.component';
 import { SOCIETY, flatMatches } from '../../core/society/society';
 import { RupeesPipe } from '../../shared/rupees.pipe';
+import { formatRupees } from '../receipt/receipt';
 import { DuesOverview, DuesPayment, FlatDues, flatState, fyOptions, monthDayLabel, monthLabel, ordinal } from './dues.model';
 import { DuesService } from './dues.service';
 import { RecordDuesComponent } from './record-dues.component';
@@ -108,7 +109,10 @@ export class DuesPage implements ViewWillEnter {
   readonly error = signal<string | null>(null);
   readonly show = signal<Show>('pending');
   readonly block = signal('');
+  /** Month shown (index in the year), -1 = the whole year. Opens on the current month. */
   readonly month = signal(-1);
+  /** The user picked a month (or the whole year) themselves: keep it on reload. */
+  private monthChosen = false;
   readonly query = signal('');
   readonly recording = signal(false);
   readonly settingsOpen = signal(false);
@@ -183,6 +187,7 @@ export class DuesPage implements ViewWillEnter {
       const d = await this.dues.overview(this.fy() || undefined);
       this.data.set(d);
       this.fy.set(d.fy);
+      if (!this.monthChosen) this.month.set(d.fy === d.currentFy && d.dueCount > 0 ? d.dueCount - 1 : -1);
     } catch (err) {
       this.error.set(err instanceof ApiRequestError ? err.message : this.i18n.t('error.generic'));
     } finally {
@@ -199,6 +204,7 @@ export class DuesPage implements ViewWillEnter {
     if (typeof value === 'string' && value !== this.fy()) {
       this.fy.set(value);
       this.month.set(-1);
+      this.monthChosen = false;
       void this.load();
     }
   }
@@ -209,6 +215,47 @@ export class DuesPage implements ViewWillEnter {
 
   setMonth(value: unknown): void {
     this.month.set(typeof value === 'number' ? value : Number(value));
+    this.monthChosen = true;
+  }
+
+  /** The current month of this year, or -1 when the year shown is not this year. */
+  readonly thisMonth = computed(() => {
+    const d = this.data();
+    return d && d.fy === d.currentFy && d.dueCount > 0 ? d.dueCount - 1 : -1;
+  });
+
+  /** For the month shown: how many flats paid, are waiting for approval, or did not pay (block and search applied). */
+  readonly monthCounts = computed(() => {
+    const d = this.data();
+    const m = this.month();
+    const out = { paid: 0, waiting: 0, due: 0 };
+    if (!d || m < 0) return out;
+    const q = this.query().trim();
+    for (const f of d.flats) {
+      if (this.block() && !f.flatNo.startsWith(this.block() + '-')) continue;
+      if (q && !flatMatches(f.flatNo, q)) continue;
+      const st = this.dot(f, m);
+      if (st === 'paid') out.paid++;
+      else if (st === 'waiting') out.waiting++;
+      else out.due++;
+    }
+    return out;
+  });
+
+  /** Text under the flat number on a month tile. */
+  tileText(f: FlatDues, m: number): string {
+    switch (this.dot(f, m)) {
+      case 'paid':
+        return this.i18n.t('dues.tile.paid');
+      case 'waiting':
+        return this.i18n.t('dues.tile.waiting');
+      case 'due': {
+        const r = this.rate(f);
+        return r ? this.i18n.t('dues.tile.due', { amount: formatRupees(r) }) : this.i18n.t('dues.tile.notPaid');
+      }
+      default:
+        return this.i18n.t('dues.tile.later');
+    }
   }
 
   open(f: FlatDues): void {
