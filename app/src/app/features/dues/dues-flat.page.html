@@ -183,14 +183,21 @@
               <span class="line3">{{ 'dues.reportedOn' | t: { date: date(p.receivedOn), mode: p.mode } }}{{ p.reference ? ' · ' + p.reference : '' }}</span>
               @if (!isCommittee()) {
                 <span class="line3">{{ 'dues.waitingHelp' | t }}</span>
+              } @else if (data()?.canReview) {
+                <span class="line3">{{ 'dues.waitingCheck' | t }}</span>
               } @else {
                 <span class="line3">{{ 'dues.waitingCommittee' | t }}</span>
               }
-              @if (p.proofFileId) {
-                <div class="actions">
-                  <ion-button fill="clear" size="small" (click)="viewProof(p)">
-                    <ion-icon slot="start" name="image-outline" aria-hidden="true"></ion-icon>{{ 'inbox.screenshot' | t }}
-                  </ion-button>
+              @if (p.proofFileId || isCommittee()) {
+                <div class="actions review">
+                  @if (p.proofFileId) {
+                    <ion-button fill="outline" size="small" (click)="viewProof(p)" data-test="flat-proof">
+                      <ion-icon slot="start" name="image-outline" aria-hidden="true"></ion-icon>{{ 'inbox.screenshot' | t }}
+                    </ion-button>
+                  }
+                  @if (isCommittee()) {
+                    <app-dues-review-actions [payment]="p" [canReview]="!!data()?.canReview" prefix="flat" (done)="reviewed()" />
+                  }
                 </div>
               }
             </div>

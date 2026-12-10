@@ -1,8 +1,7 @@
 import { Component, ElementRef, OnInit, effect, inject, input, output, signal } from '@angular/core';
 import { Router } from '@angular/router';
-import { AlertController, IonButton, IonIcon, IonSpinner, ModalController, ToastController } from '@ionic/angular/standalone';
+import { IonButton, IonIcon, ModalController, ToastController } from '@ionic/angular/standalone';
 
-import { ApiRequestError } from '../../core/api/api.service';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { TranslatePipe } from '../../core/i18n/translate.pipe';
 import { IntegrityNoticeComponent } from '../../shared/integrity-notice.component';
@@ -11,8 +10,7 @@ import { FileViewerComponent } from '../applications/components/file-viewer.comp
 import { formatDate } from '../receipt/receipt';
 import { DuesInbox, DuesPayment, monthsSummary } from './dues.model';
 import { DuesService } from './dues.service';
-import { OfficeFilePickerComponent } from './office-file-picker.component';
-import { PreparedFile } from '../applications/application.model';
+import { DuesReviewActionsComponent } from './dues-review-actions.component';
 
 /**
  * "To confirm" on the maintenance screen: payments residents reported (check
@@ -22,7 +20,7 @@ import { PreparedFile } from '../applications/application.model';
  */
 @Component({
   selector: 'app-dues-inbox',
-  imports: [IntegrityNoticeComponent, OfficeFilePickerComponent, IonButton, IonIcon, IonSpinner, RupeesPipe, TranslatePipe],
+  imports: [DuesReviewActionsComponent, IntegrityNoticeComponent, IonButton, IonIcon, RupeesPipe, TranslatePipe],
   template: `
     @if (inbox(); as box) {
       @if (box.payments.length) {
@@ -75,41 +73,9 @@ import { PreparedFile } from '../applications/application.model';
                     <ion-icon slot="start" name="image-outline" aria-hidden="true"></ion-icon>{{ 'inbox.screenshot' | t }}
                   </ion-button>
                 }
-                @if (box.canReview && !p.mine && approving() !== p.paymentId) {
-                  <ion-button size="small" color="success" (click)="approve(p)" [disabled]="busy() === p.paymentId" data-test="inbox-approve">
-                    <ion-icon slot="start" name="checkmark-outline" aria-hidden="true"></ion-icon>{{ 'inbox.approve' | t }}
-                  </ion-button>
-                  <ion-button size="small" fill="outline" color="danger" (click)="reject(p)" [disabled]="busy() === p.paymentId" data-test="inbox-reject">
-                    {{ 'inbox.reject' | t }}
-                  </ion-button>
-                } @else if (p.mine) {
-                  <span class="muted">{{ 'inbox.yours' | t }}</span>
-                } @else if (!box.canReview) {
-                  <span class="muted">{{ 'inbox.committeeOnly' | t }}</span>
-                }
-                @if (busy() === p.paymentId) {
-                  <ion-spinner name="crescent"></ion-spinner>
-                }
+                <app-dues-review-actions [payment]="p" [canReview]="box.canReview" prefix="inbox" (done)="reviewed()" />
                 <span class="open-hint" aria-hidden="true">{{ 'inbox.openDetails' | t }} <ion-icon name="chevron-forward-outline"></ion-icon></span>
               </div>
-              @if (approving() === p.paymentId) {
-                <div class="approve-panel" data-test="inbox-approve-panel">
-                  <strong>{{ 'inbox.approveTitle' | t: { flat: p.flatNo, amount: (p.amount | rupees) } }}</strong>
-                  <p>{{ 'inbox.approveHelp' | t }}</p>
-                  <app-office-file-picker [(file)]="officeFile" [disabled]="busy() === p.paymentId" field="inbox-office-file" />
-                  <div class="panel-actions">
-                    <ion-button color="success" (click)="confirmApprove(p)" [disabled]="busy() === p.paymentId" data-test="inbox-approve-confirm">
-                      @if (busy() === p.paymentId) {
-                        <ion-spinner slot="start" name="crescent"></ion-spinner>
-                      } @else {
-                        <ion-icon slot="start" name="checkmark-outline" aria-hidden="true"></ion-icon>
-                      }
-                      {{ 'inbox.approveConfirm' | t }}
-                    </ion-button>
-                    <ion-button fill="clear" (click)="cancelApprove()" [disabled]="busy() === p.paymentId">{{ 'common.cancel' | t }}</ion-button>
-                  </div>
-                </div>
-              }
             </div>
           }
         </section>
@@ -133,9 +99,6 @@ import { PreparedFile } from '../applications/application.model';
     .tag.late { background: #fdecec; color: var(--ion-color-danger-shade); }
     .meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 8px; font-size: 0.86rem; color: var(--ion-color-medium-shade); ion-icon { font-size: 1rem; } }
     .ref { font-family: monospace; color: var(--ion-text-color); }
-    .approve-panel { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; padding: 12px; border-radius: 14px; background: #eef8f1; border: 1px solid #cde8d6; cursor: default; }
-    .approve-panel p { margin: 0; font-size: 0.86rem; color: var(--ion-color-medium-shade); }
-    .panel-actions { display: flex; flex-wrap: wrap; gap: 6px; ion-button { margin: 0; --border-radius: 10px; } }
     .open-hint { margin-left: auto; display: inline-flex; align-items: center; gap: 2px; font-size: 0.85rem; font-weight: 600; color: var(--ion-color-primary); }
     .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 10px; padding-top: 10px; border-top: 1px solid #eef1f5; }
     .muted { font-size: 0.85rem; color: var(--ion-color-medium-shade); }
@@ -145,7 +108,6 @@ import { PreparedFile } from '../applications/application.model';
 export class DuesInboxComponent implements OnInit {
   private readonly dues = inject(DuesService);
   private readonly i18n = inject(I18nService);
-  private readonly alerts = inject(AlertController);
   private readonly toasts = inject(ToastController);
   private readonly modals = inject(ModalController);
   private readonly router = inject(Router);
@@ -157,10 +119,6 @@ export class DuesInboxComponent implements OnInit {
   readonly focus = input<string>('');
   private shownFocus = '';
   readonly inbox = signal<DuesInbox | null>(null);
-  readonly busy = signal<string | null>(null);
-  /** Payment whose approve step is open. */
-  readonly approving = signal<string | null>(null);
-  readonly officeFile = signal<PreparedFile | null>(null);
   private loadedAt = 0;
 
   constructor() {
@@ -196,7 +154,7 @@ export class DuesInboxComponent implements OnInit {
 
   /** Opens the flat's page at this payment (buttons on the card keep their own action). */
   open(p: DuesPayment, event: Event): void {
-    if ((event.target as HTMLElement | null)?.closest('ion-button, button, a, label, input, .approve-panel')) return;
+    if ((event.target as HTMLElement | null)?.closest('ion-button, button, a, label, input, app-dues-review-actions')) return;
     void this.router.navigate(['/dues/flat', p.flatNo], { queryParams: { fy: p.fy, payment: p.paymentId } });
   }
 
@@ -213,71 +171,10 @@ export class DuesInboxComponent implements OnInit {
     await modal.present();
   }
 
-  /** Opens the approve step on the card (with an optional file). */
-  approve(p: DuesPayment): void {
-    this.officeFile.set(null);
-    this.approving.set(p.paymentId);
-  }
-
-  cancelApprove(): void {
-    this.approving.set(null);
-    this.officeFile.set(null);
-  }
-
-  async confirmApprove(p: DuesPayment): Promise<void> {
-    this.busy.set(p.paymentId);
-    let fileId: string | undefined;
-    try {
-      const f = this.officeFile();
-      if (f) {
-        fileId = (await this.dues.uploadOfficeFile({ mimeType: f.mimeType, fileName: f.name.slice(0, 120), dataBase64: f.dataBase64 })).fileId;
-      }
-    } catch (err) {
-      this.busy.set(null);
-      await this.toast(err instanceof ApiRequestError ? err.message : this.i18n.t('error.generic'), 'danger');
-      return;
-    }
-    await this.review(p, 'Approve', undefined, fileId);
-    if (this.busy() === null) this.cancelApprove();
-  }
-
-  async reject(p: DuesPayment): Promise<void> {
-    const alert = await this.alerts.create({
-      header: this.i18n.t('inbox.rejectTitle', { flat: p.flatNo }),
-      message: this.i18n.t('inbox.rejectHelp'),
-      inputs: [{ name: 'reason', type: 'textarea', placeholder: this.i18n.t('dues.voidReason'), attributes: { maxlength: 300 } }],
-      buttons: [
-        { text: this.i18n.t('common.cancel'), role: 'cancel' },
-        {
-          text: this.i18n.t('inbox.reject'),
-          role: 'destructive',
-          handler: (v: { reason?: string }) => {
-            const reason = (v.reason ?? '').trim();
-            if (!reason) {
-              void this.toast(this.i18n.t('dues.voidReasonRequired'), 'warning');
-              return false;
-            }
-            void this.review(p, 'Reject', reason);
-            return true;
-          },
-        },
-      ],
-    });
-    await alert.present();
-  }
-
-  private async review(p: DuesPayment, decision: 'Approve' | 'Reject', reason?: string, fileId?: string): Promise<void> {
-    this.busy.set(p.paymentId);
-    try {
-      await this.dues.review(p.paymentId, decision, reason, fileId);
-      await this.toast(this.i18n.t(decision === 'Approve' ? 'inbox.approved' : 'inbox.rejected', { id: p.paymentId, flat: p.flatNo }), 'success');
-      await this.load(true);
-      this.changed.emit();
-    } catch (err) {
-      await this.toast(err instanceof ApiRequestError ? err.message : this.i18n.t('error.generic'), 'danger');
-    } finally {
-      this.busy.set(null);
-    }
+  /** After an approve / reject: the list and the page figures are reloaded. */
+  async reviewed(): Promise<void> {
+    await this.load(true);
+    this.changed.emit();
   }
 
   private async toast(message: string, color: string): Promise<void> {

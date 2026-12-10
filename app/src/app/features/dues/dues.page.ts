@@ -40,6 +40,17 @@ import { ExportService } from '../exports/export.service';
 
 type Show = 'pending' | 'paid' | 'all';
 
+/** Figures shown on one flat's card in the list. */
+interface FlatCard {
+  dueMonths: number;
+  dueAmount: number;
+  waiting: number;
+  paidDue: number;
+  paidPct: number;
+  waitPct: number;
+  tone: 'tone-due' | 'tone-wait' | 'tone-ok' | 'tone-none';
+}
+
 /**
  * Committee view of society maintenance: every flat's 12 months for a
  * year, who is pending, and how much was collected. Payments are recorded
@@ -132,10 +143,11 @@ export class DuesPage implements ViewWillEnter {
     };
   });
 
-  /** Expected amount still due (pending months x monthly rate), when a rate is set. */
+  /** Amount still due over all flats (owner or tenant rate per flat; months waiting for approval left out), when a rate is set. */
   readonly outstanding = computed(() => {
     const d = this.data();
-    return d && d.amounts.owner.monthly ? this.counts().pendingMonths * d.amounts.owner.monthly : null;
+    if (!d || (!d.amounts.owner.monthly && !d.amounts.tenant.monthly)) return null;
+    return d.flats.reduce((sum, f) => sum + this.card(f).dueAmount, 0);
   });
 
   readonly visible = computed(() => {
@@ -203,18 +215,45 @@ export class DuesPage implements ViewWillEnter {
     void this.router.navigate(['/dues/flat', f.flatNo], { queryParams: { fy: this.fy() } });
   }
 
-  /** "paid", "due" (pending and already due) or "later" for month i of a flat. */
-  dot(f: FlatDues, i: number): string {
+  /** "paid", "waiting" (reported, not yet approved), "due" (already due) or "later" for month i of a flat. */
+  dot(f: FlatDues, i: number): 'paid' | 'waiting' | 'due' | 'later' {
     if (f.paid.includes(i)) return 'paid';
+    if (f.waiting?.includes(i)) return 'waiting';
     return i < (this.data()?.dueCount ?? 0) ? 'due' : 'later';
+  }
+
+  /** Monthly rate for a flat: the tenant rate when it is rented, else the owner rate. */
+  private rate(f: FlatDues): number {
+    const a = this.data()?.amounts;
+    if (!a) return 0;
+    return f.occupancy === 'Tenant' ? a.tenant.monthly : a.owner.monthly;
+  }
+
+  /** Figures for a flat's card: what is still due (not counting months waiting for approval) and the progress. */
+  card(f: FlatDues): FlatCard {
+    const dueCount = this.data()?.dueCount ?? 0;
+    let dueMonths = 0;
+    let waiting = 0;
+    let paidDue = 0;
+    for (let i = 0; i < dueCount; i++) {
+      const st = this.dot(f, i);
+      if (st === 'paid') paidDue++;
+      else if (st === 'waiting') waiting++;
+      else dueMonths++;
+    }
+    const pct = (n: number) => (dueCount ? Math.round((n / dueCount) * 100) : 0);
+    const tone = dueMonths ? 'tone-due' : waiting ? 'tone-wait' : dueCount ? 'tone-ok' : 'tone-none';
+    return { dueMonths, dueAmount: dueMonths * this.rate(f), waiting, paidDue, paidPct: pct(paidDue), waitPct: pct(waiting), tone };
   }
 
   stateText(f: FlatDues): string {
     switch (flatState(f)) {
       case 'yearly':
         return this.i18n.t('dues.state.yearly');
-      case 'pending':
-        return this.i18n.t('dues.state.pending', { n: f.pending });
+      case 'pending': {
+        const c = this.card(f);
+        return c.dueMonths ? this.i18n.t('dues.state.pending', { n: c.dueMonths }) : this.i18n.t('dues.state.waiting');
+      }
       case 'paid':
         return this.i18n.t('dues.state.upToDate');
       default:
@@ -223,7 +262,8 @@ export class DuesPage implements ViewWillEnter {
   }
 
   stateClass(f: FlatDues): string {
-    return flatState(f);
+    const st = flatState(f);
+    return st === 'pending' && !this.card(f).dueMonths ? 'waiting' : st;
   }
 
   monthName(key: string): string {
@@ -231,7 +271,7 @@ export class DuesPage implements ViewWillEnter {
   }
 
   short(key: string): string {
-    return monthLabel(key, true).charAt(0);
+    return monthLabel(key, true).slice(0, 3);
   }
 
   /** This year's flats and payments as an Excel file. */

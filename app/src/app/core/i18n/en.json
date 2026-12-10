@@ -830,7 +830,7 @@
   "dues.waitingList": "Waiting for confirmation",
   "dues.reportedOn": "Paid {date} · {mode}",
   "dues.waitingHelp": "The chairman or secretary will check it with the bank or UPI app. Your receipt is ready once they approve it.",
-  "dues.waitingCommittee": "Reported by the resident. Approve or reject it under Maintenance → To confirm.",
+  "dues.waitingCommittee": "Reported by the resident. The chairman, secretary or admin approves it.",
   "dues.rejectedList": "Not accepted",
   "dues.rejectedNote": "Not accepted: {reason}",
   "occ.question": "Are you the owner of this flat or a tenant?",
@@ -1039,5 +1039,16 @@
   "office.optional": "(optional)",
   "office.fileHelp": "Bank statement, cash book page or cheque photo · photo or PDF",
   "inbox.approveConfirm": "Confirm approval",
-  "dues.officeFile": "Office file"
+  "dues.officeFile": "Office file",
+  "dues.waitingCheck": "Reported by the resident. Check your bank / UPI app or cash book, then approve or reject it here.",
+  "dues.card.months": "{n} month(s)",
+  "dues.card.dueFor": "due for {n} month(s)",
+  "dues.card.due": "due",
+  "dues.card.waitingOnly": "paid — waiting for approval",
+  "dues.card.alsoWaiting": "{n} month(s) paid, waiting for approval",
+  "dues.card.clear": "All paid",
+  "dues.card.progress": "{paid} of {due} months paid",
+  "dues.card.nothingPaid": "Nothing paid yet",
+  "dues.card.view": "View",
+  "dues.state.waiting": "Waiting for approval"
 }

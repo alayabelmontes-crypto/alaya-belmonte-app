@@ -207,3 +207,16 @@ test('the admin approves too, and the office may add a file (optional) that the 
   assert.equal(rec.data.officeFileId, f2.fileId);
   assert.equal(call(env, 'recordDues', { fy, flatNo: 'A-101', plan: 'Monthly', months: months[6], amount: 3000, lateFee: 0, mode: 'Cash', receivedOn: `${start}-10-05`, fileId: f2.fileId }, secretary).error.code, 400, 'a file is used once');
 });
+
+test('flat page: the committee can approve there (canReview, mine); the overview shows waiting months and owner/tenant', () => {
+  const { env, resident, chairman, start, fy, months } = world();
+  assert.equal(call(env, 'setOccupancy', { occupancy: 'Tenant' }, resident).ok, true);
+  const p = call(env, 'submitDues', { fy, plan: 'Monthly', months: months[1], mode: 'Cash', reference: '57', paidOn: `${start}-05-05` }, resident).data;
+  const flat = call(env, 'duesFlat', { fy, flatNo: 'A-101' }, chairman).data;
+  assert.equal(flat.canReview, true);
+  assert.equal(flat.payments.find((x) => x.paymentId === p.paymentId).mine, false);
+  assert.equal(call(env, 'duesFlat', { fy }, resident).data.canReview, undefined);
+  const a101 = call(env, 'duesOverview', { fy }, chairman).data.flats.find((f) => f.flatNo === 'A-101');
+  assert.deepEqual([...a101.waiting], [1]);
+  assert.equal(a101.occupancy, 'Tenant');
+});

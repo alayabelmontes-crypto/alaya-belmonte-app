@@ -86,6 +86,10 @@ export interface FlatDues {
   yearly: boolean;
   pending: number;
   total: number;
+  /** Months of a reported payment waiting for the committee. */
+  waiting?: number[];
+  /** The flat's confirmed occupancy ('' = not known: owner rate is used). */
+  occupancy?: Occupancy | '';
 }
 
 export interface DuesOverview {
@@ -164,6 +168,8 @@ export interface FlatYear {
   occupancy: OccupancyState;
   /** Residents only: where to pay online (null = online payment not set up). */
   upi?: UpiPayee | null;
+  /** Committee: the signed-in user may approve / reject reported payments. */
+  canReview?: boolean;
 }
 
 export interface DuesInbox {

@@ -141,6 +141,7 @@ button.cell {
 .reason { margin-top: 6px; padding: 8px 10px; border-radius: 10px; background: #fdecec; color: #8f1d1d; font-size: 0.85rem; }
 .notes { white-space: pre-line; font-style: italic; }
 .actions { display: flex; justify-content: flex-end; align-items: center; flex-wrap: wrap; gap: 4px; padding: 4px 10px 10px; }
+.actions.review { justify-content: flex-start; gap: 6px; padding: 8px 12px 12px; border-top: 1px solid #eef1f5; }
 .dl { --border-radius: 10px; ion-spinner { width: 16px; height: 16px; } }
 .occupancy {
   display: flex;

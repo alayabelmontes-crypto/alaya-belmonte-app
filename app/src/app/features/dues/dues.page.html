@@ -128,19 +128,55 @@
       }
       <div class="flats">
         @for (f of visible(); track f.flatNo) {
-          <button type="button" class="flat surface" (click)="open(f)" [attr.data-flat]="f.flatNo">
+          @let c = card(f);
+          <button type="button" class="flat surface" [class]="'flat surface ' + c.tone" (click)="open(f)" [attr.data-flat]="f.flatNo" [attr.aria-label]="f.flatNo + ' · ' + stateText(f)">
             <span class="head">
-              <strong>{{ f.flatNo }}</strong>
+              <span class="badge"><ion-icon name="business-outline" aria-hidden="true"></ion-icon>{{ f.flatNo }}</span>
+              @if (f.occupancy) {
+                <span class="occ">{{ 'dues.occ.' + f.occupancy | t }}</span>
+              }
               <span class="state" [class]="'state ' + stateClass(f)">{{ stateText(f) }}</span>
             </span>
-            <span class="dots" aria-hidden="true">
-              @for (m of d.months; track m; let i = $index) {
-                <span class="dot" [class]="'dot ' + dot(f, i)" [class.focus]="month() === i">{{ short(m) }}</span>
+
+            <span class="big">
+              @if (c.dueMonths) {
+                <span class="due-amt" data-test="flat-due">{{ c.dueAmount ? (c.dueAmount | rupees) : ('dues.card.months' | t: { n: c.dueMonths }) }}</span>
+                <span class="due-l">{{ (c.dueAmount ? 'dues.card.dueFor' : 'dues.card.due') | t: { n: c.dueMonths } }}</span>
+              } @else if (c.waiting) {
+                <span class="due-amt wait"><ion-icon name="time-outline" aria-hidden="true"></ion-icon>{{ 'dues.card.months' | t: { n: c.waiting } }}</span>
+                <span class="due-l">{{ 'dues.card.waitingOnly' | t }}</span>
+              } @else if (d.dueCount) {
+                <span class="due-amt ok"><ion-icon name="checkmark-circle-outline" aria-hidden="true"></ion-icon>{{ 'dues.card.clear' | t }}</span>
+              } @else {
+                <span class="due-amt none">{{ 'dues.state.nothingDue' | t }}</span>
               }
             </span>
-            @if (f.total) {
-              <span class="total">{{ 'dues.paidTotal' | t: { amount: (f.total | rupees) } }}</span>
+            @if (c.waiting && c.dueMonths) {
+              <span class="wait-note"><ion-icon name="time-outline" aria-hidden="true"></ion-icon>{{ 'dues.card.alsoWaiting' | t: { n: c.waiting } }}</span>
             }
+
+            @if (d.dueCount) {
+              <span class="bar" aria-hidden="true">
+                <span class="fill" [style.width.%]="c.paidPct"></span>
+                <span class="fill wait" [style.width.%]="c.waitPct"></span>
+              </span>
+              <span class="progress">{{ 'dues.card.progress' | t: { paid: c.paidDue, due: d.dueCount } }}</span>
+            }
+
+            <span class="months" aria-hidden="true">
+              @for (m of d.months; track m; let i = $index) {
+                @let st = dot(f, i);
+                <span class="m" [class]="'m ' + st" [class.focus]="month() === i">
+                  <span class="mn">{{ short(m) }}</span>
+                  <ion-icon [name]="st === 'paid' ? 'checkmark-outline' : st === 'waiting' ? 'time-outline' : st === 'due' ? 'alert-circle-outline' : 'ellipse-outline'"></ion-icon>
+                </span>
+              }
+            </span>
+
+            <span class="foot">
+              <span class="total">{{ f.total ? ('dues.paidTotal' | t: { amount: (f.total | rupees) }) : ('dues.card.nothingPaid' | t) }}</span>
+              <span class="view">{{ 'dues.card.view' | t }} <ion-icon name="chevron-forward-outline" aria-hidden="true"></ion-icon></span>
+            </span>
           </button>
         }
       </div>

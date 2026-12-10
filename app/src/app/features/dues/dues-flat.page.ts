@@ -25,6 +25,7 @@ import { ApiRequestError } from '../../core/api/api.service';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { TranslatePipe } from '../../core/i18n/translate.pipe';
 import { ReceiptDownloadService } from './receipt-download.service';
+import { DuesReviewActionsComponent } from './dues-review-actions.component';
 import { PayProgressComponent, PayStatusPillComponent } from './payment-status.component';
 import { IntegrityNoticeComponent } from '../../shared/integrity-notice.component';
 import { COMMITTEE_ROLES } from '../../core/models/role';
@@ -47,7 +48,7 @@ import { RecordDuesComponent } from './record-dues.component';
  */
 @Component({
   selector: 'app-dues-flat',
-  imports: [PayStatusPillComponent, PayProgressComponent, IntegrityNoticeComponent, 
+  imports: [DuesReviewActionsComponent, PayStatusPillComponent, PayProgressComponent, IntegrityNoticeComponent, 
     RouterLink,
     IonHeader,
     IonToolbar,
@@ -202,6 +203,11 @@ export class DuesFlatPage implements ViewWillEnter {
     } finally {
       this.loading.set(false);
     }
+  }
+
+  /** After the committee approved / rejected a reported payment here. */
+  async reviewed(): Promise<void> {
+    await this.load();
   }
 
   async refresh(event: RefresherCustomEvent): Promise<void> {

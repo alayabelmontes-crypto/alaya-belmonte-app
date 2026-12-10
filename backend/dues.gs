@@ -380,7 +380,7 @@ function duesOverview_(data, ctx) {
   return view;
 }
 
-var DUES_YEAR_CACHE_PREFIX_ = 'duesYear:v1:';
+var DUES_YEAR_CACHE_PREFIX_ = 'duesYear:v2:';
 
 /**
  * The year's paid months per flat, from the rows that pass their integrity
@@ -397,6 +397,12 @@ function duesYearPaid_(fy) {
   var read = duesRows_(fy, null);
   var byFlat = {};
   read.rows.forEach(function (r) {
+    if (r.status === 'Pending') {
+      var w = byFlat[r.flat_no] || (byFlat[r.flat_no] = { paid: {}, yearly: false, total: 0 });
+      w.waiting = w.waiting || {};
+      r.months.split(',').forEach(function (k) { w.waiting[k] = true; });
+      return;
+    }
     if (r.status !== 'Active') {
       return;
     }
@@ -429,18 +435,24 @@ function duesYear_(fy) {
   var year = duesYearPaid_(fy);
   var byFlat = year.byFlat;
   var collected = 0;
+  var occupancy = flatOccupancies_();
   var flats = flatNumbers_().map(function (flatNo) {
     var f = byFlat[flatNo] || { paid: {}, yearly: false, total: 0 };
     collected += f.total;
     var paid = [];
+    var waiting = [];
     months.forEach(function (k, i) {
       if (f.paid[k]) {
         paid.push(i);
+      } else if (f.waiting && f.waiting[k]) {
+        waiting.push(i);
       }
     });
     return {
       flatNo: flatNo,
       paid: paid,
+      waiting: waiting,
+      occupancy: occupancy[flatNo] || '',
       yearly: f.yearly,
       pending: due.filter(function (k) { return !f.paid[k]; }).length,
       total: f.total
@@ -575,10 +587,12 @@ function duesFlat_(data, ctx) {
   var committee = ctx.role !== 'resident';
   var payments = read.rows
     .filter(function (r) { return committee || r.status !== 'Void'; })
-    .map(function (r) { return duesPaymentView_(r, true); })
-    .map(function (v) {
+    .map(function (r) {
+      var v = duesPaymentView_(r, true);
       if (!committee) {
         delete v.notes;
+      } else if (r.status === 'Pending') {
+        v.mine = decryptJson(r.enc_details).submittedByIdx === ctx.idx;
       }
       return v;
     });
@@ -602,6 +616,7 @@ function duesFlat_(data, ctx) {
   };
   if (committee) {
     out.occupancy = { value: flatOccupancy_(flatNo) };
+    out.canReview = DUES_REVIEW_ROLES.indexOf(ctx.role) >= 0;
   } else {
     var p = ctx.user.profile;
     var s = getSettings_();
