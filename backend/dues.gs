@@ -6,6 +6,12 @@
  * tenant, as the resident said; the admin can correct it); the full year at once costs
  * 12 - yearlyDiscountMonths months.
  *
+ * Late fee: each month is due by its monthlyDueDay (for example the 10th) and
+ * the full year by yearlyDueDate (for example 30 April). Paid later, the fee is
+ * the days late x monthlyLateFee for every late month, or x yearlyLateFee for
+ * the full year. The chairman or secretary sets these (duesSettings). The
+ * date paid decides it, and the fee is fixed in the payment when it is saved.
+ *
  * Two ways a payment is entered:
  *  - The chairman or secretary records money received (cash at the office,
  *    cheque, UPI they have checked): status Active at once.
@@ -188,8 +194,111 @@ function duesPaymentView_(r, withDetails) {
     view.reviewedByRole = d.reviewedByRole || '';
     view.reviewedAt = d.reviewedAt || '';
     view.rejectReason = d.rejectReason || '';
+    view.lateFee = Number(d.lateFee) || 0;
+    view.lateFeeCalculated = d.lateFeeCalculated === undefined ? view.lateFee : Number(d.lateFeeCalculated) || 0;
+    view.lateDays = d.lateDays || [];
   }
   return view;
+}
+
+/* ------------------------------------------------------------------ */
+/* Last dates and late fees                                            */
+/* ------------------------------------------------------------------ */
+
+/** The rules the app shows and calculates with (the server checks them again). */
+function duesRules_() {
+  var s = getSettings_();
+  return {
+    monthlyDueDay: s.monthlyDueDay,
+    yearlyDueDate: s.yearlyDueDate,
+    monthlyLateFee: s.monthlyLateFee,
+    yearlyLateFee: s.yearlyLateFee,
+    lateFeeFrom: s.lateFeeFrom
+  };
+}
+
+function daysInMonth_(year, month) {
+  return new Date(Date.UTC(year, month, 0)).getUTCDate();
+}
+
+function isoDay_(year, month, day) {
+  return year + '-' + ('0' + month).slice(-2) + '-' + ('0' + day).slice(-2);
+}
+
+/** Last date to pay a month ("2026-05", day 10 -> "2026-05-10"; day 31 in June -> "2026-06-30"). */
+function monthDueOn_(key, dueDay) {
+  var y = Number(key.slice(0, 4));
+  var m = Number(key.slice(5, 7));
+  return isoDay_(y, m, Math.min(dueDay, daysInMonth_(y, m)));
+}
+
+/** Last date to pay the full year: MM-DD inside the year (April to December of the first year, else the next). */
+function yearDueOn_(fy, monthDay) {
+  var start = Number(fy.slice(0, 4));
+  var m = Number(monthDay.slice(0, 2));
+  var y = m >= 4 ? start : start + 1;
+  return isoDay_(y, m, Math.min(Number(monthDay.slice(3, 5)), daysInMonth_(y, m)));
+}
+
+/** Whole days from one ISO date to a later one (0 when not later). */
+function daysLate_(dueOn, paidOn) {
+  var a = Date.UTC(Number(dueOn.slice(0, 4)), Number(dueOn.slice(5, 7)) - 1, Number(dueOn.slice(8, 10)));
+  var b = Date.UTC(Number(paidOn.slice(0, 4)), Number(paidOn.slice(5, 7)) - 1, Number(paidOn.slice(8, 10)));
+  return Math.max(0, Math.round((b - a) / 86400000));
+}
+
+/**
+ * Late fee of a payment made on paidOn. Returns { total, items: [{ month,
+ * dueOn, days, fee }] } with one item per late month ('year' for Yearly).
+ */
+function lateFeeFor_(fy, plan, months, paidOn, rules) {
+  var r = rules || duesRules_();
+  var items = [];
+  if (plan === 'Yearly') {
+    var dueOn = yearDueOn_(fy, r.yearlyDueDate);
+    var days = daysLate_(dueOn, paidOn);
+    if (days > 0 && r.yearlyLateFee > 0 && (!r.lateFeeFrom || dueOn.slice(0, 7) >= r.lateFeeFrom)) {
+      items.push({ month: 'year', dueOn: dueOn, days: days, fee: days * r.yearlyLateFee });
+    }
+  } else {
+    months.forEach(function (k) {
+      var due = monthDueOn_(k, r.monthlyDueDay);
+      var d = daysLate_(due, paidOn);
+      if (d > 0 && r.monthlyLateFee > 0 && (!r.lateFeeFrom || k >= r.lateFeeFrom)) {
+        items.push({ month: k, dueOn: due, days: d, fee: d * r.monthlyLateFee });
+      }
+    });
+  }
+  return { total: items.reduce(function (sum, i) { return sum + i.fee; }, 0), items: items };
+}
+
+/** The chairman or secretary's maintenance settings: rates, last dates and late fees. */
+var DUES_SETTING_KEYS_ = ['ownerMonthly', 'tenantMonthly', 'yearlyDiscountMonths', 'monthlyDueDay', 'yearlyDueDate', 'monthlyLateFee', 'yearlyLateFee', 'lateFeeFrom'];
+
+function duesSettings_() {
+  var s = getSettings_();
+  var values = {};
+  DUES_SETTING_KEYS_.forEach(function (k) { values[k] = s[k]; });
+  return { values: values, canEdit: false };
+}
+
+/** data { settings: { key: value } } (only the maintenance keys). */
+function updateDuesSettings_(data, ctx) {
+  Object.keys(data.settings).forEach(function (k) {
+    if (DUES_SETTING_KEYS_.indexOf(k) < 0) {
+      throw new ApiError(400, 'Unknown setting: ' + String(k).slice(0, 40) + '.');
+    }
+  });
+  var changed = writeSettings_(data.settings, ctx, 'dues_settings_update');
+  var out = getDuesSettings_({}, ctx);
+  out.changed = changed;
+  return out;
+}
+
+function getDuesSettings_(data, ctx) {
+  var out = duesSettings_();
+  out.canEdit = DUES_REVIEW_ROLES.indexOf(ctx.role) >= 0;
+  return out;
 }
 
 /** Rates: monthly and the full year at once (12 - discount months), for owners and tenants. */
@@ -284,6 +393,7 @@ function duesYear_(fy) {
     months: months,
     dueCount: due.length,
     amounts: duesAmounts_(),
+    rules: duesRules_(),
     flats: flats,
     collected: collected,
     tampered: read.tampered
@@ -307,6 +417,12 @@ function recordDues_(data, ctx) {
     throw new ApiError(409, "This flat's payment records failed an integrity check. Please ask the admin.");
   }
   assertMonthsFree_(existing.rows, months, data.plan, fy);
+  // The office enters the late fee it collected (it may waive it); what the rules said is kept next to it.
+  var late = lateFeeFor_(fy, data.plan, months, receivedOn);
+  var lateFee = data.lateFee || 0;
+  if (lateFee >= data.amount) {
+    throw new ApiError(400, 'The late fee must be less than the total amount.');
+  }
 
   var row = {
     payment_id: nextDuesNo_(),
@@ -323,12 +439,15 @@ function recordDues_(data, ctx) {
       reference: data.reference || '',
       notes: data.notes || '',
       occupancy: data.occupancy || '',
+      lateFee: lateFee,
+      lateFeeCalculated: late.total,
+      lateDays: lateDaysText_(late),
       recordedByRole: ctx.role,
       recordedByIdx: ctx.idx
     })
   };
   var saved = writeRow_('Dues', row);
-  audit_(ctx, 'dues_record', '', 'ok', { paymentId: row.payment_id, fy: fy, flatNo: data.flatNo, plan: data.plan, months: months.length, amount: data.amount });
+  audit_(ctx, 'dues_record', '', 'ok', { paymentId: row.payment_id, fy: fy, flatNo: data.flatNo, plan: data.plan, months: months.length, amount: data.amount, lateFee: lateFee, lateFeeCalculated: late.total });
   var view = duesPaymentView_(saved, true);
   mailDuesReceipt_(view);
   return view;
@@ -413,6 +532,7 @@ function duesFlat_(data, ctx) {
     pending: due.filter(function (k) { return taken[k] !== 'Active'; }).map(function (k) { return months.indexOf(k); }),
     dueCount: due.length,
     amounts: duesAmounts_(),
+    rules: duesRules_(),
     payments: payments,
     tampered: read.tampered
   };
@@ -510,10 +630,12 @@ function submitDues_(data, ctx) {
   if (paidOn > todayIst_()) {
     throw new ApiError(400, 'The payment date cannot be in the future.');
   }
-  var amount = duesAmountFor_(p.occupancy, data.plan, months.length);
-  if (!(amount > 0)) {
+  var base = duesAmountFor_(p.occupancy, data.plan, months.length);
+  if (!(base > 0)) {
     throw new ApiError(409, 'The maintenance amount is not set yet. Please pay at the society office.');
   }
+  var late = lateFeeFor_(fy, data.plan, months, paidOn);
+  var amount = base + late.total;
   var proof = null;
   if (data.proofFileId) {
     proof = findFile_(data.proofFileId);
@@ -542,6 +664,9 @@ function submitDues_(data, ctx) {
       reference: data.reference || '',
       notes: '',
       occupancy: p.occupancy,
+      lateFee: late.total,
+      lateFeeCalculated: late.total,
+      lateDays: lateDaysText_(late),
       submittedByIdx: ctx.idx,
       proofFileId: proof ? proof.id : ''
     })
@@ -550,7 +675,7 @@ function submitDues_(data, ctx) {
   if (proof) {
     attachFiles_([proof], row.payment_id);
   }
-  audit_(ctx, 'dues_submit', '', 'ok', { paymentId: row.payment_id, fy: fy, flatNo: p.flatNo, plan: data.plan, months: months.length, amount: amount, proof: !!proof });
+  audit_(ctx, 'dues_submit', '', 'ok', { paymentId: row.payment_id, fy: fy, flatNo: p.flatNo, plan: data.plan, months: months.length, amount: amount, lateFee: late.total, proof: !!proof });
   var view = duesPaymentView_(saved, true);
   delete view.notes;
   mailCommitteeDuesSubmitted_(view);
@@ -635,6 +760,11 @@ function duesInbox_(data, ctx) {
     canReview: DUES_REVIEW_ROLES.indexOf(ctx.role) >= 0,
     tampered: tampered
   };
+}
+
+/** Kept with a payment: which month was how many days late ("2026-05:12"). */
+function lateDaysText_(late) {
+  return late.items.map(function (i) { return i.month + ':' + i.days; });
 }
 
 /** "2026-04" -> "Apr 2026". */

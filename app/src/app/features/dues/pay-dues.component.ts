@@ -37,7 +37,10 @@ import {
   blocksSending,
   ResidentPayMode,
   duesAmount,
+  lateFeeFor,
+  monthDayLabel,
   monthLabel,
+  ordinal,
   rateFor,
   referenceProblem,
   upiLink,
@@ -55,7 +58,8 @@ export type PayKind = 'pay' | 'paid';
 
 /**
  * Resident reports a maintenance payment on one screen:
- *  1. choose months (or the full year at the discounted price);
+ *  1. month by month or the full year (at the discounted price); a late fee
+ *     per day is added after the last date the chairman or secretary set;
  *  2. only when the society has a UPI ID in Settings, "Pay now": pay the
  *     exact amount to it (QR code, or "Pay with UPI app" on a phone);
  *  3. the details: cash, cheque, bank transfer or UPI, the reference and/or
@@ -136,7 +140,20 @@ export class PayDuesComponent {
   readonly monthKeys = computed(() =>
     this.plan() === 'Yearly' ? [...this.year().months] : [...this.selected()].sort((a, b) => a - b).map((i) => this.year().months[i]),
   );
-  readonly amount = computed(() => duesAmount(this.year().amounts, this.occupancy(), this.plan(), this.selected().size));
+  /** Maintenance without the late fee. */
+  readonly base = computed(() => duesAmount(this.year().amounts, this.occupancy(), this.plan(), this.selected().size));
+  /** Late fee for the date paid (the server works it out again and fixes it in the payment). */
+  readonly late = computed(() => lateFeeFor(this.year().fy, this.plan(), this.monthKeys(), this.paidOn(), this.year().rules));
+  /** What to pay: maintenance + late fee. */
+  readonly amount = computed(() => this.base() + this.late().total);
+  /** "Pay by the 10th of each month; ₹50 a day after that." (null when there are no late fees). */
+  readonly rulesHint = computed(() => {
+    const r = this.year().rules;
+    if (!r || (!r.monthlyLateFee && !r.yearlyLateFee)) return null;
+    return { day: ordinal(r.monthlyDueDay), yearDate: monthDayLabel(r.yearlyDueDate), monthly: r.monthlyLateFee, yearly: r.yearlyLateFee };
+  });
+  /** Months still to pay (not paid, not waiting). */
+  readonly remaining = computed(() => this.year().months.map((_, i) => i).filter((i) => !this.taken().has(i)));
   readonly saving12 = computed(() => this.rate().monthly * 12 - this.rate().yearly);
   readonly link = computed(() => {
     const upi = this.year().upi;
@@ -197,7 +214,21 @@ export class PayDuesComponent {
   }
 
   setPlan(value: unknown): void {
-    this.plan.set(value === 'Yearly' && this.yearlyAllowed() ? 'Yearly' : 'Monthly');
+    const plan: DuesPlan = value === 'Yearly' && this.yearlyAllowed() ? 'Yearly' : 'Monthly';
+    this.plan.set(plan);
+    // The full year needs no calendar; month by month opens it when nothing is chosen.
+    this.picking.set(plan === 'Monthly' && this.selected().size === 0);
+  }
+
+  /** Chooses every month still to pay. */
+  selectRemaining(): void {
+    this.plan.set('Monthly');
+    this.selected.set(new Set(this.remaining()));
+  }
+
+  /** "May 2026 · 12 days late" / "Full year · 5 days late". */
+  lateLabel(month: string): string {
+    return month === 'year' ? this.i18n.t('pay.fullYearShort') : monthLabel(month);
   }
 
   setKind(value: unknown): void {

@@ -29,10 +29,11 @@ import { TranslatePipe } from '../../core/i18n/translate.pipe';
 import { IntegrityNoticeComponent } from '../../shared/integrity-notice.component';
 import { SOCIETY, flatMatches } from '../../core/society/society';
 import { RupeesPipe } from '../../shared/rupees.pipe';
-import { DuesOverview, DuesPayment, FlatDues, flatState, fyOptions, monthLabel } from './dues.model';
+import { DuesOverview, DuesPayment, FlatDues, flatState, fyOptions, monthDayLabel, monthLabel, ordinal } from './dues.model';
 import { DuesService } from './dues.service';
 import { RecordDuesComponent } from './record-dues.component';
 import { DuesInboxComponent } from './dues-inbox.component';
+import { DuesSettingsComponent } from './dues-settings.component';
 import { SessionStore } from '../../core/session/session.store';
 import { DUES_RECORD_ROLES } from './dues.model';
 import { ExportService } from '../exports/export.service';
@@ -68,6 +69,7 @@ type Show = 'pending' | 'paid' | 'all';
     TranslatePipe,
     RecordDuesComponent,
     DuesInboxComponent,
+    DuesSettingsComponent,
   ],
   templateUrl: './dues.page.html',
   styleUrl: './dues.page.scss',
@@ -98,6 +100,21 @@ export class DuesPage implements ViewWillEnter {
   readonly month = signal(-1);
   readonly query = signal('');
   readonly recording = signal(false);
+  readonly settingsOpen = signal(false);
+
+  /** "Pay by the 10th; ₹50 a day after that..." for the committee (null when no late fees). */
+  readonly rulesText = computed(() => {
+    const r = this.data()?.rules;
+    if (!r || (!r.monthlyLateFee && !r.yearlyLateFee)) return null;
+    return this.i18n.t('dues.rulesLine', { day: ordinal(r.monthlyDueDay), monthly: r.monthlyLateFee, date: monthDayLabel(r.yearlyDueDate), yearly: r.yearlyLateFee });
+  });
+
+  async onSettingsSaved(): Promise<void> {
+    this.settingsOpen.set(false);
+    const t = await this.toasts.create({ message: this.i18n.t('duesSet.saved'), duration: 2500, color: 'success' });
+    await t.present();
+    void this.load();
+  }
   readonly blocks = SOCIETY.blocks;
 
   readonly years = computed(() => {

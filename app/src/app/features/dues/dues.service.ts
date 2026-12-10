@@ -5,6 +5,8 @@ import {
   DuesInbox,
   DuesOverview,
   DuesPayment,
+  DuesSettings,
+  DuesSettingsValues,
   FlatYear,
   Occupancy,
   RecordDuesRequest,
@@ -40,6 +42,16 @@ export class DuesService {
 
   void(paymentId: string, reason: string): Promise<DuesPayment> {
     return this.api.call<DuesPayment>('voidDues', { paymentId, reason });
+  }
+
+  /** Maintenance rates, last dates and late fees (chairman, secretary; the admin sees them). */
+  settings(): Promise<DuesSettings> {
+    return this.api.call<DuesSettings>('duesSettings');
+  }
+
+  /** Chairman / secretary: change maintenance settings (only the changed keys). */
+  updateSettings(settings: Partial<DuesSettingsValues>): Promise<DuesSettings> {
+    return this.api.call<DuesSettings>('updateDuesSettings', { settings });
   }
 
   /** Chairman / secretary / admin: payments residents reported, to confirm. */

@@ -62,6 +62,11 @@ test('setupSheets creates every tab with headers, frozen row, default settings',
     ownerMonthly: '3000',
     tenantMonthly: '3500',
     yearlyDiscountMonths: '1',
+    monthlyDueDay: '10',
+    yearlyDueDate: '04-30',
+    monthlyLateFee: '50',
+    yearlyLateFee: '50',
+    lateFeeFrom: '',
     upiId: '',
     upiName: '',
     photoRetentionDays: '365',
@@ -76,7 +81,7 @@ test('setupSheets is idempotent and keeps changed settings', () => {
   const settings = gas.SpreadsheetApp.openById(id).getSheetByName('Settings');
   settings._rows[1][1] = 'BOTH';
   assert.equal(ctx.setupSheets(), id);
-  assert.equal(settings._rows.length, 1 + 12);
+  assert.equal(settings._rows.length, 1 + 17);
   assert.equal(settings._rows[1][1], 'BOTH');
 });
 

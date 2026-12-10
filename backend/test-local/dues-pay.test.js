@@ -17,6 +17,9 @@ function world() {
   const chairman = makeUser(env, 'chair@example.invalid', 'chairman').token;
   sheetRows(env, 'Settings').find((r) => r[0] === 'appUrl')[1] = 'https://app.example.invalid';
   sheetRows(env, 'Settings').find((r) => r[0] === 'upiId')[1] = 'alayabelmonte@okaxis';
+  // Late fees have their own tests (dues-late.test.js).
+  sheetRows(env, 'Settings').find((r) => r[0] === 'monthlyLateFee')[1] = '0';
+  sheetRows(env, 'Settings').find((r) => r[0] === 'yearlyLateFee')[1] = '0';
   env.ctx.clearSettingsCache_();
   env.gas.__mails.length = 0;
   const fy = env.ctx.currentFy_();

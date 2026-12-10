@@ -79,6 +79,9 @@
             <small class="note-line">{{ 'dues.rates' | t: { monthly: (r.monthly | rupees), yearly: (r.yearly | rupees) } }}</small>
           }
         }
+        @if (rulesText(); as rt) {
+          <small class="note-line" data-test="dues-rules"><ion-icon name="alarm-outline" aria-hidden="true"></ion-icon>{{ rt }}</small>
+        }
         @if (canPay()) {
           <div class="pay-actions">
             @if (d.upi) {

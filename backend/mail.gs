@@ -389,6 +389,9 @@ function mailDuesReceipt_(payment) {
     lines.push('Year: ' + payment.fy);
     lines.push('For: ' + formatMonthList_(payment.months));
     lines.push('Amount: ' + rupees_(payment.amount) + ' (' + payment.mode + (payment.reference ? ', ref ' + payment.reference : '') + ')');
+    if (payment.lateFee > 0) {
+      lines.push('Includes late fee: ' + rupees_(payment.lateFee));
+    }
     lines.push('Received on: ' + formatDate_(payment.receivedOn));
   }
   lines.push('');
@@ -409,6 +412,9 @@ function mailCommitteeDuesSubmitted_(payment) {
     lines.push('Year: ' + payment.fy);
     lines.push('For: ' + formatMonthList_(payment.months));
     lines.push('Amount: ' + rupees_(payment.amount) + ' (' + payment.mode + (payment.reference ? ', ref ' + payment.reference : '') + ')');
+    if (payment.lateFee > 0) {
+      lines.push('Includes late fee: ' + rupees_(payment.lateFee));
+    }
     lines.push('Paid on: ' + formatDate_(payment.receivedOn));
     lines.push('Screenshot: ' + (payment.proofFileId ? 'yes (open it in the app)' : 'no'));
   }

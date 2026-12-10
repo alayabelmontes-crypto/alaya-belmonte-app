@@ -44,6 +44,10 @@
           }
           {{ 'xl.excel' | t }}
         </ion-button>
+        <ion-button fill="outline" size="small" (click)="settingsOpen.set(true)" data-test="dues-settings">
+          <ion-icon slot="start" name="settings-outline" aria-hidden="true"></ion-icon>
+          {{ 'duesSet.button' | t }}
+        </ion-button>
       </div>
 
       <app-integrity-notice [count]="d.tampered" />
@@ -51,6 +55,9 @@
         <p class="note surface">{{ 'dues.noRates' | t }}</p>
       } @else {
         <p class="hint">{{ 'dues.ratesBoth' | t: { owner: (d.amounts.owner.monthly | rupees), tenant: (d.amounts.tenant.monthly | rupees), ownerYear: (d.amounts.owner.yearly | rupees), tenantYear: (d.amounts.tenant.yearly | rupees) } }}</p>
+      }
+      @if (rulesText(); as rt) {
+        <p class="hint" data-test="dues-rules">{{ rt }}</p>
       }
 
       <div class="stats">
@@ -148,6 +155,7 @@
     </ion-fab>
   }
   @if (fy() && canRecord()) {
+    <app-dues-settings [isOpen]="settingsOpen()" [fy]="fy() || data()?.currentFy || ''" (closed)="settingsOpen.set(false)" (saved)="onSettingsSaved()"></app-dues-settings>
     <app-record-dues [isOpen]="recording()" [fy]="fy()" (closed)="recording.set(false)" (saved)="onSaved($event)"></app-record-dues>
   }
 </ion-content>

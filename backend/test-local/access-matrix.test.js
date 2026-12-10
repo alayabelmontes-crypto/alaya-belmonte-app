@@ -54,6 +54,8 @@ const MATRIX = {
   recordDues:            [D,       A,       A,        D,         D,       D,     D,      D],
   voidDues:              [D,       A,       A,        D,         D,       D,     D,      D],
   duesInbox:             [D,       A,       A,        D,         D,       A,     D,      D],
+  duesSettings:          [D,       A,       A,        D,         D,       A,     D,      D],
+  updateDuesSettings:    [D,       A,       A,        D,         D,       D,     D,      D],
   reviewDues:            [D,       A,       A,        D,         D,       D,     D,      D],
   setOccupancy:          [A,       D,       D,        D,         D,       D,     D,      D],
   uploadDuesProof:       [A,       D,       D,        D,         D,       D,     D,      D],
@@ -104,6 +106,7 @@ function sampleData(action, env, ctx = {}) {
     case 'adminSetUser': return { userId: env.ctx.blindIndex('target@example.invalid'), forceLogout: true };
     case 'adminAddUser': return { email: 'added-' + Math.random().toString(36).slice(2) + '@example.invalid', role: 'security' };
     case 'adminTransferAdmin': return { email: 'target@example.invalid', removeMe: false };
+    case 'updateDuesSettings': return { settings: { monthlyLateFee: 60 } };
     case 'reviewDues': return { paymentId: ctx.paymentId, decision: 'Approve' };
     case 'setOccupancy': return { occupancy: 'Owner' };
     case 'uploadDuesProof': return { mimeType: 'image/jpeg', fileName: 'upi.jpg', dataBase64: SAMPLE_FILES['image/jpeg'] };

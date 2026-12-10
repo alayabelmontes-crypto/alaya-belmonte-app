@@ -171,15 +171,16 @@ h2 {
   &:disabled:not(.paid):not(.waiting) { cursor: default; }
   &:focus-visible { outline: 3px solid var(--ion-color-primary); outline-offset: 2px; }
 }
-.total {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  padding: 12px 14px;
-  border-radius: 12px;
-  background: rgba(var(--ion-color-primary-rgb), 0.08);
-  strong { font-size: 1.5rem; }
+.plans .choice { position: relative; &:disabled { opacity: 0.5; cursor: default; } }
+.save { position: absolute; top: 8px; right: 8px; padding: 2px 8px; border-radius: 999px; background: var(--ion-color-success); color: #fff; font-size: 0.72rem; font-weight: 700; }
+/* What to pay: maintenance, late fee, total. */
+.bill { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; border-radius: 14px; background: rgba(var(--ion-color-primary-rgb), 0.06); }
+.bill-row { display: flex; justify-content: space-between; align-items: baseline; gap: 8px;
+  &.late { color: var(--ion-color-danger-shade); font-weight: 600; span { display: flex; align-items: center; gap: 6px; } }
 }
+.total-row { padding-top: 6px; border-top: 1px dashed #c9d5e3; strong { font-size: 1.5rem; } }
+.late-items { margin: -2px 0 2px; padding-left: 26px; font-size: 0.8rem; color: var(--ion-color-medium-shade); }
+.rules { display: flex; gap: 6px; margin: 2px 0 0; font-size: 0.8rem; color: var(--ion-color-medium-shade); ion-icon { flex: none; font-size: 1rem; } }
 .upi {
   display: flex;
   flex-direction: column;
@@ -201,11 +202,6 @@ h2 {
 ion-input.ref-bad { --border-color: var(--ion-color-danger); --highlight-color-focused: var(--ion-color-danger); }
 .small { font-size: 0.88rem; margin: 0; }
 .muted { color: var(--ion-color-medium-shade); }
-.note {
-  padding: 14px;
-  margin: 0;
-  p { margin: 0 0 8px; }
-}
 .center-text { text-align: center; }
 .error { color: var(--ion-color-danger); margin: 0; }
 .add-proof {

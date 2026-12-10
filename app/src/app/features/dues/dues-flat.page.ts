@@ -32,7 +32,7 @@ import { SessionStore } from '../../core/session/session.store';
 import { formatDate } from '../receipt/receipt';
 import { RupeesPipe } from '../../shared/rupees.pipe';
 import { FileViewerComponent } from '../applications/components/file-viewer.component';
-import { DUES_RECORD_ROLES, DuesPayment, FlatYear, OCCUPANCIES, Occupancy, fyOptions, monthLabel, monthsSummary, rateFor } from './dues.model';
+import { DUES_RECORD_ROLES, DuesPayment, FlatYear, OCCUPANCIES, Occupancy, fyOptions, monthLabel, monthsSummary, rateFor, monthDayLabel, ordinal } from './dues.model';
 import { DuesService } from './dues.service';
 import { PayDuesComponent, PayKind } from './pay-dues.component';
 import { RecordDuesComponent } from './record-dues.component';
@@ -163,6 +163,12 @@ export class DuesFlatPage implements ViewWillEnter {
   readonly rate = computed(() => {
     const d = this.data();
     return d && d.occupancy.value ? rateFor(d.amounts, d.occupancy.value) : null;
+  });
+  /** "Pay by the 10th of each month; ₹50 a day late fee after that..." (null when no late fees). */
+  readonly rulesText = computed(() => {
+    const r = this.data()?.rules;
+    if (!r || (!r.monthlyLateFee && !r.yearlyLateFee)) return null;
+    return this.i18n.t('dues.rulesLine', { day: ordinal(r.monthlyDueDay), monthly: r.monthlyLateFee, date: monthDayLabel(r.yearlyDueDate), yearly: r.yearlyLateFee });
   });
   readonly active = computed(() => (this.data()?.payments ?? []).filter((p) => p.status === 'Active'));
   readonly waitingList = computed(() => (this.data()?.payments ?? []).filter((p) => p.status === 'Pending'));

@@ -25,8 +25,9 @@ import { ApiRequestError } from '../../core/api/api.service';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { TranslatePipe } from '../../core/i18n/translate.pipe';
 import { FlatPickerComponent } from '../../shared/flat-picker.component';
+import { RupeesPipe } from '../../shared/rupees.pipe';
 import { PAYMENT_MODES } from '../applications/application.model';
-import { DuesAmounts, DuesPayment, DuesPlan, OCCUPANCIES, Occupancy, duesAmount, fyMonths, monthLabel } from './dues.model';
+import { DuesAmounts, DuesPayment, DuesPlan, DuesRules, LateFee, OCCUPANCIES, Occupancy, duesAmount, fyMonths, lateFeeFor, monthLabel } from './dues.model';
 import { DuesService } from './dues.service';
 
 function today(): string {
@@ -39,7 +40,8 @@ function today(): string {
  * (all 12 months, only when nothing is paid yet) or chosen months. Months
  * already paid (or waiting for confirmation) cannot be chosen again. The
  * amount is filled from the owner or tenant rate (the flat's confirmed one
- * is picked first) and can be changed.
+ * is picked first) and can be changed. The late fee is worked out from the
+ * date received and the society's rules; the office may lower or waive it.
  */
 @Component({
   selector: 'app-record-dues',
@@ -63,6 +65,7 @@ function today(): string {
     IonIcon,
     IonSpinner,
     FlatPickerComponent,
+    RupeesPipe,
     TranslatePipe,
   ],
   templateUrl: './record-dues.component.html',
@@ -85,6 +88,9 @@ export class RecordDuesComponent {
   readonly paid = signal<Set<number>>(new Set());
   readonly selected = signal<Set<number>>(new Set());
   readonly amounts = signal<DuesAmounts>({ owner: { monthly: 0, yearly: 0 }, tenant: { monthly: 0, yearly: 0 }, discountMonths: 0 });
+  readonly rules = signal<DuesRules | undefined>(undefined);
+  /** What the rules say for the chosen months and date. */
+  readonly late = signal<LateFee>({ total: 0, items: [] });
   readonly occupancies = OCCUPANCIES;
   readonly occupancy = signal<Occupancy>('Owner');
   /** The flat's owner/tenant as confirmed by the committee ('' = not known). */
@@ -101,6 +107,7 @@ export class RecordDuesComponent {
   readonly form = this.fb.nonNullable.group({
     flatNo: ['', Validators.required],
     amount: [0, [Validators.required, Validators.min(1), Validators.max(10000000)]],
+    lateFee: [0, [Validators.required, Validators.min(0), Validators.max(10000000)]],
     mode: ['', Validators.required],
     reference: ['', Validators.maxLength(100)],
     receivedOn: [today(), Validators.required],
@@ -114,10 +121,13 @@ export class RecordDuesComponent {
       if (this.isOpen()) this.reset();
     });
     this.form.controls.flatNo.valueChanges.pipe(takeUntilDestroyed()).subscribe((v) => void this.loadFlat(v));
+    // A different date received changes the late fee.
+    this.form.controls.receivedOn.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => this.fillLateFee());
   }
 
   private reset(): void {
-    this.form.reset({ flatNo: this.flatNo(), amount: 0, mode: '', reference: '', receivedOn: today(), notes: '' }, { emitEvent: false });
+    this.form.reset({ flatNo: this.flatNo(), amount: 0, lateFee: 0, mode: '', reference: '', receivedOn: today(), notes: '' }, { emitEvent: false });
+    this.late.set({ total: 0, items: [] });
     this.plan.set('Monthly');
     this.selected.set(new Set());
     this.paid.set(new Set());
@@ -142,6 +152,7 @@ export class RecordDuesComponent {
       this.paid.set(new Set(y.paid));
       this.waiting.set(new Set(y.waiting ?? []));
       this.amounts.set(y.amounts);
+      this.rules.set(y.rules);
       this.flatOccupancy.set(y.occupancy?.value ?? '');
       this.occupancy.set(y.occupancy?.value || 'Owner');
       if ((y.paid.length || y.waiting?.length) && this.plan() === 'Yearly') this.plan.set('Monthly');
@@ -177,6 +188,23 @@ export class RecordDuesComponent {
 
   private fillAmount(): void {
     this.form.controls.amount.setValue(duesAmount(this.amounts(), this.occupancy(), this.plan(), this.selected().size));
+    this.fillLateFee();
+  }
+
+  private fillLateFee(): void {
+    const keys = this.plan() === 'Yearly' ? this.months() : [...this.selected()].sort((a, b) => a - b).map((i) => this.months()[i]);
+    const late = lateFeeFor(this.fy(), this.plan(), keys, this.form.controls.receivedOn.value, this.rules());
+    this.late.set(late);
+    this.form.controls.lateFee.setValue(late.total, { emitEvent: false });
+  }
+
+  /** Maintenance + late fee, as entered. */
+  total(): number {
+    return Math.round(Number(this.form.controls.amount.value) || 0) + Math.round(Number(this.form.controls.lateFee.value) || 0);
+  }
+
+  lateLabel(month: string): string {
+    return month === 'year' ? this.i18n.t('pay.fullYearShort') : monthLabel(month);
   }
 
   label(key: string): string {
@@ -201,7 +229,8 @@ export class RecordDuesComponent {
         flatNo: v.flatNo,
         plan: this.plan(),
         months: this.plan() === 'Monthly' ? months.join(',') : undefined,
-        amount: Math.round(Number(v.amount)),
+        amount: this.total(),
+        lateFee: Math.round(Number(v.lateFee)) || 0,
         mode: v.mode as (typeof PAYMENT_MODES)[number],
         reference: v.reference.trim(),
         receivedOn: v.receivedOn,

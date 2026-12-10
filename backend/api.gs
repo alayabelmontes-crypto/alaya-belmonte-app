@@ -338,9 +338,21 @@ function actionTable_() {
         reference: { type: 'string', max: 60, label: 'Reference' },
         receivedOn: dateRule,
         notes: { type: 'string', max: 300, multiline: true, label: 'Notes' },
-        occupancy: { type: 'string', enumValues: OCCUPANCIES, label: 'Owner or tenant' }
+        occupancy: { type: 'string', enumValues: OCCUPANCIES, label: 'Owner or tenant' },
+        lateFee: { type: 'integer', min: 0, max: 10000000, label: 'Late fee' }
       },
       handler: recordDues_
+    },
+    duesSettings: {
+      roles: ['chairman', 'secretary', 'admin'],
+      schema: {},
+      handler: getDuesSettings_
+    },
+    updateDuesSettings: {
+      roles: DUES_REVIEW_ROLES,
+      lock: true,
+      schema: { settings: { type: 'object', required: true, maxKeys: 8, label: 'Settings' } },
+      handler: updateDuesSettings_
     },
     duesInbox: {
       roles: ['chairman', 'secretary', 'admin'],

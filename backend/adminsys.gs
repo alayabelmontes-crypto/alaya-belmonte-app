@@ -12,6 +12,11 @@ var SETTING_RULES_ = {
   ownerMonthly: { kind: 'int', min: 0, max: 1000000 },
   tenantMonthly: { kind: 'int', min: 0, max: 1000000 },
   yearlyDiscountMonths: { kind: 'int', min: 0, max: 11 },
+  monthlyDueDay: { kind: 'int', min: 1, max: 31 },
+  yearlyDueDate: { kind: 'monthday' },
+  monthlyLateFee: { kind: 'int', min: 0, max: 100000 },
+  yearlyLateFee: { kind: 'int', min: 0, max: 100000 },
+  lateFeeFrom: { kind: 'month' },
   upiId: { kind: 'upi' },
   upiName: { kind: 'text', max: 60 },
   photoRetentionDays: { kind: 'int', min: 30, max: 3650 },
@@ -72,6 +77,18 @@ function settingText_(key, value) {
     }
     return String(value);
   }
+  if (rule.kind === 'monthday') {
+    if (typeof value !== 'string' || !isMonthDay_(value)) {
+      throw new ApiError(400, 'The last date for the full year must be a real day, written MM-DD (for example 04-30).');
+    }
+    return value;
+  }
+  if (rule.kind === 'month') {
+    if (typeof value !== 'string' || (value !== '' && !MONTH_KEY_PATTERN_.test(value))) {
+      throw new ApiError(400, 'The first month for late fees must look like 2026-04 (or be empty for every month).');
+    }
+    return value;
+  }
   if (rule.kind === 'upi') {
     var upi = typeof value === 'string' ? value.trim() : null;
     if (upi === null || (upi !== '' && !UPI_ID_PATTERN.test(upi))) {
@@ -96,7 +113,18 @@ function settingText_(key, value) {
 
 /** data { settings: { key: value } }. Only changed keys are written; every change is audited. */
 function adminUpdateSettings_(data, ctx) {
-  var input = data.settings;
+  var changed = writeSettings_(data.settings, ctx, 'settings_update');
+  var out = adminGetSettings_();
+  out.changed = changed;
+  return out;
+}
+
+/**
+ * Checks and saves settings. Only changed keys are written (as plain text, so
+ * Sheets never turns "04-30" into a date); every change is audited.
+ * Returns the keys that changed.
+ */
+function writeSettings_(input, ctx, auditAction) {
   var keys = Object.keys(input);
   if (!keys.length) {
     throw new ApiError(400, 'Nothing to change.');
@@ -110,26 +138,23 @@ function adminUpdateSettings_(data, ctx) {
   rows.forEach(function (r) { byKey[r.key] = r; });
   var now = nowIso_();
   var changes = {};
+  var next = sh.getLastRow() + 1;
   keys.forEach(function (k) {
     var row = byKey[k];
-    var before = row ? row.value : DEFAULT_SETTINGS[k];
+    var before = row ? settingCell_(k, row.value) : DEFAULT_SETTINGS[k];
     if (before === texts[k]) {
       return;
     }
     changes[k] = { from: before, to: texts[k] };
-    if (row) {
-      sh.getRange(row._row, 2, 1, 2).setValues([[safeCell_(texts[k]), now]]);
-    } else {
-      sh.appendRow([k, safeCell_(texts[k]), now]);
-    }
+    var at = row ? row._row : next++;
+    var range = row ? sh.getRange(at, 2, 1, 2) : sh.getRange(at, 1, 1, 3);
+    range.setNumberFormat('@').setValues([row ? [safeCell_(texts[k]), now] : [k, safeCell_(texts[k]), now]]);
   });
   clearSettingsCache_();
   if (Object.keys(changes).length) {
-    audit_(ctx, 'settings_update', '', 'ok', changes);
+    audit_(ctx, auditAction, '', 'ok', changes);
   }
-  var out = adminGetSettings_();
-  out.changed = Object.keys(changes);
-  return out;
+  return Object.keys(changes);
 }
 
 /** Who did what: user index -> { name, email }. */

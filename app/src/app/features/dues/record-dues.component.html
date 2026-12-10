@@ -80,7 +80,7 @@
               inputmode="numeric"
               formControlName="amount"
               data-field="dues-amount"
-              [label]="'dues.amountRs' | t"
+              [label]="'dues.maintenanceRs' | t"
               labelPlacement="stacked"
               fill="outline"
               min="1"
@@ -89,6 +89,25 @@
             @if (!amounts().owner.monthly && !amounts().tenant.monthly) {
               <ion-note class="hint">{{ 'dues.noRates' | t }}</ion-note>
             }
+            <ion-input
+              type="number"
+              inputmode="numeric"
+              formControlName="lateFee"
+              data-field="dues-late-fee"
+              [label]="'dues.lateFeeRs' | t"
+              labelPlacement="stacked"
+              fill="outline"
+              min="0"
+              [helperText]="(late().total ? 'dues.lateFeeHelp' : 'dues.lateFeeNone') | t: { amount: (late().total | rupees) }"
+            ></ion-input>
+            @if (late().items.length) {
+              <ul class="late-items" data-test="dues-late-items">
+                @for (it of late().items; track it.month) {
+                  <li>{{ 'pay.lateItem' | t: { month: lateLabel(it.month), days: it.days, fee: (it.fee | rupees) } }}</li>
+                }
+              </ul>
+            }
+            <p class="total-line" data-test="dues-total">{{ 'dues.totalReceived' | t: { amount: (total() | rupees) } }}</p>
             <ion-select
               formControlName="mode"
               data-field="dues-mode"

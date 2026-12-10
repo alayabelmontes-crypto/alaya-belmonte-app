@@ -34,6 +34,47 @@ export interface DuesAmounts {
   discountMonths: number;
 }
 
+ /**
+ * Last dates and late fees, set by the chairman or secretary. A month is due
+ * by monthlyDueDay; the full year by yearlyDueDate (MM-DD inside the year).
+ * After that, a fee per day late. The server calculates the same again.
+ */
+export interface DuesRules {
+  monthlyDueDay: number;
+  yearlyDueDate: string;
+  monthlyLateFee: number;
+  yearlyLateFee: number;
+  /** First month (yyyy-MM) late fees apply to; '' = every month. */
+  lateFeeFrom: string;
+}
+
+/** Maintenance settings the chairman or secretary edit. */
+export interface DuesSettingsValues extends DuesRules {
+  ownerMonthly: number;
+  tenantMonthly: number;
+  yearlyDiscountMonths: number;
+}
+
+export interface DuesSettings {
+  values: DuesSettingsValues;
+  /** Chairman and secretary may change them; the admin only sees them. */
+  canEdit: boolean;
+  changed?: string[];
+}
+
+export interface LateItem {
+  /** Month key, or 'year' for the full year. */
+  month: string;
+  dueOn: string;
+  days: number;
+  fee: number;
+}
+
+export interface LateFee {
+  total: number;
+  items: LateItem[];
+}
+
 export type DuesStatus = 'Active' | 'Void' | 'Pending' | 'Rejected';
 
 /** Who records, voids and approves payments (the society chose these two; not the admin). */
@@ -53,6 +94,7 @@ export interface DuesOverview {
   months: string[];
   dueCount: number;
   amounts: DuesAmounts;
+  rules?: DuesRules;
   flats: FlatDues[];
   collected: number;
   tampered: number;
@@ -82,6 +124,12 @@ export interface DuesPayment {
   reviewedByRole: string;
   reviewedAt: string;
   rejectReason: string;
+  /** Late fee included in amount (0 = none). */
+  lateFee?: number;
+  /** What the rules said (the office may have waived part of it). */
+  lateFeeCalculated?: number;
+  /** "2026-05:12" = May was 12 days late ('year:5' for the full year). */
+  lateDays?: string[];
   /** In the committee's list: reported by the signed-in user (they cannot approve it). */
   mine?: boolean;
 }
@@ -107,6 +155,7 @@ export interface FlatYear {
   pending: number[];
   dueCount: number;
   amounts: DuesAmounts;
+  rules?: DuesRules;
   payments: DuesPayment[];
   tampered: number;
   /** Residents: their own choice; committee: the flat's confirmed occupancy. */
@@ -145,6 +194,8 @@ export interface RecordDuesRequest {
   receivedOn?: string;
   notes?: string;
   occupancy?: Occupancy;
+  /** Late fee collected (included in amount). */
+  lateFee?: number;
 }
 
 export function rateFor(amounts: DuesAmounts, occupancy: Occupancy | ''): DuesRate {
@@ -155,6 +206,74 @@ export function rateFor(amounts: DuesAmounts, occupancy: Occupancy | ''): DuesRa
 export function duesAmount(amounts: DuesAmounts, occupancy: Occupancy | '', plan: DuesPlan, monthCount: number): number {
   const r = rateFor(amounts, occupancy);
   return plan === 'Yearly' ? r.yearly : r.monthly * monthCount;
+}
+
+/** No late fee rules (older server, or none set). */
+export const NO_LATE_RULES: DuesRules = { monthlyDueDay: 31, yearlyDueDate: '03-31', monthlyLateFee: 0, yearlyLateFee: 0, lateFeeFrom: '' };
+
+function daysIn(year: number, month: number): number {
+  return new Date(Date.UTC(year, month, 0)).getUTCDate();
+}
+
+function iso(year: number, month: number, day: number): string {
+  return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+}
+
+/** Last date to pay a month ("2026-06", day 31 -> "2026-06-30"). */
+export function monthDueOn(key: string, dueDay: number): string {
+  const y = Number(key.slice(0, 4));
+  const m = Number(key.slice(5, 7));
+  return iso(y, m, Math.min(dueDay, daysIn(y, m)));
+}
+
+/** Last date to pay the full year: MM-DD inside the year (January to March in its second calendar year). */
+export function yearDueOn(fy: string, monthDay: string): string {
+  const start = Number(fy.slice(0, 4));
+  const m = Number(monthDay.slice(0, 2));
+  const y = m >= 4 ? start : start + 1;
+  return iso(y, m, Math.min(Number(monthDay.slice(3, 5)), daysIn(y, m)));
+}
+
+/** Whole days from dueOn to a later paidOn (0 when not later). */
+export function daysLate(dueOn: string, paidOn: string): number {
+  const t = (d: string) => Date.UTC(Number(d.slice(0, 4)), Number(d.slice(5, 7)) - 1, Number(d.slice(8, 10)));
+  return Math.max(0, Math.round((t(paidOn) - t(dueOn)) / 86400000));
+}
+
+/** Late fee of a payment made on paidOn (the same rule as the server). */
+export function lateFeeFor(fy: string, plan: DuesPlan, monthKeys: string[], paidOn: string, rules: DuesRules | undefined): LateFee {
+  const r = rules ?? NO_LATE_RULES;
+  const items: LateItem[] = [];
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(paidOn ?? '')) return { total: 0, items };
+  if (plan === 'Yearly') {
+    const dueOn = yearDueOn(fy, r.yearlyDueDate);
+    const days = daysLate(dueOn, paidOn);
+    if (days > 0 && r.yearlyLateFee > 0 && (!r.lateFeeFrom || dueOn.slice(0, 7) >= r.lateFeeFrom)) {
+      items.push({ month: 'year', dueOn, days, fee: days * r.yearlyLateFee });
+    }
+  } else {
+    for (const k of monthKeys) {
+      const dueOn = monthDueOn(k, r.monthlyDueDay);
+      const days = daysLate(dueOn, paidOn);
+      if (days > 0 && r.monthlyLateFee > 0 && (!r.lateFeeFrom || k >= r.lateFeeFrom)) {
+        items.push({ month: k, dueOn, days, fee: days * r.monthlyLateFee });
+      }
+    }
+  }
+  return { total: items.reduce((sum, i) => sum + i.fee, 0), items };
+}
+
+/** "10th", "1st", "22nd". */
+export function ordinal(n: number): string {
+  const v = n % 100;
+  const suffix = v >= 11 && v <= 13 ? 'th' : ({ 1: 'st', 2: 'nd', 3: 'rd' } as Record<number, string>)[n % 10] ?? 'th';
+  return `${n}${suffix}`;
+}
+
+/** "04-30" -> "30 Apr". */
+export function monthDayLabel(monthDay: string): string {
+  const m = /^(\d{2})-(\d{2})$/.exec(monthDay ?? '');
+  return m ? `${Number(m[2])} ${MONTHS[Number(m[1]) - 1]}` : monthDay;
 }
 
 /**
@@ -289,6 +408,12 @@ export function buildDuesReceipt(p: DuesPayment, t: Translate, societyName: stri
       { label: t('dues.forMonths'), value: monthsSummary(p.months, p.fy, t) },
     ],
     payment: [
+      ...(p.lateFee
+        ? [
+            { label: t('dues.maintenance'), value: formatRupees(p.amount - p.lateFee, currency) },
+            { label: t('dues.lateFee'), value: formatRupees(p.lateFee, currency) },
+          ]
+        : []),
       { label: t('dues.amount'), value: formatRupees(p.amount, currency) },
       { label: t('receipt.mode'), value: p.mode },
       ...(p.reference ? [{ label: t('receipt.reference'), value: p.reference }] : []),

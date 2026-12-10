@@ -14,6 +14,12 @@ import {
   referenceProblem,
   upiLink,
   upiNote,
+  lateFeeFor,
+  monthDueOn,
+  yearDueOn,
+  ordinal,
+  monthDayLabel,
+  DuesRules,
 } from './dues.model';
 
 const t = (key: string, params?: Record<string, string | number>) =>
@@ -104,5 +110,37 @@ describe('dues model', () => {
     expect(blocksSending('cheque')).toBeTrue();
     expect(blocksSending('utr')).toBeFalse();
     expect(blocksSending(null)).toBeFalse();
+  });
+
+  describe('late fee (same rule as the server)', () => {
+    const rules: DuesRules = { monthlyDueDay: 10, yearlyDueDate: '04-30', monthlyLateFee: 50, yearlyLateFee: 100, lateFeeFrom: '' };
+
+    it('works out the last dates', () => {
+      expect(monthDueOn('2026-05', 10)).toBe('2026-05-10');
+      expect(monthDueOn('2026-06', 31)).toBe('2026-06-30');
+      expect(monthDueOn('2027-02', 30)).toBe('2027-02-28');
+      expect(yearDueOn('2026-27', '04-30')).toBe('2026-04-30');
+      expect(yearDueOn('2026-27', '01-15')).toBe('2027-01-15');
+    });
+
+    it('charges each late month per day, and the full year at its own rate', () => {
+      expect(lateFeeFor('2026-27', 'Monthly', ['2026-05'], '2026-05-10', rules).total).toBe(0);
+      expect(lateFeeFor('2026-27', 'Monthly', ['2026-05'], '2026-05-11', rules).total).toBe(50);
+      const f = lateFeeFor('2026-27', 'Monthly', ['2026-05', '2026-06', '2026-07'], '2026-06-22', rules);
+      expect(f.total).toBe((43 + 12) * 50);
+      expect(f.items.map((i) => i.month)).toEqual(['2026-05', '2026-06']);
+      expect(lateFeeFor('2026-27', 'Yearly', [], '2026-05-05', rules).total).toBe(500);
+      expect(lateFeeFor('2026-27', 'Monthly', ['2026-05', '2026-06'], '2026-06-22', { ...rules, lateFeeFrom: '2026-06' }).total).toBe(600);
+      expect(lateFeeFor('2026-27', 'Monthly', ['2026-05'], '2026-09-01', undefined).total).toBe(0);
+      expect(lateFeeFor('2026-27', 'Monthly', ['2026-05'], '', rules).total).toBe(0);
+    });
+
+    it('labels dates', () => {
+      expect(ordinal(1)).toBe('1st');
+      expect(ordinal(10)).toBe('10th');
+      expect(ordinal(22)).toBe('22nd');
+      expect(ordinal(13)).toBe('13th');
+      expect(monthDayLabel('04-30')).toBe('30 Apr');
+    });
   });
 });

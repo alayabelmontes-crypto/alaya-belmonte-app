@@ -40,6 +40,9 @@ import { DuesService } from './dues.service';
                 <a class="flat" [routerLink]="['/dues/flat', p.flatNo]" [queryParams]="{ fy: p.fy }">{{ p.flatNo }}</a>
               </div>
               <div class="line2">{{ summary(p) }} · {{ 'dues.planName.' + p.plan | t }}{{ p.occupancy ? ' · ' + ('dues.occ.' + p.occupancy | t) : '' }}</div>
+              @if (p.lateFee) {
+                <div class="late" data-test="inbox-late">{{ 'inbox.lateFee' | t: { amount: (p.lateFee | rupees) } }}</div>
+              }
               <div class="line3">
                 {{ 'inbox.paidOn' | t: { date: date(p.receivedOn), mode: p.mode } }}
                 @if (p.reference) {
@@ -84,6 +87,7 @@ import { DuesService } from './dues.service';
     .line1 strong { font-size: 1.1rem; }
     .flat { font-weight: 700; color: var(--ion-color-primary-shade); }
     .line2, .line3 { font-size: 0.88rem; color: var(--ion-color-medium-shade); margin-top: 2px; }
+    .late { font-size: 0.85rem; color: var(--ion-color-danger-shade); font-weight: 600; margin-top: 2px; }
     .ref { font-family: monospace; color: var(--ion-text-color); }
     .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
     .muted { font-size: 0.85rem; color: var(--ion-color-medium-shade); }

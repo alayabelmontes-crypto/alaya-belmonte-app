@@ -114,6 +114,8 @@ function seedSettings_(sh) {
     sh.getRange(2, 1, last - 1, 1).getValues().forEach(function (row) { existing[row[0]] = true; });
   }
   var now = nowIso_();
+  // Plain text, so Sheets keeps "04-30" as written (not a date).
+  sh.getRange(Math.max(2, last + 1), 1, Object.keys(DEFAULT_SETTINGS).length, 3).setNumberFormat('@');
   Object.keys(DEFAULT_SETTINGS).forEach(function (key) {
     if (!existing[key]) {
       sh.appendRow([key, safeCell_(DEFAULT_SETTINGS[key]), now]);

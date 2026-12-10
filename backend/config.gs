@@ -93,6 +93,15 @@ var DEFAULT_SETTINGS = {
   tenantMonthly: '3500',
   /** Months free when the full year is paid at once (1: pay 11 months for 12). */
   yearlyDiscountMonths: '1',
+  /** Last day of each month to pay that month's maintenance (1-31; a shorter month uses its last day). */
+  monthlyDueDay: '10',
+  /** Last date to pay the full year at once, as MM-DD inside the financial year ('04-30' = 30 April). */
+  yearlyDueDate: '04-30',
+  /** Late fee in rupees per day after the last date: for a month, and for the full year. '0' = none. */
+  monthlyLateFee: '50',
+  yearlyLateFee: '50',
+  /** First month (yyyy-MM) that late fees apply to; '' = every month. */
+  lateFeeFrom: '',
   /** Society UPI ID and payee name for residents' online payments ('' = online payment off). Not secret. */
   upiId: '',
   upiName: '',
