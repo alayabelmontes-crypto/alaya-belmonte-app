@@ -1,4 +1,4 @@
-import { Component, computed, effect, inject, input, output, signal } from '@angular/core';
+import { Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import {
   IonButton,
@@ -114,6 +114,10 @@ export class PayDuesComponent {
   readonly modes = computed<readonly ResidentPayMode[]>(() => (this.kind() === 'pay' ? ONLINE_PAY_MODES : RESIDENT_PAY_MODES));
   readonly plan = signal<DuesPlan>('Monthly');
   readonly selected = signal<Set<number>>(new Set());
+  /** True while the 12-month grid is open; otherwise a short summary of the chosen months. */
+  readonly picking = signal(false);
+  /** Field to highlight after Send found something missing. */
+  readonly missing = signal<'occupancy' | 'months' | 'ref' | 'date' | null>(null);
   readonly mode = signal<ResidentPayMode>('UPI');
   readonly reference = signal('');
   readonly paidOn = signal(today());
@@ -152,8 +156,9 @@ export class PayDuesComponent {
   });
 
   constructor() {
+    // Fill the form each time the screen opens (only `isOpen` is watched, not what reset() reads).
     effect(() => {
-      if (this.isOpen()) this.reset();
+      if (this.isOpen()) untracked(() => this.reset());
     });
     // Redraw the QR code whenever the amount or months change.
     effect(() => {
@@ -178,6 +183,9 @@ export class PayDuesComponent {
     const wanted = this.startMonths().filter((i) => i >= 0 && i < 12 && !this.taken().has(i));
     const first = this.year().pending.find((i) => !this.taken().has(i));
     this.selected.set(wanted.length ? new Set(wanted) : first === undefined ? new Set() : new Set([first]));
+    // Months are already chosen in the usual case: show a summary, not the whole calendar again.
+    this.picking.set(this.selected().size === 0);
+    this.missing.set(null);
     this.mode.set('UPI');
     this.reference.set('');
     this.refTouched.set(false);
@@ -227,6 +235,45 @@ export class PayDuesComponent {
     return monthLabel(key, true);
   }
 
+  /** "May 2026". */
+  longLabel(key: string): string {
+    return monthLabel(key);
+  }
+
+  /** Up to four chosen months as chips; the rest as "+n". */
+  shownKeys(): string[] {
+    return this.monthKeys().slice(0, 4);
+  }
+
+  /** The next month after the chosen ones that can still be paid (for "+ Add <month>"). */
+  nextMonth(): number | null {
+    const sel = [...this.selected()];
+    const from = sel.length ? Math.max(...sel) + 1 : 0;
+    for (let i = from; i < 12; i++) {
+      if (!this.taken().has(i) && !this.selected().has(i)) return i;
+    }
+    return null;
+  }
+
+  addNext(): void {
+    const i = this.nextMonth();
+    if (i !== null) this.toggle(i);
+  }
+
+  /** Closes the calendar and moves on to the payment details. */
+  donePicking(): void {
+    if (this.plan() === 'Monthly' && this.selected().size === 0) return;
+    this.picking.set(false);
+    this.scrollTo('[data-pay-step="details"]');
+  }
+
+  private scrollTo(selector: string): void {
+    setTimeout(() => {
+      const el = document.querySelector(`ion-modal ${selector}`);
+      el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, 80);
+  }
+
   isTaken(i: number): 'paid' | 'waiting' | null {
     if (this.year().paid.includes(i)) return 'paid';
     return this.year().waiting.includes(i) ? 'waiting' : null;
@@ -259,6 +306,11 @@ export class PayDuesComponent {
     }
   }
 
+  /** Highlights the field Send found missing, until it is fixed. */
+  isMissing(field: 'occupancy' | 'months' | 'ref' | 'date'): boolean {
+    return this.submitted() && this.missing() === field && !!this.problem();
+  }
+
   removeProof(): void {
     const p = this.proof();
     if (p?.previewUrl) URL.revokeObjectURL(p.previewUrl);
@@ -278,7 +330,18 @@ export class PayDuesComponent {
 
   async send(): Promise<void> {
     this.submitted.set(true);
-    if (this.problem()) return;
+    const problem = this.problem();
+    if (problem) {
+      // Show the user where: open / scroll to the field that is missing.
+      const field: Record<string, string> = { 'pay.err.occupancy': 'occupancy', 'pay.err.months': 'months', 'pay.err.date': 'date' };
+      const key = field[problem] ?? 'ref';
+      if (key === 'months') this.picking.set(true);
+      this.missing.set(key as 'occupancy' | 'months' | 'ref' | 'date');
+      this.scrollTo(
+        { occupancy: '[data-test="pay-occupancy"]', months: '[data-pay-step="months"]', date: '[data-field="pay-date"]', ref: '[data-field="pay-reference"]' }[key]!,
+      );
+      return;
+    }
     this.saving.set(true);
     this.error.set(null);
     try {

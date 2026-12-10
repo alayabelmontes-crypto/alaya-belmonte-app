@@ -35,7 +35,7 @@
           </p>
 
           @if (needsOccupancy()) {
-            <section class="block" data-test="pay-occupancy">
+            <section class="block" data-test="pay-occupancy" [class.missing-block]="isMissing('occupancy')">
               <h2>{{ 'pay.youAre' | t }}</h2>
               <div class="choices" role="radiogroup" [attr.aria-label]="'pay.youAre' | t">
                 @for (o of occupancies; track o) {
@@ -58,47 +58,84 @@
             </section>
           }
 
-          <section class="block">
+          <section class="block" data-pay-step="months">
             <h2><span class="step">1</span> {{ 'pay.step1' | t }}</h2>
-            <ion-segment [value]="plan()" (ionChange)="setPlan($event.detail.value)" data-field="pay-plan">
-              <ion-segment-button value="Monthly"><ion-label>{{ 'dues.planName.Monthly' | t }}</ion-label></ion-segment-button>
-              <ion-segment-button value="Yearly" [disabled]="!yearlyAllowed()"><ion-label>{{ 'dues.planName.Yearly' | t }}</ion-label></ion-segment-button>
-            </ion-segment>
-            <ion-note class="hint">
-              @if (!yearlyAllowed()) {
-                {{ 'pay.yearlyNotAllowed' | t }}
-              } @else if (y.amounts.discountMonths > 0) {
-                {{ 'pay.yearlyOffer' | t: { yearly: (rate().yearly | rupees), months: 12 - y.amounts.discountMonths, free: y.amounts.discountMonths, saving: (saving12() | rupees) } }}
-              } @else {
-                {{ 'pay.monthlyRate' | t: { monthly: (rate().monthly | rupees) } }}
-              }
-            </ion-note>
+            @if (!picking()) {
+              <div class="picked" data-test="pay-picked">
+                <span class="picked-icon" aria-hidden="true"><ion-icon name="calendar-outline"></ion-icon></span>
+                <div class="picked-text">
+                  <div class="picked-chips">
+                    @if (plan() === 'Yearly') {
+                      <span class="mchip">{{ 'pay.fullYear' | t: { fy: y.fy } }}</span>
+                    } @else {
+                      @for (k of shownKeys(); track k) {
+                        <span class="mchip">{{ longLabel(k) }}</span>
+                      }
+                      @if (monthKeys().length > shownKeys().length) {
+                        <span class="mchip more">+{{ monthKeys().length - shownKeys().length }}</span>
+                      }
+                    }
+                  </div>
+                  <small>{{ 'dues.planName.' + plan() | t }} · {{ 'pay.monthCount' | t: { n: plan() === 'Yearly' ? 12 : monthKeys().length } }}</small>
+                </div>
+                <strong class="picked-amount" data-test="pay-amount">{{ amount() | rupees }}</strong>
+              </div>
+              <div class="picked-actions">
+                <ion-button fill="outline" size="small" (click)="picking.set(true)" data-test="pay-change-months">
+                  <ion-icon slot="start" name="create-outline" aria-hidden="true"></ion-icon>
+                  {{ 'pay.changeMonths' | t }}
+                </ion-button>
+                @if (plan() === 'Monthly' && nextMonth() !== null) {
+                  <ion-button fill="clear" size="small" (click)="addNext()" data-test="pay-add-next">
+                    <ion-icon slot="start" name="add-outline" aria-hidden="true"></ion-icon>
+                    {{ 'pay.addMonth' | t: { month: longLabel(y.months[nextMonth()!]) } }}
+                  </ion-button>
+                }
+              </div>
+            } @else {
+              <ion-segment [value]="plan()" (ionChange)="setPlan($event.detail.value)" data-field="pay-plan">
+                <ion-segment-button value="Monthly"><ion-label>{{ 'dues.planName.Monthly' | t }}</ion-label></ion-segment-button>
+                <ion-segment-button value="Yearly" [disabled]="!yearlyAllowed()"><ion-label>{{ 'dues.planName.Yearly' | t }}</ion-label></ion-segment-button>
+              </ion-segment>
+              <ion-note class="hint">
+                @if (!yearlyAllowed()) {
+                  {{ 'pay.yearlyNotAllowed' | t }}
+                } @else if (y.amounts.discountMonths > 0) {
+                  {{ 'pay.yearlyOffer' | t: { yearly: (rate().yearly | rupees), months: 12 - y.amounts.discountMonths, free: y.amounts.discountMonths, saving: (saving12() | rupees) } }}
+                } @else {
+                  {{ 'pay.monthlyRate' | t: { monthly: (rate().monthly | rupees) } }}
+                }
+              </ion-note>
 
-            <div class="months" role="group" [attr.aria-label]="'dues.chooseMonths' | t">
-              @for (m of y.months; track m; let i = $index) {
-                @let tk = isTaken(i);
-                @let on = plan() === 'Yearly' || selected().has(i);
-                <button
-                  type="button"
-                  class="month"
-                  [class.paid]="tk === 'paid'"
-                  [class.waiting]="tk === 'waiting'"
-                  [class.on]="on && !tk"
-                  [disabled]="!!tk || plan() === 'Yearly'"
-                  [attr.aria-pressed]="on"
-                  [attr.data-month]="m"
-                  (click)="toggle(i)"
-                >
-                  <span>{{ label(m) }}</span>
-                  <small>{{ tk ? ('dues.cell.' + tk | t) : m.slice(0, 4) }}</small>
-                </button>
-              }
-            </div>
-
-            <div class="total" data-test="pay-amount">
-              <span>{{ (kind() === 'pay' ? 'pay.toPay' : 'pay.youPaid') | t }}</span>
-              <strong>{{ amount() | rupees }}</strong>
-            </div>
+              <div class="months" role="group" [attr.aria-label]="'dues.chooseMonths' | t">
+                @for (m of y.months; track m; let i = $index) {
+                  @let tk = isTaken(i);
+                  @let on = plan() === 'Yearly' || selected().has(i);
+                  <button
+                    type="button"
+                    class="month"
+                    [class.paid]="tk === 'paid'"
+                    [class.waiting]="tk === 'waiting'"
+                    [class.on]="on && !tk"
+                    [disabled]="!!tk || plan() === 'Yearly'"
+                    [attr.aria-pressed]="on"
+                    [attr.data-month]="m"
+                    (click)="toggle(i)"
+                  >
+                    <span>{{ label(m) }}</span>
+                    <small>{{ tk ? ('dues.cell.' + tk | t) : m.slice(0, 4) }}</small>
+                  </button>
+                }
+              </div>
+              <div class="total">
+                <span>{{ (kind() === 'pay' ? 'pay.toPay' : 'pay.youPaid') | t }}</span>
+                <strong data-test="pay-amount">{{ amount() | rupees }}</strong>
+              </div>
+              <ion-button expand="block" (click)="donePicking()" [disabled]="plan() === 'Monthly' && selected().size === 0" data-test="pay-months-done">
+                <ion-icon slot="start" name="checkmark-outline" aria-hidden="true"></ion-icon>
+                {{ 'pay.monthsDone' | t }}
+              </ion-button>
+            }
           </section>
         </div>
 
@@ -130,7 +167,7 @@
             </section>
           }
 
-          <section class="block">
+          <section class="block" data-pay-step="details">
             <h2>
               <span class="step">{{ kind() === 'pay' ? 3 : 2 }}</span>
               {{ (kind() === 'pay' ? 'pay.step3' : 'pay.step3Paid') | t }}
@@ -156,6 +193,7 @@
               [ngModel]="reference()"
               (ngModelChange)="reference.set($event ?? '')"
               data-field="pay-reference"
+              [class.missing]="isMissing('ref')"
               [label]="refKey('label') | t"
               labelPlacement="stacked"
               fill="outline"
@@ -176,6 +214,7 @@
               [ngModel]="paidOn()"
               (ngModelChange)="paidOn.set($event ?? '')"
               data-field="pay-date"
+              [class.missing]="isMissing('date')"
               [label]="'pay.paidOn' | t"
               labelPlacement="stacked"
               fill="outline"

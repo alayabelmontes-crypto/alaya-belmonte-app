@@ -982,5 +982,10 @@
   "pwa.reload": "Reload",
   "pwa.later": "Later",
   "pwa.offline": "You are offline. The app still opens, but loading and sending need internet.",
-  "login.withGoogle": "Sign in with Google"
+  "login.withGoogle": "Sign in with Google",
+  "pay.changeMonths": "Change months",
+  "pay.addMonth": "Add {month}",
+  "pay.monthsDone": "Done",
+  "pay.monthCount": "{n} month(s)",
+  "pay.fullYear": "Full year {fy}"
 }

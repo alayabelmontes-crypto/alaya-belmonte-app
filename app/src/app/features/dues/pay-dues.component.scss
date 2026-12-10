@@ -241,3 +241,30 @@ ion-input.ref-bad { --border-color: var(--ion-color-danger); --highlight-color-f
   ion-icon { font-size: 1.6rem; }
   span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }
+
+/* Chosen months as a compact summary (the full calendar opens on "Change"). */
+.picked {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px;
+  border-radius: 16px;
+  background: linear-gradient(135deg, #eef4fb, #f7faff);
+  border: 1px solid #d6e2f0;
+}
+.picked-icon { display: grid; place-items: center; width: 42px; height: 42px; flex: none; border-radius: 12px; background: #dbe7f5; color: var(--ion-color-primary); font-size: 22px; }
+.picked-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px;
+  small { color: var(--ion-color-medium-shade); font-size: 0.8rem; }
+}
+.picked-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.mchip { padding: 3px 10px; border-radius: 999px; background: var(--ion-color-primary); color: #fff; font-size: 0.85rem; font-weight: 600;
+  &.more { background: #dbe7f5; color: var(--ion-color-primary); }
+}
+.picked-amount { font-size: 1.3rem; color: var(--ion-color-primary); white-space: nowrap; }
+.picked-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; ion-button { margin: 0; --border-radius: 10px; } }
+
+/* Field Send found missing. */
+ion-input.missing { --border-color: var(--ion-color-danger); --border-width: 2px; animation: nudge 0.4s ease 1; }
+.missing-block { outline: 2px solid var(--ion-color-danger); outline-offset: 4px; border-radius: 14px; }
+@keyframes nudge { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
+@media (prefers-reduced-motion: reduce) { ion-input.missing { animation: none; } }
