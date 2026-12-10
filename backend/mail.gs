@@ -194,7 +194,22 @@ function mailStatusChange_(app) {
 
 /** Emails of approved users with a role; falls back to the admins if nobody has it yet. */
 function emailsForRole_(role) {
-  var users = listUsers_().filter(function (u) { return !u.tampered && u.status === 'approved'; });
+  // Only rows whose plain role and status match are decrypted (and checked), not every user.
+  var users = [];
+  readTable_('Users').forEach(function (row) {
+    if (row.status !== 'approved' || (row.role !== role && row.role !== 'admin')) {
+      return;
+    }
+    try {
+      users.push(userFromRow_(row));
+    } catch (err) {
+      if (!(err instanceof TamperError)) {
+        throw err;
+      }
+      console.error(err.message);
+    }
+  });
+  users = users.filter(function (u) { return u.status === 'approved'; });
   var withRole = users.filter(function (u) { return u.role === role; });
   if (withRole.length === 0) {
     withRole = users.filter(function (u) { return u.role === 'admin'; });

@@ -156,3 +156,26 @@ test('the office records the late fee it collected (it may waive it); the calcul
   }, secretary);
   assert.equal(bad.error.code, 400);
 });
+
+test('home summary: the committee figures in one call; the year cache is cleared when a payment is written', () => {
+  const { env, secretary, resident, chairman } = world();
+  const c = env.ctx;
+  const fy = c.currentFy_();
+  const m = c.fyMonths_(fy);
+  let s = call(env, 'homeSummary', {}, chairman).data;
+  assert.equal(s.duesToConfirm, 0);
+  const pendingBefore = s.duesPendingFlats;
+  assert.ok(pendingBefore > 0);
+  assert.equal(call(env, 'homeSummary', {}, resident).error.code, 403);
+
+  // Paying every month so far for A-101 takes it off the pending list at once (cache cleared).
+  const due = c.dueMonths_(fy);
+  const r = call(env, 'recordDues', { fy, flatNo: 'A-101', plan: 'Monthly', months: due.join(','), amount: 3000 * due.length, lateFee: 0, mode: 'Cash' }, secretary);
+  assert.equal(r.ok, true, JSON.stringify(r));
+  s = call(env, 'homeSummary', {}, chairman).data;
+  assert.equal(s.duesPendingFlats, pendingBefore - 1);
+  assert.ok(m.length === 12);
+
+  assert.equal(call(env, 'setOccupancy', { occupancy: 'Tenant' }, resident).ok, true);
+  assert.equal(call(env, 'duesFlat', { flatNo: 'A-101' }, chairman).data.occupancy.value, 'Tenant', 'occupancy cache cleared when a user is saved');
+});

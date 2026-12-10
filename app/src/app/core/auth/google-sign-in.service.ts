@@ -14,6 +14,7 @@ interface GoogleIdApi {
   }): void;
   renderButton(element: HTMLElement, options: Record<string, string | number>): void;
   disableAutoSelect(): void;
+  prompt(): void;
 }
 declare global {
   interface Window {
@@ -103,7 +104,8 @@ export class GoogleSignInService {
     id.initialize({
       client_id: environment.googleClientId,
       callback: (response) => this.zone.run(() => onIdToken(response.credential)),
-      auto_select: false,
+      // Someone who signed in on this device before (and did not sign out) is signed in again at once.
+      auto_select: true,
       cancel_on_tap_outside: true,
       use_fedcm_for_prompt: true,
     });
@@ -116,6 +118,8 @@ export class GoogleSignInService {
       logo_alignment: 'left',
       width: Math.min(320, element.clientWidth || 320),
     });
+    // One tap / automatic sign-in for returning users; the button stays for everyone else.
+    id.prompt();
   }
 
   /** After sign-out, do not sign the same account in automatically. */

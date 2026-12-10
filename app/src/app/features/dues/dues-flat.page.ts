@@ -185,8 +185,12 @@ export class DuesFlatPage implements ViewWillEnter {
   async load(): Promise<void> {
     this.loading.set(true);
     this.error.set(null);
+    const flatArg = this.isCommittee() ? this.flatNo() : undefined;
+    // Show what was loaded before (e.g. on Home) at once; the fresh answer replaces it.
+    const seen = this.dues.peekFlat(this.fy() || undefined, flatArg);
+    if (seen && (!this.data() || this.data()!.flatNo !== seen.flatNo || this.data()!.fy !== seen.fy)) this.data.set(seen);
     try {
-      const d = await this.dues.flat(this.fy() || undefined, this.isCommittee() ? this.flatNo() : undefined);
+      const d = await this.dues.flat(this.fy() || undefined, flatArg);
       this.data.set(d);
       this.fy.set(d.fy);
       const focus = this.focusPayment();

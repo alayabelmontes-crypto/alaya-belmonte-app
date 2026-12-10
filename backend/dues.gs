@@ -325,16 +325,42 @@ function duesAmountFor_(occupancy, plan, monthCount) {
  * owner is, else '' (not known yet).
  */
 function flatOccupancy_(flatNo) {
-  var found = '';
+  return flatOccupancies_()[flatNo] || '';
+}
+
+var OCCUPANCY_CACHE_KEY_ = 'occ:v1';
+
+/**
+ * flat -> 'Owner' / 'Tenant' for every flat. Working it out decrypts every
+ * user, so it is kept in the script cache for 10 minutes and cleared when a
+ * user is saved.
+ */
+function flatOccupancies_() {
+  var cache = CacheService.getScriptCache();
+  var hit = cache.get(OCCUPANCY_CACHE_KEY_);
+  if (hit) {
+    return JSON.parse(hit);
+  }
+  var map = {};
   listUsers_().forEach(function (u) {
-    if (u.tampered || u.status !== 'approved' || u.profile.flatNo !== flatNo || !u.profile.occupancy) {
+    var p = u.profile || {};
+    if (u.tampered || u.status !== 'approved' || !p.flatNo || !p.occupancy) {
       return;
     }
-    if (u.profile.occupancy === 'Tenant' || (u.profile.occupancy === 'Owner' && !found)) {
-      found = u.profile.occupancy;
+    if (p.occupancy === 'Tenant' || (p.occupancy === 'Owner' && !map[p.flatNo])) {
+      map[p.flatNo] = p.occupancy;
     }
   });
-  return found;
+  try {
+    cache.put(OCCUPANCY_CACHE_KEY_, JSON.stringify(map), 600);
+  } catch (err) {
+    console.error('Occupancy not cached: ' + err.message);
+  }
+  return map;
+}
+
+function clearOccupancyCache_() {
+  CacheService.getScriptCache().remove(OCCUPANCY_CACHE_KEY_);
 }
 
 /* ------------------------------------------------------------------ */
@@ -352,10 +378,20 @@ function duesOverview_(data, ctx) {
   return view;
 }
 
-/** The year's position of every flat (shared by the dues screen and the dashboard). */
-function duesYear_(fy) {
-  var months = fyMonths_(fy);
-  var due = dueMonths_(fy);
+var DUES_YEAR_CACHE_PREFIX_ = 'duesYear:v1:';
+
+/**
+ * The year's paid months per flat, from the rows that pass their integrity
+ * check. Checking every row is slow, so the result is kept in the script
+ * cache for 2 minutes and cleared whenever the app writes a payment.
+ */
+function duesYearPaid_(fy) {
+  var cache = CacheService.getScriptCache();
+  var key = DUES_YEAR_CACHE_PREFIX_ + fy;
+  var hit = cache.get(key);
+  if (hit) {
+    return JSON.parse(hit);
+  }
   var read = duesRows_(fy, null);
   var byFlat = {};
   read.rows.forEach(function (r) {
@@ -369,6 +405,27 @@ function duesYear_(fy) {
     }
     r.months.split(',').forEach(function (k) { f.paid[k] = true; });
   });
+  var out = { byFlat: byFlat, tampered: read.tampered };
+  try {
+    cache.put(key, JSON.stringify(out), 120);
+  } catch (err) {
+    console.error('Dues year not cached: ' + err.message);
+  }
+  return out;
+}
+
+function clearDuesYearCache_(fy) {
+  if (fy) {
+    CacheService.getScriptCache().remove(DUES_YEAR_CACHE_PREFIX_ + fy);
+  }
+}
+
+/** The year's position of every flat (shared by the dues screen and the dashboard). */
+function duesYear_(fy) {
+  var months = fyMonths_(fy);
+  var due = dueMonths_(fy);
+  var year = duesYearPaid_(fy);
+  var byFlat = year.byFlat;
   var collected = 0;
   var flats = flatNumbers_().map(function (flatNo) {
     var f = byFlat[flatNo] || { paid: {}, yearly: false, total: 0 };
@@ -396,7 +453,7 @@ function duesYear_(fy) {
     rules: duesRules_(),
     flats: flats,
     collected: collected,
-    tampered: read.tampered
+    tampered: year.tampered
   };
 }
 

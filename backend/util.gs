@@ -24,8 +24,15 @@ function requireProp_(name) {
   return value;
 }
 
+/** Opened spreadsheet and tabs, kept for the rest of the request (opening is slow in Apps Script). */
+var SS_CACHE_ = { id: null, ss: null, tabs: {} };
+
 function spreadsheet_() {
-  return SpreadsheetApp.openById(requireProp_(CONFIG.PROP.SHEET_ID));
+  var id = requireProp_(CONFIG.PROP.SHEET_ID);
+  if (SS_CACHE_.id !== id) {
+    SS_CACHE_ = { id: id, ss: SpreadsheetApp.openById(id), tabs: {} };
+  }
+  return SS_CACHE_.ss;
 }
 
 function sheet_(name) {
@@ -33,10 +40,11 @@ function sheet_(name) {
     throw new Error('Unknown sheet: ' + name);
   }
   var ss = spreadsheet_();
-  var sh = ss.getSheetByName(name);
+  var sh = SS_CACHE_.tabs[name] || ss.getSheetByName(name);
   if (!sh) {
     sh = addMissingTab_(ss, name);
   }
+  SS_CACHE_.tabs[name] = sh;
   return sh;
 }
 
@@ -187,6 +195,9 @@ function writeRow_(name, obj) {
     rowNumber = sh.getLastRow();
   }
   copy._row = rowNumber;
+  if (name === 'Dues') {
+    clearDuesYearCache_(copy.fy);
+  }
   return copy;
 }
 

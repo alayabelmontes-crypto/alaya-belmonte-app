@@ -11,7 +11,7 @@ import { StickersService } from '../../features/stickers/stickers.service';
 import { DuesService } from '../../features/dues/dues.service';
 import { ReceiptDownloadService } from '../../features/dues/receipt-download.service';
 import { PayProgressComponent, PayStatusPillComponent } from '../../features/dues/payment-status.component';
-import { FlatYear, OCCUPANCIES, Occupancy, monthLabel, rateFor } from '../../features/dues/dues.model';
+import { FlatYear, OCCUPANCIES, Occupancy, fyOf, monthsSummary, rateFor } from '../../features/dues/dues.model';
 import { AuthService } from '../../core/auth/auth.service';
 import { RupeesPipe } from '../../shared/rupees.pipe';
 import { formatRupees } from '../../features/receipt/receipt';
@@ -115,25 +115,19 @@ export class HomePage implements ViewWillEnter {
           void this.askOccupancy(dues);
         }
       } else if (this.isCommittee()) {
-        const [pending, open, all, dues, inbox] = await Promise.all([
-          this.apps.list({ status: 'Pending', pageSize: 1 }),
-          this.apps.list({ type: 'issue', status: 'Open', pageSize: 1 }),
-          this.apps.list({ pageSize: 1 }),
-          this.dues.overview().catch(() => null),
-          this.dues.inbox().catch(() => null),
-        ]);
+        const sum = await this.dues.homeSummary();
         const stats: Stat[] = [
           {
             labelKey: 'home.duesToConfirm',
-            value: inbox ? inbox.payments.length : null,
+            value: sum.duesToConfirm,
             link: '/dues',
             icon: 'checkmark-done-outline',
             tone: 'teal',
           },
-          { labelKey: 'home.pending', value: pending.total, link: '/applications', query: { status: 'Pending' }, icon: 'time-outline', tone: 'amber' },
-          { labelKey: 'home.openComplaints', value: open.total, link: '/applications', query: { type: 'issue', status: 'Open' }, icon: 'construct-outline', tone: 'rose' },
-          { labelKey: 'home.duesPending', value: dues ? dues.flats.filter((f) => f.pending > 0).length : null, link: '/dues', icon: 'wallet-outline', tone: 'violet' },
-          { labelKey: 'home.allApplications', value: all.total, link: '/applications', icon: 'file-tray-full-outline', tone: 'blue' },
+          { labelKey: 'home.pending', value: sum.pendingApplications, link: '/applications', query: { status: 'Pending' }, icon: 'time-outline', tone: 'amber' },
+          { labelKey: 'home.openComplaints', value: sum.openIssues, link: '/applications', query: { type: 'issue', status: 'Open' }, icon: 'construct-outline', tone: 'rose' },
+          { labelKey: 'home.duesPending', value: sum.duesPendingFlats, link: '/dues', icon: 'wallet-outline', tone: 'violet' },
+          { labelKey: 'home.allApplications', value: sum.allApplications, link: '/applications', icon: 'file-tray-full-outline', tone: 'blue' },
         ];
         if (this.role() === 'admin') {
           const toIssue = (await this.stickers.list()).filter((s) => s.stickerStatus === 'Pending').length;
@@ -195,10 +189,9 @@ export class HomePage implements ViewWillEnter {
     return mainStatus(a);
   }
 
+  /** "Jul 2026", "Apr–Jun 2026" or "Full year 2026-27". */
   monthsText(keys: string[]): string {
-    if (keys.length > 2) {
-      return `${monthLabel(keys[0], true)} – ${monthLabel(keys[keys.length - 1], true)}`;
-    }
-    return keys.map((k) => monthLabel(k, true)).join(', ');
+    if (!keys.length) return '';
+    return monthsSummary(keys, fyOf(`${keys[0]}-01`), (k, p) => this.i18n.t(k, p));
   }
 }

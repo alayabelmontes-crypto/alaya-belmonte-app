@@ -25,6 +25,7 @@ const MATRIX = {
   myApplications:        [A,       D,       D,        D,         D,       D,     D,      D],
   getApplication:        [A,       A,       A,        D,         D,       A,     D,      D],
   listApplications:      [D,       A,       A,        D,         D,       A,     D,      D],
+  homeSummary:           [D,       A,       A,        D,         D,       A,     D,      D],
   decide:                [D,       A,       A,        D,         D,       A,     D,      D],
   exportApplications:    [D,       A,       A,        D,         D,       A,     D,      D],
   exportDues:            [D,       A,       A,        D,         D,       A,     D,      D],

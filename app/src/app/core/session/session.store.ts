@@ -21,6 +21,7 @@ export class SessionStore {
     this.tokenValue.set(token);
     this.current.set(user);
     await this.storage.set(token);
+    await this.storage.setUser(JSON.stringify(user));
   }
 
   /** Restores only the token (the user is loaded with `me` afterwards). */
@@ -30,6 +31,18 @@ export class SessionStore {
 
   setUser(user: SessionUser): void {
     this.current.set(user);
+    void this.storage.setUser(JSON.stringify(user));
+  }
+
+  /** The user saved at the last sign-in on this device (shown until the server answers). */
+  async storedUser(): Promise<SessionUser | null> {
+    try {
+      const json = await this.storage.getUser();
+      const user = json ? (JSON.parse(json) as SessionUser) : null;
+      return user && typeof user.id === 'string' && typeof user.role === 'string' ? user : null;
+    } catch {
+      return null;
+    }
   }
 
   async clear(): Promise<void> {

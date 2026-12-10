@@ -60,6 +60,7 @@ function saveUser_(user) {
   }
   var written = writeRow_('Users', userToRow_(user));
   user._row = written._row;
+  clearOccupancyCache_();
   return user;
 }
 

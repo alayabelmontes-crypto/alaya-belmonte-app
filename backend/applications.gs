@@ -253,10 +253,10 @@ function getApplication_(data, ctx) {
  * index, exact), appNo, from/to (created date, yyyy-MM-dd).
  * Newest first.
  */
-function appRowsMatching_(data) {
+function appRowsMatching_(data, allRows) {
   var flatIdx = data.flatNo ? blindIndex(data.flatNo) : null;
   var to = data.to ? data.to + 'T23:59:59.999Z' : null;
-  var rows = readTable_('Applications').filter(function (r) {
+  var rows = (allRows || readTable_('Applications')).filter(function (r) {
     if (data.type && r.type !== data.type) {
       return false;
     }
@@ -436,4 +436,27 @@ function checkPaymentRecord_(payment) {
     throw new ApiError(400, 'Invalid payment details.');
   }
   return { amount: amount, mode: payment.mode, reference: reference.trim() };
+}
+
+/**
+ * The committee's Home figures in one call (each call to Apps Script is slow):
+ * applications pending, open issues, all applications, flats with maintenance
+ * due and payments to confirm.
+ */
+function homeSummary_(data, ctx) {
+  var apps = readTable_('Applications');
+  var year = duesYear_(currentFy_());
+  var toConfirm = 0;
+  readTable_('Dues').forEach(function (r) {
+    if (r.status === 'Pending' && verifyRowMac_('Dues', r)) {
+      toConfirm++;
+    }
+  });
+  return {
+    pendingApplications: appRowsMatching_({ status: 'Pending' }, apps).length,
+    openIssues: appRowsMatching_({ type: 'issue', status: 'Open' }, apps).length,
+    allApplications: apps.length,
+    duesPendingFlats: year.flats.filter(function (f) { return f.pending > 0; }).length,
+    duesToConfirm: toConfirm
+  };
 }

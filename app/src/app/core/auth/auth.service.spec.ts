@@ -71,6 +71,28 @@ describe('AuthService', () => {
     expect(await storage.get()).toBe('stored');
   });
 
+  it('restore opens at once with the user saved at sign-in, then refreshes it', async () => {
+    await session.start('stored', USER);
+    session.setUser(USER);
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({ providers: [provideRouter([]), { provide: ApiService, useValue: api }] });
+    TestBed.inject(TokenStorage).isNative = () => false;
+    const fresh = TestBed.inject(SessionStore);
+    let answer!: (u: SessionUser) => void;
+    api.call.and.returnValue(new Promise((r) => (answer = r as (u: SessionUser) => void)));
+    await TestBed.inject(AuthService).restore();
+    expect(fresh.user()).toEqual(USER);
+    answer({ ...USER, name: 'Asha Shah' });
+    await new Promise((r) => setTimeout(r));
+    expect(fresh.user()?.name).toBe('Asha Shah');
+  });
+
+  it('a saved user is forgotten with the token', async () => {
+    await session.start('tok', USER);
+    await session.clear();
+    expect(await session.storedUser()).toBeNull();
+  });
+
   it('logout clears the session even if the server is unreachable', async () => {
     await session.start('tok', USER);
     api.call.and.rejectWith(new ApiRequestError(0, 'offline'));

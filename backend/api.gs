@@ -214,6 +214,11 @@ function actionTable_() {
       schema: { appNo: appNoRule },
       handler: getApplication_
     },
+    homeSummary: {
+      roles: ['chairman', 'secretary', 'admin'],
+      schema: {},
+      handler: homeSummary_
+    },
     listApplications: {
       roles: ['chairman', 'secretary', 'admin'],
       schema: {

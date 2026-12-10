@@ -19,13 +19,28 @@ export class AuthService {
   private readonly session = inject(SessionStore);
   private readonly storage = inject(TokenStorage);
 
-  /** On app start: if a token was stored, load the user. Never throws. */
+  /**
+   * On app start: if a token was stored, open the app at once with the user
+   * saved at sign-in, and check with the server in the background (an ended
+   * session then goes back to sign-in). The server checks every call anyway.
+   * Without a saved user, waits for the server. Never throws.
+   */
   async restore(): Promise<void> {
     const token = await this.storage.get();
     if (!token) {
       return;
     }
     this.session.useStoredToken(token);
+    const saved = await this.session.storedUser();
+    if (saved) {
+      this.session.setUser(saved);
+      void this.loadMe();
+      return;
+    }
+    await this.loadMe();
+  }
+
+  private async loadMe(): Promise<void> {
     try {
       this.session.setUser(await this.api.call<SessionUser>('me'));
     } catch (err) {

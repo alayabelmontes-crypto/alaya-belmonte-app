@@ -1,6 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 
 import { ApiService } from '../../core/api/api.service';
+import { SessionStore } from '../../core/session/session.store';
 import {
   DuesInbox,
   DuesOverview,
@@ -13,21 +14,45 @@ import {
   SubmitDuesRequest,
 } from './dues.model';
 
+/** The committee's Home figures (one server call instead of five). */
+export interface HomeSummary {
+  pendingApplications: number;
+  openIssues: number;
+  allApplications: number;
+  duesPendingFlats: number;
+  duesToConfirm: number;
+}
+
 /** Society maintenance dues API. The server checks every permission again. */
 @Injectable({ providedIn: 'root' })
 export class DuesService {
   private readonly api = inject(ApiService);
+  /** Last answer per flat and year, shown at once while the fresh one loads (memory only). */
+  private readonly flatCache = new Map<string, FlatYear>();
+  private readonly session = inject(SessionStore);
 
   overview(fy?: string): Promise<DuesOverview> {
     return this.api.call<DuesOverview>('duesOverview', fy ? { fy } : {});
   }
 
   /** A flat's year. Residents always get their own flat. */
-  flat(fy?: string, flatNo?: string): Promise<FlatYear> {
+  async flat(fy?: string, flatNo?: string): Promise<FlatYear> {
     const data: Record<string, string> = {};
     if (fy) data['fy'] = fy;
     if (flatNo) data['flatNo'] = flatNo;
-    return this.api.call<FlatYear>('duesFlat', data);
+    const y = await this.api.call<FlatYear>('duesFlat', data);
+    this.flatCache.set(this.cacheKey(fy, flatNo), y);
+    if (!fy) this.flatCache.set(this.cacheKey(y.fy, flatNo), y);
+    return y;
+  }
+
+  /** The last loaded year of a flat on this screen session, or null (never stale across users). */
+  peekFlat(fy?: string, flatNo?: string): FlatYear | null {
+    return this.flatCache.get(this.cacheKey(fy, flatNo)) ?? null;
+  }
+
+  private cacheKey(fy?: string, flatNo?: string): string {
+    return `${this.session.user()?.id ?? ''}|${this.session.role() ?? ''}|${fy ?? ''}|${flatNo ?? ''}`;
   }
 
   payment(paymentId: string): Promise<DuesPayment> {
@@ -42,6 +67,11 @@ export class DuesService {
 
   void(paymentId: string, reason: string): Promise<DuesPayment> {
     return this.api.call<DuesPayment>('voidDues', { paymentId, reason });
+  }
+
+  /** Chairman / secretary / admin: the Home figures in one call. */
+  homeSummary(): Promise<HomeSummary> {
+    return this.api.call<HomeSummary>('homeSummary');
   }
 
   /** Maintenance rates, last dates and late fees (chairman, secretary; the admin sees them). */
