@@ -1103,5 +1103,9 @@
   "act.approved": "{appNo} approved.",
   "act.rejected": "{appNo} rejected.",
   "act.updated": "{appNo}: action saved.",
-  "act.closed": "{appNo} closed."
+  "act.closed": "{appNo} closed.",
+  "apply.feeOptional": "A {label} may be asked for. The committee will tell you; it is not needed to apply.",
+  "detail.collectOptional": "optional: you can approve without it",
+  "detail.paymentHelpOptional": "If you collected the {label}, enter it (it appears on the receipt). Leave the amount empty to approve without it.",
+  "act.approveNoFee": "The {label} is not recorded. To record it, tap Details instead."
 }

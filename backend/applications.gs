@@ -143,7 +143,8 @@ function detailView_(app, ctx) {
   view.files = filesForApp_(app.row.app_no).map(function (f) {
     return { id: f.id, fieldKey: f.fieldKey, name: f.name, mimeType: f.mimeType, sizeBytes: f.sizeBytes, deleted: f.deleted };
   });
-  view.paymentApplicable = app.row.payment_status !== 'Not Required' || paymentRequired_(app.row.type);
+  view.paymentApplicable = app.row.payment_status !== 'Not Required' || paymentRequired_(app.row.type) || paymentOptional_(app.row.type);
+  view.paymentOptional = paymentOptional_(app.row.type);
   view.paymentDue = view.paymentApplicable ? paymentAmountDue_(app.row.type) : null;
   view.payment = p.payment || null;
   view.approvedAt = app.row.final_status === 'Approved' ? (p.approvedAt || '') : '';
@@ -180,7 +181,7 @@ function submitApplication_(data, ctx) {
   var staged = checkStagedFiles_(data.type, data.files || {}, ctx);
 
   var issue = form.workflow === 'issue';
-  var payment = issue ? 'Not Required' : (paymentRequired_(data.type) ? 'Pending' : 'Not Required');
+  var payment = issue ? 'Not Required' : (paymentRequired_(data.type) || paymentOptional_(data.type) ? 'Pending' : 'Not Required');
   var now = nowIso_();
   var p = ctx.user.profile;
   var app = {
@@ -344,7 +345,8 @@ function decide_(data, ctx) {
   if (isIssueType_(row.type)) {
     throw new ApiError(400, 'Use the issue screen for society issues.');
   }
-  var paymentApplies = paymentRequired_(row.type) || row.payment_status !== 'Not Required';
+  var optional = paymentOptional_(row.type);
+  var paymentApplies = paymentRequired_(row.type) || optional || row.payment_status !== 'Not Required';
   if (data.paymentStatus !== undefined) {
     if (!paymentApplies && data.paymentStatus !== 'Not Required') {
       throw new ApiError(400, 'This application does not need payment.');
@@ -357,9 +359,13 @@ function decide_(data, ctx) {
   if (payment && !paymentApplies) {
     throw new ApiError(400, 'This application does not need payment.');
   }
-  if (data.decision === 'Approved' && !payment && data.paymentStatus === undefined &&
-    (row.payment_status === 'Pending' || row.payment_status === 'Rejected')) {
-    throw new ApiError(400, 'Please enter the payment received before approving.');
+  var unpaid = row.payment_status === 'Pending' || row.payment_status === 'Rejected';
+  if (data.decision === 'Approved' && !payment && data.paymentStatus === undefined && unpaid) {
+    if (!optional) {
+      throw new ApiError(400, 'Please enter the payment received before approving.');
+    }
+    // Optional fee not collected: approved without it.
+    data.paymentStatus = 'Not Required';
   }
 
   var changes = {};

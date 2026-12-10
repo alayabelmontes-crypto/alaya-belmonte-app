@@ -117,6 +117,7 @@ export class ApplyPage implements OnDestroy {
         ? this.i18n.t('apply.depositNote', { label: f.paymentLabel, amount: formatRupees(deposit) })
         : this.i18n.t('apply.feeNote', { label: f.paymentLabel });
     }
+    if (f.payment === 'optional') return this.i18n.t('apply.feeOptional', { label: f.paymentLabel });
     return f.payment === 'required' ? this.i18n.t('apply.feeNote', { label: f.paymentLabel }) : null;
   });
   readonly group = signal<FormGroup | null>(null);

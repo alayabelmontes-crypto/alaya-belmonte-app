@@ -36,7 +36,7 @@ export interface FormType {
   description: string;
   icon: string;
   workflow: 'approval' | 'issue';
-  payment: 'required' | 'notRequired' | 'setting:liftDeposit';
+  payment: 'required' | 'optional' | 'notRequired' | 'setting:liftDeposit';
   /** What the payment is called, for example "Lift deposit". */
   paymentLabel: string;
   /** What the approval receipt shows (null: no receipt, e.g. complaints). */

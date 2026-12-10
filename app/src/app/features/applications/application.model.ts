@@ -57,6 +57,8 @@ export interface ApplicationDetail extends ApplicationSummary {
   migrated?: boolean;
   files: ApplicationFile[];
   paymentApplicable: boolean;
+  /** The fee may be collected, but approving without it is allowed (vehicle sticker). */
+  paymentOptional?: boolean;
   /** Amount the society fixes for this type (lift deposit), or null. */
   paymentDue?: number | null;
   /** Money received, recorded by the committee when approving. */

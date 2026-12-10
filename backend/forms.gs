@@ -188,6 +188,11 @@ function paymentRequired_(type) {
   return false;
 }
 
+/** A fee the committee may collect, or approve without (e.g. the vehicle sticker fee). */
+function paymentOptional_(type) {
+  return formType_(type).payment === 'optional';
+}
+
 /** Amount (rupees) the applicant must pay, when the society fixes it; null when the committee enters it. */
 function paymentAmountDue_(type) {
   if (formType_(type).payment === 'setting:liftDeposit') {

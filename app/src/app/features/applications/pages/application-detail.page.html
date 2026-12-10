@@ -66,7 +66,7 @@
             </ion-button>
           </ion-card-content>
         </ion-card>
-      } @else if (!isCommittee() && needsPayment() && a.finalStatus === 'Pending') {
+      } @else if (!isCommittee() && needsPayment() && !paymentOptional() && a.finalStatus === 'Pending') {
         <ion-card class="due-card">
           <ion-card-content>
             <p class="due">
@@ -168,7 +168,7 @@
                   <ion-icon name="cash-outline" aria-hidden="true"></ion-icon>
                   {{ paymentLabel() }}:
                   <strong>{{ a.paymentDue ? (a.paymentDue | rupees) : ('detail.amountByCommittee' | t) }}</strong>
-                  · {{ 'detail.collectFirst' | t }}
+                  · {{ (paymentOptional() ? 'detail.collectOptional' : 'detail.collectFirst') | t }}
                 </p>
               }
               <div class="decide-buttons">
@@ -211,7 +211,7 @@
             <ion-content class="ion-padding">
               <form [formGroup]="decisionForm" (ngSubmit)="submitDecision()" class="decision-form">
                 @if (dialog() === 'approve' && needsPayment()) {
-                  <p class="hint">{{ 'detail.paymentHelp' | t: { label: paymentLabel() } }}</p>
+                  <p class="hint">{{ (paymentOptional() ? 'detail.paymentHelpOptional' : 'detail.paymentHelp') | t: { label: paymentLabel() } }}</p>
                   <ion-input formControlName="amount" type="number" inputmode="numeric" min="1"
                     [label]="'detail.amountReceived' | t: { label: paymentLabel() }" labelPlacement="stacked" fill="outline"
                     [errorText]="'detail.amountError' | t" data-field="amount">

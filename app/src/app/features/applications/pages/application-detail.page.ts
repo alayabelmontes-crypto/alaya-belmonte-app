@@ -131,6 +131,8 @@ export class ApplicationDetailPage implements ViewWillEnter {
     const a = this.app();
     return !!a && a.paymentApplicable && (a.paymentStatus === 'Pending' || a.paymentStatus === 'Rejected');
   });
+  /** The fee may be skipped when approving (e.g. vehicle sticker). */
+  readonly paymentOptional = computed(() => !!this.app()?.paymentOptional);
   readonly paymentLabel = computed(() => formType(this.app()?.type ?? '')?.paymentLabel || this.i18n.t('detail.payment'));
   readonly isIssue = computed(() => formType(this.app()?.type ?? '')?.workflow === 'issue');
   readonly hasReceipt = computed(() => {
@@ -201,7 +203,9 @@ export class ApplicationDetailPage implements ViewWillEnter {
     // A rejection always needs a fresh reason; an approval starts from the current remarks.
     this.decisionForm.reset({ amount: a.paymentDue ?? null, mode: 'Cash', reference: '', remarks: kind === 'reject' ? '' : a.remarks || '' });
     f.amount.setValidators(
-      kind === 'approve' && this.needsPayment() ? [Validators.required, Validators.min(1), Validators.max(1000000), Validators.pattern(/^\d+$/)] : [],
+      kind === 'approve' && this.needsPayment()
+        ? [...(this.paymentOptional() ? [] : [Validators.required]), Validators.min(1), Validators.max(1000000), Validators.pattern(/^\d+$/)]
+        : [],
     );
     f.remarks.setValidators(kind === 'reject' ? [Validators.required, Validators.maxLength(1000)] : [Validators.maxLength(1000)]);
     f.amount.updateValueAndValidity();
@@ -219,7 +223,8 @@ export class ApplicationDetailPage implements ViewWillEnter {
     }
     const v = this.decisionForm.getRawValue();
     const req: DecideRequest = { appNo: a.appNo, decision: kind === 'approve' ? 'Approved' : 'Rejected' };
-    if (kind === 'approve' && this.needsPayment()) {
+    const amountGiven = v.amount !== null && String(v.amount).trim() !== '';
+    if (kind === 'approve' && this.needsPayment() && (!this.paymentOptional() || amountGiven)) {
       req.payment = { amount: Number(v.amount), mode: v.mode, reference: v.reference.trim() };
     }
     if (v.remarks.trim() !== (a.remarks || '')) req.remarks = v.remarks.trim();

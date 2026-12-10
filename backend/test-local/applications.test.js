@@ -363,3 +363,25 @@ test('formula injection: free text stays encrypted, plain cells are safe', () =>
   const flat = JSON.stringify(sheetRows(env, 'Applications'));
   assert.ok(!flat.includes('IMPORTXML'));
 });
+
+test('vehicle sticker: the fee is optional (approve with or without it)', () => {
+  const env = setupBackend({ owner: 'admin@example.invalid' });
+  const resident = makeUser(env, 'res@example.invalid', 'resident').token;
+  const chairman = makeUser(env, 'chair@example.invalid', 'chairman').token;
+  const a = submit(env, resident, 'vehicleSticker').data.appNo;
+  let d = call(env, 'getApplication', { appNo: a }, chairman).data;
+  assert.equal(d.paymentStatus, 'Pending');
+  assert.equal(d.paymentApplicable, true);
+  assert.equal(d.paymentOptional, true);
+  const ok = call(env, 'decide', { appNo: a, decision: 'Approved' }, chairman);
+  assert.equal(ok.ok, true, JSON.stringify(ok));
+  assert.equal(ok.data.finalStatus, 'Approved');
+  assert.equal(ok.data.paymentStatus, 'Not Required');
+  const b = submit(env, resident, 'vehicleSticker').data.appNo;
+  d = call(env, 'decide', { appNo: b, decision: 'Approved', payment: { amount: 200, mode: 'Cash' } }, chairman).data;
+  assert.equal(d.finalStatus, 'Approved');
+  assert.equal(d.paymentStatus, 'Verified');
+  // Other fees stay required.
+  const m = submit(env, resident, 'maintenance').data.appNo;
+  assert.equal(call(env, 'decide', { appNo: m, decision: 'Approved' }, chairman).error.code, 400);
+});

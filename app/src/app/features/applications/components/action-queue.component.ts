@@ -241,7 +241,9 @@ export class ActionQueueComponent {
     return d === 0 ? this.i18n.t('act.today') : this.i18n.t('act.days', { n: d });
   }
 
+  /** Money must be entered before approving (an optional fee, like the sticker fee, can be skipped). */
   needsPayment(a: ApplicationSummary): boolean {
+    if (formType(a.type)?.payment === 'optional') return false;
     return a.paymentStatus === 'Pending' || a.paymentStatus === 'Rejected';
   }
 
@@ -264,7 +266,8 @@ export class ActionQueueComponent {
       ];
     }
     const steps: Step[] = [{ label: t('act.step.submitted'), state: 'done' }];
-    const payment = a.paymentStatus && a.paymentStatus !== 'Not Required';
+    const optional = formType(a.type)?.payment === 'optional';
+    const payment = a.paymentStatus && a.paymentStatus !== 'Not Required' && (!optional || a.paymentStatus === 'Verified');
     if (payment) steps.push({ label: t('act.step.payment'), state: a.paymentStatus === 'Verified' ? 'done' : 'now' });
     const paid = !payment || a.paymentStatus === 'Verified';
     steps.push({ label: t('act.step.decision'), state: paid ? 'now' : 'next' });
@@ -285,7 +288,11 @@ export class ActionQueueComponent {
     }
     const alert = await this.alerts.create({
       header: this.i18n.t('act.approveTitle', { appNo: a.appNo }),
-      message: this.i18n.t('act.approveHelp', { type: this.typeLabel(a.type), flat: a.flatNo ?? '' }),
+      message:
+        this.i18n.t('act.approveHelp', { type: this.typeLabel(a.type), flat: a.flatNo ?? '' }) +
+        (formType(a.type)?.payment === 'optional' && a.paymentStatus === 'Pending'
+          ? ' ' + this.i18n.t('act.approveNoFee', { label: formType(a.type)?.paymentLabel ?? '' })
+          : ''),
       inputs: [{ name: 'note', type: 'textarea', placeholder: this.i18n.t('detail.remarksOptional'), attributes: { maxlength: 1000 } }],
       buttons: [
         { text: this.i18n.t('common.cancel'), role: 'cancel' },

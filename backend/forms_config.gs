@@ -104,7 +104,7 @@ var FORM_CONFIG = {
       "description": "Parking sticker for your two-wheeler or four-wheeler.",
       "icon": "car-outline",
       "workflow": "approval",
-      "payment": "required",
+      "payment": "optional",
       "paymentLabel": "Sticker fee",
       "receipt": {
         "title": "Vehicle sticker approval",
