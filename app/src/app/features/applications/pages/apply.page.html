@@ -200,7 +200,7 @@
         }
 
         @if (payConfig(); as pc) {
-          <app-app-payment [label]="pc.label" [amount]="pc.amount" [optional]="pc.optional" [upi]="upi()" [note]="pc.label + ' ' + (user()?.flatNo ?? '')" />
+          <app-app-payment [label]="pc.label" [amount]="pc.amount" [optional]="pc.optional" />
         }
 
         @if (error()) {

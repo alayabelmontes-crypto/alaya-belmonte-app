@@ -76,7 +76,7 @@ test('submission: lift deposit follows the setting', () => {
   assert.equal(l.paymentDue, null);
   setSetting(env, 'liftDeposit', '2500');
   assert.equal(submit(env, resident, 'liftUsage').data.application.paymentDue, 2500);
-  assert.deepEqual(call(env, 'me', {}, resident).data.society, { liftDeposit: 2500, upi: null });
+  assert.deepEqual(call(env, 'me', {}, resident).data.society, { liftDeposit: 2500 });
 });
 
 test('submission: field validation', () => {
@@ -441,6 +441,7 @@ test('lift deposit: the resident pays and sends the payment details with the app
   // Sticker: optional.
   assert.equal(submit(env, resident, 'vehicleSticker').ok, true);
   assert.equal(submit(env, resident, 'vehicleSticker', { payment: { mode: 'Cash', reference: 'R-77' } }).data.application.paymentReport.reference, 'R-77');
-  // me tells the app where to pay online.
-  assert.ok('upi' in call(env, 'me', {}, resident).data.society);
+  // A cheque needs its number; the photo is optional.
+  assert.equal(lift({ mode: 'Cheque', proofFileId: call(env, 'uploadDuesProof', { mimeType: 'image/jpeg', dataBase64: require('./helpers').SAMPLE_FILES['image/jpeg'] }, resident).data.fileId }).error.code, 400);
+  assert.equal(lift({ mode: 'Cheque', reference: '123456' }).ok, true);
 });

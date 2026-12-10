@@ -230,7 +230,7 @@ function submitApplication_(data, ctx) {
 }
 
 /**
- * What the resident says they paid online with the application (lift
+ * What the resident says they paid with the application (lift
  * deposit, vehicle sticker fee). Optional: a resident who pays at the office
  * sends none, and the committee enters the payment when approving.
  * payment { mode, reference?, paidOn?, proofFileId? }, like a maintenance
@@ -256,8 +256,9 @@ function checkPaymentReport_(type, payment, ctx) {
     throw new ApiError(400, 'The payment reference may have letters, digits, - and / only (at most 40).');
   }
   reference = reference.trim().toUpperCase();
-  if (payment.mode === 'Cheque' && reference && !/^[0-9]{6}$/.test(reference)) {
-    throw new ApiError(400, 'A cheque number has exactly 6 digits.');
+  if (payment.mode === 'Cheque' && !/^[0-9]{6}$/.test(reference)) {
+    // The cheque number is needed; a photo of the cheque is optional.
+    throw new ApiError(400, 'Please enter the 6-digit cheque number.');
   }
   if (payment.mode === 'Bank transfer' && reference && reference.replace(/\s/g, '').length < 6) {
     throw new ApiError(400, 'A bank reference has at least 6 characters.');

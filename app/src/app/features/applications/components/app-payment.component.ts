@@ -1,13 +1,11 @@
-import { Component, computed, effect, inject, input, signal } from '@angular/core';
+import { Component, computed, input, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { IonButton, IonIcon, IonInput, IonNote, IonSpinner } from '@ionic/angular/standalone';
-import QRCode from 'qrcode';
 
-import { I18nService } from '../../../core/i18n/i18n.service';
 import { TranslatePipe } from '../../../core/i18n/translate.pipe';
 import { InputMaskDirective } from '../../../shared/input-mask.directive';
 import { RupeesPipe } from '../../../shared/rupees.pipe';
-import { RESIDENT_PAY_MODES, ResidentPayMode, UpiPayee, upiLink } from '../../dues/dues.model';
+import { RESIDENT_PAY_MODES, ResidentPayMode } from '../../dues/dues.model';
 import { PreparedFile } from '../application.model';
 import { FilePrepError, prepareFile } from '../file-prep';
 
@@ -25,10 +23,12 @@ function todayIso(): string {
 }
 
 /**
- * Pay a fee with an application, like a maintenance payment: UPI QR / app
- * link for the amount, then how it was paid, the reference, the date and an
- * optional screenshot. The parent calls check() before sending and value()
- * to read it. Optional fees (vehicle sticker) start folded: "I have paid".
+ * Payment details sent with an application (lift deposit, sticker fee): how
+ * it was paid, the reference, the date and a screenshot or receipt photo
+ * (reference or photo; a cheque needs its number, the photo is optional).
+ * Starts folded ("I have paid"): a resident who pays at the office sends
+ * nothing and the committee enters the payment when approving. The parent
+ * calls check() before sending and value() to read it.
  */
 @Component({
   selector: 'app-app-payment',
@@ -49,29 +49,7 @@ function todayIso(): string {
           <ion-icon slot="start" name="add-outline" aria-hidden="true"></ion-icon>{{ 'appPay.addPaid' | t }}
         </ion-button>
       } @else {
-        @if (upi(); as u) {
-          <div class="upi">
-            @if (qr(); as q) {
-              <img class="qr" [src]="q" [alt]="'pay.qrAlt' | t: { amount: (amount() ?? 0 | rupees) }" width="170" height="170" />
-            }
-            <div class="upi-side">
-              <p class="payee"><strong>{{ u.name }}</strong><br />{{ u.id }}</p>
-              @if (link(); as l) {
-                <ion-button size="small" [href]="l" data-test="app-pay-upi">
-                  <ion-icon slot="start" name="phone-portrait-outline" aria-hidden="true"></ion-icon>
-                  {{ 'pay.openUpi' | t: { amount: (amount() ?? 0 | rupees) } }}
-                </ion-button>
-              }
-              <ion-button fill="clear" size="small" (click)="copyUpi(u.id)">
-                <ion-icon slot="start" [name]="copied() ? 'checkmark-outline' : 'copy-outline'" aria-hidden="true"></ion-icon>
-                {{ (copied() ? 'pay.copied' : 'pay.copyUpi') | t }}
-              </ion-button>
-            </div>
-          </div>
-          <ion-note class="hint">{{ 'appPay.payFirst' | t }}</ion-note>
-        } @else {
-          <p class="muted">{{ 'appPay.office' | t }}</p>
-        }
+        <p class="muted">{{ 'appPay.office' | t }}</p>
 
         <p class="lbl">{{ 'appPay.howPaid' | t }}</p>
         <div class="chips" role="radiogroup" [attr.aria-label]="'receipt.mode' | t" data-field="app-pay-mode">
@@ -140,11 +118,7 @@ function todayIso(): string {
     .pay { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; margin: 12px 0; border-left: 5px solid var(--ion-color-warning); border-radius: 16px; }
     h2 { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0; font-size: 1.05rem; }
     .amt { margin-left: auto; font-size: 1.35rem; color: var(--ion-color-primary-shade); }
-    .upi { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
-    .qr { border-radius: 12px; background: #fff; }
-    .upi-side { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
-    .payee { margin: 0; }
-    .hint, .muted { font-size: 0.85rem; color: var(--ion-color-medium-shade); margin: 0; }
+    .muted { font-size: 0.85rem; color: var(--ion-color-medium-shade); margin: 0; }
     .lbl { margin: 4px 0 0; font-weight: 700; }
     .chips { display: flex; flex-wrap: wrap; gap: 6px; }
     .chip { padding: 7px 14px; border-radius: 999px; border: 1.5px solid #d0d5dd; background: transparent; font: inherit; cursor: pointer; }
@@ -156,15 +130,10 @@ function todayIso(): string {
   `,
 })
 export class AppPaymentComponent {
-  private readonly i18n = inject(I18nService);
-
   /** "Lift deposit", "Sticker fee". */
   readonly label = input('');
   /** Amount to pay, when the society fixes it (null: the committee tells it). */
   readonly amount = input<number | null>(null);
-  readonly upi = input<UpiPayee | null>(null);
-  /** Note for the UPI app ("Lift deposit C-1102"). */
-  readonly note = input('');
   readonly optional = input(false);
 
   readonly modes = RESIDENT_PAY_MODES;
@@ -175,23 +144,7 @@ export class AppPaymentComponent {
   readonly paidOn = signal(todayIso());
   readonly proof = signal<PreparedFile | null>(null);
   readonly preparing = signal(false);
-  readonly copied = signal(false);
   readonly problem = signal<string | null>(null);
-  readonly qr = signal<string | null>(null);
-
-  readonly link = computed(() => {
-    const u = this.upi();
-    const a = this.amount();
-    return u && a ? upiLink(u, a, this.note()) : null;
-  });
-
-  constructor() {
-    effect(() => {
-      const l = this.link();
-      this.qr.set(null);
-      if (l) void QRCode.toDataURL(l, { margin: 1, width: 240, errorCorrectionLevel: 'M' }).then((q) => this.qr.set(q)).catch(() => undefined);
-    });
-  }
 
   /** Whether the details are to be sent (always for a required fee). */
   readonly active = computed(() => !this.optional() || this.open());
@@ -204,16 +157,6 @@ export class AppPaymentComponent {
   refKey(part: 'label' | 'help'): string {
     const key = { UPI: 'utr', 'Bank transfer': 'bank', Cash: 'cash', Cheque: 'cheque' }[this.mode()];
     return `pay.ref.${key}.${part}`;
-  }
-
-  async copyUpi(id: string): Promise<void> {
-    try {
-      await navigator.clipboard.writeText(id);
-      this.copied.set(true);
-      setTimeout(() => this.copied.set(false), 2000);
-    } catch {
-      // Copy not allowed here; the id is shown on screen.
-    }
   }
 
   async chooseProof(event: Event): Promise<void> {
@@ -248,8 +191,8 @@ export class AppPaymentComponent {
     if (!this.active()) return true;
     const ref = this.reference().trim();
     let key: string | null = null;
-    if (!ref && !this.proof()) key = 'appPay.needRef';
-    else if (this.mode() === 'Cheque' && ref && !/^\d{6}$/.test(ref)) key = 'appPay.badCheque';
+    if (this.mode() === 'Cheque' && !/^\d{6}$/.test(ref)) key = 'appPay.badCheque';
+    else if (!ref && !this.proof()) key = 'appPay.needRef';
     else if (this.mode() === 'Bank transfer' && ref && ref.replace(/\s/g, '').length < 6) key = 'appPay.badBank';
     else if (ref && !/^[A-Za-z0-9\-/ ]+$/.test(ref)) key = 'appPay.badRef';
     else if (!this.paidOn() || this.paidOn() > this.today) key = 'appPay.badDate';

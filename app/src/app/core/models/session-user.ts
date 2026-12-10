@@ -24,7 +24,7 @@ export interface SessionUser {
    */
   mode?: 'committee' | 'resident' | null;
   /** Society settings the app needs (lift deposit in rupees; 0 = none). */
-  society?: { liftDeposit: number; upi?: { id: string; name: string } | null };
+  society?: { liftDeposit: number };
 }
 
 /** A user as the admin screen sees them. */

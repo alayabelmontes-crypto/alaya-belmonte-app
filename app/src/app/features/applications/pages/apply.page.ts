@@ -120,7 +120,6 @@ export class ApplyPage implements OnDestroy {
     if (f.payment === 'optional') return { label: f.paymentLabel, amount: null, optional: true };
     return null;
   });
-  readonly upi = computed(() => this.user()?.society?.upi ?? null);
   private readonly payment = viewChild(AppPaymentComponent);
 
   readonly paymentNote = computed(() => {

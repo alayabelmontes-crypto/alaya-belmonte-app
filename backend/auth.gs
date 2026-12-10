@@ -139,16 +139,7 @@ function meView_(user, testRole) {
     profileComplete: !!(p.name && p.mobile && (p.flatNo || p.requestedFlatNo)),
     occupancy: p.occupancy || '',
     mode: MODE_ROLES_.indexOf(user.role) >= 0 ? (testRole === 'resident' ? 'resident' : 'committee') : null,
-    society: societyInfo_()
-  };
-}
-
-/** What the app shows residents when they apply: lift deposit and where to pay online. */
-function societyInfo_() {
-  var s = getSettings_();
-  return {
-    liftDeposit: s.liftDeposit,
-    upi: s.upiId ? { id: s.upiId, name: s.upiName || FORM_CONFIG.society.name } : null
+    society: { liftDeposit: getSettings_().liftDeposit }
   };
 }
 
