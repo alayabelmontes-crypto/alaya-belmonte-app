@@ -9,6 +9,20 @@
     <ion-refresher-content></ion-refresher-content>
   </ion-refresher>
   <main class="page-narrow">
+    <div class="view-switch ion-padding-horizontal" role="tablist">
+      <button type="button" role="tab" [class.on]="view() === 'act'" [attr.aria-selected]="view() === 'act'" (click)="setView('act')" data-test="view-act">
+        <ion-icon name="flash-outline" aria-hidden="true"></ion-icon>{{ 'act.tab' | t }}
+        @if (actCount() !== null) {
+          <span class="n">{{ actCount() }}</span>
+        }
+      </button>
+      <button type="button" role="tab" [class.on]="view() === 'all'" [attr.aria-selected]="view() === 'all'" (click)="setView('all')" data-test="view-all">
+        <ion-icon name="list-outline" aria-hidden="true"></ion-icon>{{ 'act.allTab' | t }}
+      </button>
+    </div>
+    @if (view() === 'act') {
+      <app-action-queue (count)="actCount.set($event)" />
+    } @else {
     <form class="filters ion-padding" [formGroup]="filters" (ngSubmit)="search()">
       <ion-input
         formControlName="search"
@@ -96,6 +110,7 @@
           <ion-button fill="outline" [disabled]="page() >= pages() || loading()" (click)="go(page() + 1)">{{ 'list.next' | t }}</ion-button>
         </nav>
       }
+    }
     }
   </main>
 </ion-content>

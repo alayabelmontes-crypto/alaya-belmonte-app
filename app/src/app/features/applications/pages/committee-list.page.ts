@@ -1,5 +1,5 @@
 import { DatePipe } from '@angular/common';
-import { Component, computed, inject, input, signal } from '@angular/core';
+import { Component, computed, inject, input, signal, viewChild } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import {
@@ -30,6 +30,7 @@ import { TranslatePipe } from '../../../core/i18n/translate.pipe';
 import { ApplicationSummary, LIST_STATUSES, ListFilters, mainStatus } from '../application.model';
 import { ApplicationsService } from '../applications.service';
 import { StatusChipComponent } from '../components/status-chip.component';
+import { ActionQueueComponent } from '../components/action-queue.component';
 import { APPLICATION_TYPES, formType } from '../form-config';
 import { ExportService } from '../../exports/export.service';
 
@@ -63,6 +64,7 @@ const APP_NO = /^AB-?\d{1,6}$/i;
     IonButton,
     IonSpinner,
     StatusChipComponent,
+    ActionQueueComponent,
     TranslatePipe,
   ],
   templateUrl: './committee-list.page.html',
@@ -90,6 +92,10 @@ export class CommitteeListPage implements ViewWillEnter {
   readonly error = signal<string | null>(null);
   readonly pages = computed(() => Math.max(1, Math.ceil(this.total() / PAGE_SIZE)));
   private initialised = false;
+  /** "To act on" (default) or the full list with filters (also when the dashboard links to a filter). */
+  readonly view = signal<'act' | 'all'>('act');
+  readonly actCount = signal<number | null>(null);
+  private readonly queue = viewChild(ActionQueueComponent);
 
   readonly filters = this.fb.nonNullable.group({
     type: [''],
@@ -106,8 +112,21 @@ export class CommitteeListPage implements ViewWillEnter {
         type: this.type() && formType(this.type()!) ? this.type()! : '',
         status: this.status() && (LIST_STATUSES as readonly string[]).includes(this.status()!) ? this.status()! : '',
       });
+      if (this.type() || this.status()) this.view.set('all');
     }
-    void this.load();
+    if (this.view() === 'act') {
+      // The queue loads itself when it is first shown; later visits refresh it.
+      setTimeout(() => void this.queue()?.load());
+    } else {
+      void this.load();
+    }
+  }
+
+  setView(v: 'act' | 'all'): void {
+    if (this.view() === v) return;
+    this.view.set(v);
+    if (v === 'all') void this.load();
+    else setTimeout(() => void this.queue()?.load());
   }
 
   private request(): ListFilters {
@@ -175,7 +194,7 @@ export class CommitteeListPage implements ViewWillEnter {
   }
 
   async refresh(event: RefresherCustomEvent): Promise<void> {
-    await this.load();
+    await (this.view() === 'act' ? this.queue()?.load() : this.load());
     await event.target.complete();
   }
 

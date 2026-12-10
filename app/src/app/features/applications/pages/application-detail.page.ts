@@ -101,6 +101,9 @@ export class ApplicationDetailPage implements ViewWillEnter {
 
   /** Route parameter :appNo. */
   readonly appNo = input.required<string>();
+  /** ?act=approve (from the "To act on" list): opens the approve step once loaded. */
+  readonly act = input<string>('');
+  private actDone = false;
   readonly app = signal<ApplicationDetail | null>(null);
   readonly loading = signal(false);
   readonly error = signal<string | null>(null);
@@ -151,6 +154,10 @@ export class ApplicationDetailPage implements ViewWillEnter {
     this.error.set(null);
     try {
       this.setApp(await this.apps.get(this.appNo()));
+      if (!this.actDone && this.act() === 'approve' && this.canDecide() && this.app()?.finalStatus === 'Pending') {
+        this.actDone = true;
+        this.openDecision('approve');
+      }
     } catch (err) {
       this.error.set(err instanceof ApiRequestError ? err.message : this.i18n.t('error.generic'));
     } finally {

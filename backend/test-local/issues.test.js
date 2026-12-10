@@ -100,3 +100,20 @@ test('issue: actions only for complaints, and decide refuses complaints', () => 
   assert.equal(call(env, 'issueUpdate', { appNo: sticker, action: 'update', note: 'x' }, secretary).error.code, 400);
   assert.equal(call(env, 'issueUpdate', { appNo: 'AB-09999', action: 'update', note: 'x' }, secretary).error.code, 404);
 });
+
+test('to act on: undecided applications and open complaints, oldest first', () => {
+  const { env, resident, secretary, chairman } = world();
+  const issue = submit(env, resident, 'issue').data.appNo;
+  const app = submit(env, resident, 'maintenance').data.appNo;
+  const done = submit(env, resident, 'issue').data.appNo;
+  call(env, 'issueUpdate', { appNo: done, action: 'resolve', note: 'Fixed the pipe.' }, secretary);
+  let list = call(env, 'listApplications', { status: 'ToAct' }, chairman).data;
+  assert.deepEqual(list.items.map((a) => a.appNo), [issue, app]);
+  call(env, 'issueUpdate', { appNo: issue, action: 'update', note: 'Plumber called.' }, chairman);
+  list = call(env, 'listApplications', { status: 'ToAct' }, chairman).data;
+  assert.equal(list.items.find((a) => a.appNo === issue).issueStatus, 'In Progress', 'in progress is still open');
+  assert.equal(call(env, 'decide', { appNo: app, decision: 'Rejected', remarks: 'Not needed.' }, chairman).ok, true);
+  list = call(env, 'listApplications', { status: 'ToAct' }, chairman).data;
+  assert.deepEqual(list.items.map((a) => a.appNo), [issue]);
+  assert.equal(call(env, 'listApplications', { status: 'ToAct' }, resident).error.code, 403);
+});

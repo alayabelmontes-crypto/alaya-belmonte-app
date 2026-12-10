@@ -223,7 +223,7 @@ function actionTable_() {
       roles: ['chairman', 'secretary', 'admin'],
       schema: {
         type: { type: 'string', enumValues: applicationTypes_() },
-        status: { type: 'string', enumValues: ['Pending', 'Approved', 'Rejected', 'In Progress', 'Resolved', 'Not Resolved', 'Open'] },
+        status: { type: 'string', enumValues: ['Pending', 'Approved', 'Rejected', 'In Progress', 'Resolved', 'Not Resolved', 'Open', 'ToAct'] },
         flatNo: { type: 'string', flat: true, max: 12, label: 'Flat number' },
         appNo: { type: 'string', pattern: APP_NO_PATTERN, max: 20, upper: true },
         from: dateRule,

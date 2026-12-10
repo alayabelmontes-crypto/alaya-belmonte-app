@@ -48,3 +48,12 @@ h2 {
   gap: 16px;
   padding: 16px;
 }
+.view-switch {
+  display: flex; gap: 6px; padding-top: 12px; padding-bottom: 4px;
+  button {
+    flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 10px; border: 0; border-radius: 12px;
+    background: #eef2f7; font: inherit; font-weight: 700; color: var(--ion-color-medium-shade); cursor: pointer;
+    &.on { background: var(--ion-color-primary); color: #fff; }
+  }
+  .n { min-width: 22px; padding: 1px 7px; border-radius: 999px; background: var(--ion-color-danger); color: #fff; font-size: 0.78rem; }
+}

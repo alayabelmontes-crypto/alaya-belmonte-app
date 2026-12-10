@@ -251,7 +251,8 @@ function getApplication_(data, ctx) {
  * Application rows matching the committee filters (rows only, nothing is
  * decrypted). Filters: type, status (final or issue status), flatNo (blind
  * index, exact), appNo, from/to (created date, yyyy-MM-dd).
- * Newest first.
+ * Newest first; status 'ToAct' (undecided applications and open complaints)
+ * oldest first, so what waits longest comes first.
  */
 function appRowsMatching_(data, allRows) {
   var flatIdx = data.flatNo ? blindIndex(data.flatNo) : null;
@@ -260,7 +261,12 @@ function appRowsMatching_(data, allRows) {
     if (data.type && r.type !== data.type) {
       return false;
     }
-    if (data.status === 'Open') {
+    if (data.status === 'ToAct') {
+      // What the committee still has to act on: undecided applications and open complaints.
+      if (isIssueType_(r.type) ? !isIssueOpen_(r.issue_status) : r.final_status !== 'Pending') {
+        return false;
+      }
+    } else if (data.status === 'Open') {
       if (!r.issue_status || !isIssueOpen_(r.issue_status)) {
         return false;
       }
@@ -281,7 +287,9 @@ function appRowsMatching_(data, allRows) {
     }
     return true;
   });
-  rows.sort(function (a, b) { return b.created_at.localeCompare(a.created_at); });
+  rows.sort(data.status === 'ToAct'
+    ? function (a, b) { return a.created_at.localeCompare(b.created_at); }
+    : function (a, b) { return b.created_at.localeCompare(a.created_at); });
   return rows;
 }
 
