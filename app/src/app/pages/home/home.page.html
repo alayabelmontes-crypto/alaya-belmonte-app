@@ -22,15 +22,15 @@
     <main class="body">
       @if (isResident()) {
         @if (myDues(); as d) {
-          <a class="dues-card surface" routerLink="/my-dues" [class.ok]="d.pending.length === 0" data-test="home-dues">
-            <span class="tile-icon" [class]="'tile-icon ' + (d.pending.length ? 'tone-rose' : 'tone-teal')">
+          <a class="dues-card surface" routerLink="/my-dues" [class.ok]="myOwed() === 0" data-test="home-dues">
+            <span class="tile-icon" [class]="'tile-icon ' + (myOwed() ? 'tone-rose' : 'tone-teal')">
               <ion-icon name="wallet-outline" aria-hidden="true"></ion-icon>
             </span>
             <span class="dues-text">
               <strong>{{ 'home.maintenance' | t: { fy: d.fy } }}</strong>
-              @if (d.pending.length) {
+              @if (myOwed()) {
                 <span>
-                  {{ 'dues.pendingMonths' | t: { n: d.pending.length } }}
+                  {{ 'dues.pendingMonths' | t: { n: myOwed() } }}
                   @if (myDuesAmount() !== null) {
                     · {{ myDuesAmount()! | rupees }}
                   }

@@ -53,6 +53,13 @@
     cursor: default;
     small { color: var(--ion-color-success-shade); }
   }
+  &.waiting {
+    border-color: transparent;
+    background: rgba(var(--ion-color-warning-rgb), 0.16);
+    color: var(--ion-color-warning-shade);
+    cursor: default;
+    small { color: var(--ion-color-warning-shade); }
+  }
   &:disabled:not(.paid) { cursor: default; }
   &:focus-visible { outline: 3px solid var(--ion-color-primary); outline-offset: 2px; }
 }

@@ -1,5 +1,5 @@
 import { Routes } from '@angular/router';
-import { authGuard, guestGuard, pendingGuard, roleGuard } from './core/guards/guards';
+import { authGuard, guestGuard, pendingGuard, realRoleGuard, roleGuard } from './core/guards/guards';
 import { COMMITTEE_ROLES } from './core/models/role';
 
 export const routes: Routes = [
@@ -12,6 +12,11 @@ export const routes: Routes = [
     path: 'pending',
     canActivate: [pendingGuard],
     loadComponent: () => import('./pages/pending/pending.page').then((m) => m.PendingPage),
+  },
+  {
+    path: 'choose-mode',
+    canActivate: [authGuard, realRoleGuard(['chairman', 'secretary'])],
+    loadComponent: () => import('./pages/choose-mode/choose-mode.page').then((m) => m.ChooseModePage),
   },
   {
     path: '',

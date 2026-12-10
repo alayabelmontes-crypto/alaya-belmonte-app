@@ -49,6 +49,17 @@
         @if (showError('flatNo')) {
           <p class="error" role="alert">{{ 'flat.required' | t }}</p>
         }
+        <div class="occupancy">
+          <span class="label">{{ 'occ.question' | t }} *</span>
+          <ion-segment [value]="form.controls.occupancy.value" (ionChange)="setOccupancy($event.detail.value)" data-field="occupancy">
+            <ion-segment-button value="Owner"><ion-label>{{ 'dues.occ.Owner' | t }}</ion-label></ion-segment-button>
+            <ion-segment-button value="Tenant"><ion-label>{{ 'dues.occ.Tenant' | t }}</ion-label></ion-segment-button>
+          </ion-segment>
+          <ion-note>{{ 'occ.registerHelp' | t }}</ion-note>
+        </div>
+        @if (showError('occupancy')) {
+          <p class="error" role="alert">{{ 'occ.required' | t }}</p>
+        }
         @if (error(); as message) {
           <p class="error banner" role="alert">{{ message }}</p>
         }

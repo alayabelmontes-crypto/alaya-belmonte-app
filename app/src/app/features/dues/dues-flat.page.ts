@@ -15,6 +15,7 @@ import {
   IonSpinner,
   IonTitle,
   IonToolbar,
+  ModalController,
   RefresherCustomEvent,
   ToastController,
   ViewWillEnter,
@@ -27,15 +28,19 @@ import { COMMITTEE_ROLES } from '../../core/models/role';
 import { SessionStore } from '../../core/session/session.store';
 import { formatDate } from '../receipt/receipt';
 import { RupeesPipe } from '../../shared/rupees.pipe';
-import { DuesPayment, FlatYear, fyOptions, monthLabel, monthsSummary } from './dues.model';
+import { FileViewerComponent } from '../applications/components/file-viewer.component';
+import { DUES_RECORD_ROLES, DuesPayment, FlatYear, OCCUPANCIES, Occupancy, fyOptions, monthLabel, monthsSummary, rateFor } from './dues.model';
 import { DuesService } from './dues.service';
+import { PayDuesComponent } from './pay-dues.component';
 import { RecordDuesComponent } from './record-dues.component';
 
 /**
  * One flat's maintenance for a year: the 12 months (paid, pending, not yet
  * due) and its payments with receipts. Residents see their own flat at
- * /my-dues; the committee opens /dues/flat/:flatNo and can record or void
- * payments.
+ * /my-dues: they say whether they own or rent it (the committee confirms it
+ * once), pay online and report the payment, and download receipts once it
+ * is approved. The committee opens /dues/flat/:flatNo; the chairman and
+ * secretary record or void payments.
  */
 @Component({
   selector: 'app-dues-flat',
@@ -57,6 +62,7 @@ import { RecordDuesComponent } from './record-dues.component';
     RupeesPipe,
     TranslatePipe,
     RecordDuesComponent,
+    PayDuesComponent,
   ],
   templateUrl: './dues-flat.page.html',
   styleUrl: './dues-flat.page.scss',
@@ -68,6 +74,7 @@ export class DuesFlatPage implements ViewWillEnter {
   private readonly alerts = inject(AlertController);
   private readonly toasts = inject(ToastController);
   private readonly router = inject(Router);
+  private readonly modals = inject(ModalController);
 
   /** Route parameter (committee only; residents always get their own flat). */
   readonly flatNo = input<string>('');
@@ -80,6 +87,15 @@ export class DuesFlatPage implements ViewWillEnter {
   readonly loading = signal(false);
   readonly error = signal<string | null>(null);
   readonly recording = signal(false);
+  readonly paying = signal(false);
+  readonly savingOccupancy = signal(false);
+  readonly occupancies = OCCUPANCIES;
+  readonly canRecord = computed(() => DUES_RECORD_ROLES.includes(this.session.role() ?? 'resident'));
+  /** Resident: confirmed owner/tenant and at least one month left to pay. */
+  readonly canPay = computed(() => {
+    const d = this.data();
+    return !!d && !this.isCommittee() && d.occupancy.verified && d.paid.length + d.waiting.length < 12;
+  });
 
   readonly years = computed(() => {
     const d = this.data();
@@ -87,9 +103,23 @@ export class DuesFlatPage implements ViewWillEnter {
   });
   readonly pendingAmount = computed(() => {
     const d = this.data();
-    return d && d.amounts.monthly ? d.pending.length * d.amounts.monthly : null;
+    if (!d) return null;
+    const monthly = rateFor(d.amounts, d.occupancy.value).monthly;
+    const owed = d.pending.filter((i) => !d.waiting.includes(i)).length;
+    return monthly && owed ? owed * monthly : null;
+  });
+  /** Due months not paid and not being checked. */
+  readonly owed = computed(() => {
+    const d = this.data();
+    return d ? d.pending.filter((i) => !d.waiting.includes(i)).length : 0;
+  });
+  readonly rate = computed(() => {
+    const d = this.data();
+    return d && d.occupancy.value ? rateFor(d.amounts, d.occupancy.value) : null;
   });
   readonly active = computed(() => (this.data()?.payments ?? []).filter((p) => p.status === 'Active'));
+  readonly waitingList = computed(() => (this.data()?.payments ?? []).filter((p) => p.status === 'Pending'));
+  readonly rejected = computed(() => (this.data()?.payments ?? []).filter((p) => p.status === 'Rejected'));
   readonly voided = computed(() => (this.data()?.payments ?? []).filter((p) => p.status === 'Void'));
 
   ionViewWillEnter(): void {
@@ -123,9 +153,10 @@ export class DuesFlatPage implements ViewWillEnter {
     }
   }
 
-  state(i: number): 'paid' | 'due' | 'later' {
+  state(i: number): 'paid' | 'waiting' | 'due' | 'later' {
     const d = this.data()!;
     if (d.paid.includes(i)) return 'paid';
+    if (d.waiting?.includes(i)) return 'waiting';
     return d.pending.includes(i) ? 'due' : 'later';
   }
 
@@ -188,6 +219,50 @@ export class DuesFlatPage implements ViewWillEnter {
     this.recording.set(false);
     await this.toast(this.i18n.t('dues.recorded', { id: p.paymentId, flat: p.flatNo }), 'success');
     await this.load();
+  }
+
+  /** Resident: owner or tenant; the committee confirms it before online payment opens. */
+  async chooseOccupancy(o: Occupancy): Promise<void> {
+    this.savingOccupancy.set(true);
+    try {
+      await this.dues.setOccupancy(o);
+      await this.toast(this.i18n.t('occ.sent'), 'success');
+      await this.load();
+    } catch (err) {
+      await this.toast(err instanceof ApiRequestError ? err.message : this.i18n.t('error.generic'), 'danger');
+    } finally {
+      this.savingOccupancy.set(false);
+    }
+  }
+
+  async changeOccupancy(): Promise<void> {
+    const current = this.data()?.occupancy.value;
+    const alert = await this.alerts.create({
+      header: this.i18n.t('occ.changeTitle'),
+      message: this.i18n.t('occ.changeHelp'),
+      inputs: OCCUPANCIES.map((o) => ({ type: 'radio' as const, label: this.i18n.t('dues.occ.' + o), value: o, checked: o === current })),
+      buttons: [
+        { text: this.i18n.t('common.cancel'), role: 'cancel' },
+        {
+          text: this.i18n.t('occ.send'),
+          handler: (value: Occupancy) => {
+            if (value && value !== current) void this.chooseOccupancy(value);
+          },
+        },
+      ],
+    });
+    await alert.present();
+  }
+
+  async onPaid(p: DuesPayment): Promise<void> {
+    this.paying.set(false);
+    await this.toast(this.i18n.t('pay.sent', { id: p.paymentId }), 'success');
+    await this.load();
+  }
+
+  async viewProof(p: DuesPayment): Promise<void> {
+    const modal = await this.modals.create({ component: FileViewerComponent, componentProps: { fileId: p.proofFileId } });
+    await modal.present();
   }
 
   openReceipt(p: DuesPayment): void {

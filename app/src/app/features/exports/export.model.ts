@@ -250,13 +250,27 @@ export function duesSheets(d: DuesExport, t: Translate): Sheet[] {
       p.mode,
       p.reference,
       p.receivedOn,
-      p.status === 'Void' ? t('dues.void') : t('dues.paid'),
+      duesStatusText(p.status, t),
       role(t, p.recordedByRole),
       p.notes,
-      p.voidReason,
+      p.status === 'Rejected' ? p.rejectReason : p.voidReason,
     ]),
   };
   return [flats, payments];
+}
+
+/** Paid / Void / Waiting for confirmation / Not accepted. */
+export function duesStatusText(status: string, t: Translate): string {
+  switch (status) {
+    case 'Void':
+      return t('dues.void');
+    case 'Pending':
+      return t('dues.waitingList');
+    case 'Rejected':
+      return t('dues.rejectedList');
+    default:
+      return t('dues.paid');
+  }
 }
 
 /** Safe part of a file or folder name inside the backup ZIP. */

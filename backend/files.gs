@@ -153,14 +153,22 @@ function folder_() {
 
 /** data: { type, fieldKey, mimeType, fileName, dataBase64 } -> { fileId, sizeBytes } */
 function uploadFile_(data, ctx) {
-  if (!ctx.user.profile.flatNo) {
-    throw new ApiError(409, 'Your account is not linked to a flat yet. Please contact the society admin.');
-  }
   var spec = fileFieldSpec_(data.type, data.fieldKey);
   var allowed = [];
   spec.accept.forEach(function (kind) { allowed = allowed.concat(MIME_BY_KIND_[kind] || []); });
+  return stageUpload_(data, ctx, allowed, data.type, data.fieldKey);
+}
+
+/**
+ * Checks, encrypts and stores an upload, staged to the uploader until it is
+ * attached (to an application, or to a maintenance payment for type 'dues').
+ */
+function stageUpload_(data, ctx, allowed, type, fieldKey) {
+  if (!ctx.user.profile.flatNo) {
+    throw new ApiError(409, 'Your account is not linked to a flat yet. Please contact the society admin.');
+  }
   if (allowed.indexOf(data.mimeType) < 0) {
-    throw new ApiError(400, spec.accept.indexOf('pdf') >= 0
+    throw new ApiError(400, allowed.indexOf('application/pdf') >= 0
       ? 'Only photos (JPEG, PNG, WebP) or PDF files are allowed.'
       : 'Only photos (JPEG, PNG, WebP) are allowed.');
   }
@@ -197,8 +205,8 @@ function uploadFile_(data, ctx) {
     },
     meta: {
       name: data.fileName || 'document',
-      field: data.fieldKey,
-      type: data.type,
+      field: fieldKey,
+      type: type,
       appNo: '',
       owner: ctx.idx,
       drive: driveFile.getId()
@@ -210,7 +218,7 @@ function uploadFile_(data, ctx) {
     });
     if (staged.length >= MAX_STAGED_PER_USER_) {
       driveFile.setTrashed(true);
-      throw new ApiError(429, 'Too many unsent documents. Submit your application or try again tomorrow.');
+      throw new ApiError(429, 'Too many unsent documents. Submit your application or payment, or try again tomorrow.');
     }
     saveFileRow_(file);
     ensureRetentionTrigger_();
@@ -269,13 +277,24 @@ function attachFiles_(files, appNo) {
   });
 }
 
-/** Who may open a file: the applicant, or chairman/secretary/admin. Supervisor and security never. */
+/**
+ * Who may open a file: the applicant, or chairman/secretary/admin. Supervisor
+ * and security never. A payment screenshot: the committee, or residents of that flat.
+ */
 function assertCanOpenFile_(file, ctx) {
   if (!file || file.deleted) {
     throw new ApiError(404, 'Document not found.');
   }
   if (!file.row.app_no) {
     if (file.row.uploaded_by_idx !== ctx.idx) {
+      throw new ApiError(404, 'Document not found.');
+    }
+    return;
+  }
+  if (DUES_ID_PATTERN.test(file.row.app_no)) {
+    var payment = findRow_('Dues', 'payment_id', file.row.app_no);
+    var committee = ['chairman', 'secretary', 'admin'].indexOf(ctx.role) >= 0;
+    if (!payment || !(committee || (ctx.role === 'resident' && payment.flat_no === ctx.user.profile.flatNo))) {
       throw new ApiError(404, 'Document not found.');
     }
     return;
@@ -375,6 +394,12 @@ function runRetention() {
   var stagedCutoff = new Date(Date.now() - STAGED_MAX_AGE_MS_).toISOString();
   var apps = {};
   readTable_('Applications').forEach(function (r) { apps[r.app_no] = r; });
+  // A payment screenshot is kept until the payment has been reviewed (then the same retention applies).
+  readTable_('Dues').forEach(function (r) {
+    if (r.status !== 'Pending') {
+      apps[r.payment_id] = { final_status: 'Approved' };
+    }
+  });
   var deleted = 0;
   var candidates = readTable_('Files').filter(function (r) {
     if (r.deleted === 'true') {

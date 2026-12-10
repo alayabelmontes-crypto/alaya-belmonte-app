@@ -92,3 +92,11 @@ form {
 .blocked {
   color: var(--ion-color-danger);
 }
+
+.occupancy {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  .label { font-size: 0.9rem; font-weight: 600; }
+  ion-note { font-size: 0.82rem; }
+}

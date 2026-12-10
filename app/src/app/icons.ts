@@ -59,11 +59,23 @@ import {
   searchOutline,
   mailOutline,
   cloudUploadOutline,
+  notificationsOutline,
+  cardOutline,
+  copyOutline,
+  phonePortraitOutline,
+  documentOutline,
+  briefcaseOutline,
 } from 'ionicons/icons';
 
 /** Registers only the icons the app uses (keeps the bundle small). */
 export function registerIcons(): void {
   addIcons({
+    'notifications-outline': notificationsOutline,
+    'card-outline': cardOutline,
+    'copy-outline': copyOutline,
+    'phone-portrait-outline': phonePortraitOutline,
+    'document-outline': documentOutline,
+    'briefcase-outline': briefcaseOutline,
     'cloud-upload-outline': cloudUploadOutline,
     'settings-outline': settingsOutline,
     'list-outline': listOutline,

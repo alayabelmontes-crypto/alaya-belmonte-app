@@ -44,9 +44,15 @@ function actionTable_() {
       schema: {
         name: { type: 'string', required: true, min: 2, max: 80, pattern: PATTERNS.personName, label: 'Name' },
         mobile: { type: 'string', required: true, mobile: true, pattern: PATTERNS.mobile, max: 10, label: 'Mobile number' },
-        flatNo: { type: 'string', required: true, flat: true, max: 12, label: 'Flat number' }
+        flatNo: { type: 'string', required: true, flat: true, max: 12, label: 'Flat number' },
+        occupancy: { type: 'string', enumValues: OCCUPANCIES, label: 'Owner or tenant' }
       },
       handler: registerProfile_
+    },
+    switchMode: {
+      realRoles: MODE_ROLES_,
+      schema: { mode: { type: 'string', required: true, enumValues: ['committee', 'resident'], label: 'Mode' } },
+      handler: switchMode_
     },
     switchTestRole: {
       realRoles: ['admin'],
@@ -309,7 +315,7 @@ function actionTable_() {
       handler: duesPayment_
     },
     recordDues: {
-      roles: ['chairman', 'secretary', 'admin'],
+      roles: DUES_REVIEW_ROLES,
       lock: true,
       schema: {
         fy: { type: 'string', required: true, pattern: FY_PATTERN, max: 7, label: 'Year' },
@@ -320,12 +326,67 @@ function actionTable_() {
         mode: { type: 'string', required: true, enumValues: PAYMENT_MODES, label: 'Paid by' },
         reference: { type: 'string', max: 60, label: 'Reference' },
         receivedOn: dateRule,
-        notes: { type: 'string', max: 300, multiline: true, label: 'Notes' }
+        notes: { type: 'string', max: 300, multiline: true, label: 'Notes' },
+        occupancy: { type: 'string', enumValues: OCCUPANCIES, label: 'Owner or tenant' }
       },
       handler: recordDues_
     },
-    voidDues: {
+    duesInbox: {
       roles: ['chairman', 'secretary', 'admin'],
+      handler: duesInbox_
+    },
+    reviewDues: {
+      roles: DUES_REVIEW_ROLES,
+      lock: true,
+      schema: {
+        paymentId: { type: 'string', required: true, pattern: DUES_ID_PATTERN, max: 20, upper: true, label: 'Receipt number' },
+        decision: { type: 'string', required: true, enumValues: DUES_REVIEW_DECISIONS, label: 'Decision' },
+        reason: { type: 'string', max: 300, label: 'Reason' }
+      },
+      handler: reviewDues_
+    },
+    setOccupancy: {
+      roles: ['resident'],
+      lock: true,
+      schema: { occupancy: { type: 'string', required: true, enumValues: OCCUPANCIES, label: 'Owner or tenant' } },
+      handler: setOccupancy_
+    },
+    confirmOccupancy: {
+      roles: ['chairman', 'secretary', 'admin'],
+      lock: true,
+      schema: {
+        userId: { type: 'string', required: true, pattern: PATTERNS.userId, label: 'User' },
+        decision: { type: 'string', required: true, enumValues: DUES_REVIEW_DECISIONS, label: 'Decision' },
+        occupancy: { type: 'string', enumValues: OCCUPANCIES, label: 'Owner or tenant' }
+      },
+      handler: confirmOccupancy_
+    },
+    uploadDuesProof: {
+      roles: ['resident'],
+      rate: 'upload',
+      schema: {
+        mimeType: { type: 'string', required: true, enumValues: ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'] },
+        fileName: { type: 'string', max: 120 },
+        dataBase64: { type: 'string', required: true, max: 3 * 1024 * 1024, trim: false, pattern: /^[A-Za-z0-9+\/]+={0,2}$/ }
+      },
+      handler: uploadDuesProof_
+    },
+    submitDues: {
+      roles: ['resident'],
+      lock: true,
+      schema: {
+        fy: { type: 'string', required: true, pattern: FY_PATTERN, max: 7, label: 'Year' },
+        plan: { type: 'string', required: true, enumValues: DUES_PLANS, label: 'Plan' },
+        months: { type: 'string', max: 100, label: 'Months' },
+        mode: { type: 'string', required: true, enumValues: RESIDENT_PAY_MODES, label: 'Paid by' },
+        reference: { type: 'string', max: 40, pattern: /^[A-Za-z0-9\-\/ ]+$/, label: 'UPI reference (UTR)' },
+        paidOn: dateRule,
+        proofFileId: { type: 'string', pattern: FILE_ID_PATTERN, label: 'Screenshot' }
+      },
+      handler: submitDues_
+    },
+    voidDues: {
+      roles: DUES_REVIEW_ROLES,
       lock: true,
       schema: {
         paymentId: { type: 'string', required: true, pattern: DUES_ID_PATTERN, max: 20, upper: true, label: 'Receipt number' },

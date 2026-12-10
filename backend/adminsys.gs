@@ -9,8 +9,11 @@ var SETTING_RULES_ = {
   autoApproveResidents: { kind: 'boolean' },
   liftDeposit: { kind: 'int', min: 0, max: 100000 },
   detailedEmails: { kind: 'boolean' },
-  maintenanceMonthly: { kind: 'int', min: 0, max: 1000000 },
-  maintenanceYearly: { kind: 'int', min: 0, max: 10000000 },
+  ownerMonthly: { kind: 'int', min: 0, max: 1000000 },
+  tenantMonthly: { kind: 'int', min: 0, max: 1000000 },
+  yearlyDiscountMonths: { kind: 'int', min: 0, max: 11 },
+  upiId: { kind: 'upi' },
+  upiName: { kind: 'text', max: 60 },
   photoRetentionDays: { kind: 'int', min: 30, max: 3650 },
   maxUploadMb: { kind: 'int', min: 1, max: 2 },
   appUrl: { kind: 'url' }
@@ -31,8 +34,11 @@ function adminGetSettings_() {
       autoApproveResidents: s.autoApproveResidents,
       liftDeposit: s.liftDeposit,
       detailedEmails: s.detailedEmails,
-      maintenanceMonthly: s.maintenanceMonthly,
-      maintenanceYearly: s.maintenanceYearly,
+      ownerMonthly: s.ownerMonthly,
+      tenantMonthly: s.tenantMonthly,
+      yearlyDiscountMonths: s.yearlyDiscountMonths,
+      upiId: s.upiId,
+      upiName: s.upiName,
       photoRetentionDays: s.photoRetentionDays,
       maxUploadMb: s.maxUploadMb,
       appUrl: s.appUrl === CONFIG.APP_URL ? '' : s.appUrl
@@ -65,6 +71,20 @@ function settingText_(key, value) {
       throw new ApiError(400, key + ' must be a whole number from ' + rule.min + ' to ' + rule.max + '.');
     }
     return String(value);
+  }
+  if (rule.kind === 'upi') {
+    var upi = typeof value === 'string' ? value.trim() : null;
+    if (upi === null || (upi !== '' && !UPI_ID_PATTERN.test(upi))) {
+      throw new ApiError(400, 'UPI ID must look like society@bank (or be empty to turn online payment off).');
+    }
+    return upi;
+  }
+  if (rule.kind === 'text') {
+    var text = typeof value === 'string' ? value.trim().replace(/\s+/g, ' ') : null;
+    if (text === null || text.length > rule.max || /[<>]/.test(text)) {
+      throw new ApiError(400, key + ' must be plain text of at most ' + rule.max + ' characters.');
+    }
+    return text;
   }
   // url: empty (use the default) or an https address without spaces.
   var url = typeof value === 'string' ? value.trim() : null;

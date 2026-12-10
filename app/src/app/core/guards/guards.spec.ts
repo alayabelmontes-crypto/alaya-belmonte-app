@@ -3,7 +3,7 @@ import { ActivatedRouteSnapshot, Router, RouterStateSnapshot, UrlTree, provideRo
 
 import { SessionUser } from '../models/session-user';
 import { SessionStore } from '../session/session.store';
-import { authGuard, guestGuard, pendingGuard, roleGuard } from './guards';
+import { authGuard, guestGuard, pendingGuard, realRoleGuard, roleGuard } from './guards';
 import { CanActivateFn } from '@angular/router';
 
 describe('route guards', () => {
@@ -99,6 +99,20 @@ describe('route guards', () => {
     });
     it('sends signed-out users to /login', () => {
       expect(urlOf(run(committeeOnly))).toBe('/login');
+    });
+  });
+
+  describe('realRoleGuard', () => {
+    it('lets the chairman in while acting as a resident of their flat', () => {
+      session.setUser(user({ role: 'resident', realRole: 'chairman', testRole: 'resident', mode: 'resident' }));
+      expect(run(realRoleGuard(['chairman', 'secretary']))).toBeTrue();
+      expect(urlOf(run(roleGuard(['chairman', 'secretary'])))).toBe('/home');
+    });
+    it('keeps residents and signed-out users out', () => {
+      session.setUser(user({ role: 'resident' }));
+      expect(urlOf(run(realRoleGuard(['chairman', 'secretary'])))).toBe('/home');
+      session.setUser(null as unknown as SessionUser);
+      expect(urlOf(run(realRoleGuard(['chairman'])))).toBe('/login');
     });
   });
 });

@@ -58,7 +58,9 @@ Email is not encrypted end to end and stays in the recipients' mailboxes, so thi
 
 ## Maintenance dues
 
-The **Dues** tab keeps, in plain text, the payment number, year, flat number, plan, months, amount, status and dates, so the committee can see at a glance which flats are pending. These are society accounts, not personal details, and the Sheet is shared with nobody. The payment mode, reference, private notes, who recorded it and any void reason are encrypted. Every row has a MAC, so an edited row is left out of the totals and reported as failing its integrity check. Entries are never deleted: a wrong one is marked Void with a reason. Residents can open only their own flat's active payments; void entries and notes are shown only to the committee. Recording and voiding are written to the audit log.
+The **Dues** tab keeps, in plain text, the payment number, year, flat number, plan, months, amount, status and dates, so the committee can see at a glance which flats are pending. These are society accounts, not personal details, and the Sheet is shared with nobody. The payment mode, reference, private notes, who recorded it and any void reason are encrypted. Every row has a MAC, so an edited row is left out of the totals and reported as failing its integrity check. Entries are never deleted: a wrong one is marked Void with a reason. Residents can open only their own flat's payments; void entries and notes are shown only to the committee, and a receipt exists only once a payment is approved. Recording, voiding, reporting and reviewing are written to the audit log.
+
+**Online payments.** There is no payment gateway: residents pay the society's own UPI ID with their UPI app, and the app only records their report (reference and/or screenshot). Such a payment is **Pending** and counts for nothing until the chairman or secretary approves it after checking the society's account. The server works out the amount from the confirmed owner/tenant rate; the app cannot send an amount. Only the chairman and secretary may record, approve, reject or void payments (not the admin), nobody may approve their own payment, and the owner/tenant choice that sets the rate is confirmed by someone other than the resident. Payment screenshots are stored encrypted like application documents, can be opened only by the committee and the residents of that flat, and are deleted by the nightly clean-up once the payment is reviewed and older than the retention period. The UPI ID is a public payment address, not a secret.
 
 ## Complaints
 
@@ -118,6 +120,7 @@ An approved lift application gets a permit. The receipt shows a QR code with `AB
   - A pending user can only call `me`, `logout` and `registerProfile`.
   - A blocked user can only call `me` and `logout`.
 - **"Test as role" (admins only):** lets an admin see the app as another role. It can only *lower* an admin's own access, and it is recorded in the audit log.
+- **Resident mode (chairman and secretary only):** after sign-in they choose committee work or acting as a resident of their own flat. The session token then carries the resident role, so every committee action is refused until they switch back. It is recorded in the audit log and only possible with a flat linked to their account.
 - **Rate limits:**
   - 60 API calls per minute per user
   - 5 sign-ins per 10 minutes per account

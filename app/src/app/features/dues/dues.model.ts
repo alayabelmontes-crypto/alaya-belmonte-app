@@ -1,3 +1,4 @@
+import { Role } from '../../core/models/role';
 import { PaymentMode } from '../applications/application.model';
 import { Receipt, Translate, formatDate, formatRupees } from '../receipt/receipt';
 
@@ -10,10 +11,30 @@ import { Receipt, Translate, formatDate, formatRupees } from '../receipt/receipt
 export type DuesPlan = 'Monthly' | 'Yearly';
 export const DUES_PLANS: readonly DuesPlan[] = ['Monthly', 'Yearly'];
 
-export interface DuesAmounts {
+export type Occupancy = 'Owner' | 'Tenant';
+export const OCCUPANCIES: readonly Occupancy[] = ['Owner', 'Tenant'];
+
+/** Ways a resident can report an online payment (cash is paid at the office). */
+export const RESIDENT_PAY_MODES = ['UPI', 'Bank transfer'] as const;
+export type ResidentPayMode = (typeof RESIDENT_PAY_MODES)[number];
+
+export interface DuesRate {
   monthly: number;
+  /** The full year paid at once (12 - discountMonths months). */
   yearly: number;
 }
+
+export interface DuesAmounts {
+  owner: DuesRate;
+  tenant: DuesRate;
+  /** Months free when the full year is paid at once. */
+  discountMonths: number;
+}
+
+export type DuesStatus = 'Active' | 'Void' | 'Pending' | 'Rejected';
+
+/** Who records, voids and approves payments (the society chose these two; not the admin). */
+export const DUES_RECORD_ROLES: readonly Role[] = ['chairman', 'secretary'];
 
 export interface FlatDues {
   flatNo: string;
@@ -41,7 +62,7 @@ export interface DuesPayment {
   plan: DuesPlan;
   months: string[];
   amount: number;
-  status: 'Active' | 'Void';
+  status: DuesStatus;
   receivedOn: string;
   createdAt: string;
   mode: PaymentMode;
@@ -50,6 +71,26 @@ export interface DuesPayment {
   recordedByRole: string;
   voidReason: string;
   voidedAt: string;
+  occupancy: Occupancy | '';
+  /** Reported by a resident (paid online), not entered by the office. */
+  submittedByResident: boolean;
+  /** Screenshot of the payment, if the resident added one. */
+  proofFileId: string;
+  reviewedByRole: string;
+  reviewedAt: string;
+  rejectReason: string;
+  /** In the committee's list: reported by the signed-in user (they cannot approve it). */
+  mine?: boolean;
+}
+
+export interface OccupancyState {
+  value: Occupancy | '';
+  verified: boolean;
+}
+
+export interface UpiPayee {
+  id: string;
+  name: string;
 }
 
 export interface FlatYear {
@@ -58,11 +99,45 @@ export interface FlatYear {
   flatNo: string;
   months: string[];
   paid: number[];
+  /** Months of a reported payment waiting for the committee. */
+  waiting: number[];
   pending: number[];
   dueCount: number;
   amounts: DuesAmounts;
   payments: DuesPayment[];
   tampered: number;
+  /** Residents: their own choice; committee: the flat's confirmed occupancy. */
+  occupancy: OccupancyState;
+  /** Residents only: where to pay online (null = online payment not set up). */
+  upi?: UpiPayee | null;
+}
+
+export interface OccupancyRequest {
+  userId: string;
+  name: string;
+  flatNo: string;
+  occupancy: Occupancy;
+  requestedAt: string;
+  mine: boolean;
+}
+
+/** What the chairman / secretary have to confirm. */
+export interface DuesInbox {
+  payments: DuesPayment[];
+  occupancy: OccupancyRequest[];
+  /** Chairman and secretary may approve payments; the admin only sees them. */
+  canReview: boolean;
+  tampered: number;
+}
+
+export interface SubmitDuesRequest {
+  fy: string;
+  plan: DuesPlan;
+  months?: string;
+  mode: ResidentPayMode;
+  reference?: string;
+  paidOn?: string;
+  proofFileId?: string;
 }
 
 export interface RecordDuesRequest {
@@ -75,6 +150,43 @@ export interface RecordDuesRequest {
   reference?: string;
   receivedOn?: string;
   notes?: string;
+  occupancy?: Occupancy;
+}
+
+export function rateFor(amounts: DuesAmounts, occupancy: Occupancy | ''): DuesRate {
+  return occupancy === 'Tenant' ? amounts.tenant : amounts.owner;
+}
+
+/** The amount for a payment: the year's price, or months x the monthly rate. */
+export function duesAmount(amounts: DuesAmounts, occupancy: Occupancy | '', plan: DuesPlan, monthCount: number): number {
+  const r = rateFor(amounts, occupancy);
+  return plan === 'Yearly' ? r.yearly : r.monthly * monthCount;
+}
+
+/**
+ * UPI payment link (opens GPay, PhonePe, Paytm, BHIM...) with the amount and
+ * a note the society can match: "Maintenance A-101 2026-27 Apr-Jun".
+ */
+export function upiLink(payee: UpiPayee, amount: number, note: string): string {
+  const q = [
+    ['pa', payee.id],
+    ['pn', payee.name],
+    ['am', amount.toFixed(2)],
+    ['cu', 'INR'],
+    ['tn', note.slice(0, 80)],
+  ]
+    .map(([k, v]) => `${k}=${encodeURIComponent(v)}`)
+    .join('&');
+  return `upi://pay?${q}`;
+}
+
+/** A UPI reference (UTR) is 12 digits; bank references vary, so 6-40 letters, digits, - and /. */
+export function referenceProblem(value: string, mode: ResidentPayMode): 'format' | 'utr' | null {
+  const v = value.trim();
+  if (!v) return null;
+  if (!/^[A-Za-z0-9\-/ ]{6,40}$/.test(v)) return 'format';
+  if (mode === 'UPI' && !/^\d{12}$/.test(v.replace(/\s/g, ''))) return 'utr';
+  return null;
 }
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -141,6 +253,11 @@ export function flatState(f: { yearly: boolean; pending: number; paid: number[] 
   return f.paid.length ? 'paid' : 'none';
 }
 
+/** Short note for the UPI app, plain ASCII (some UPI apps refuse other characters): "Maintenance A-101 2026-27 Apr-Jun 2026". */
+export function upiNote(flatNo: string, fy: string, keys: string[], t: Translate): string {
+  return `Maintenance ${flatNo} ${fy} ${monthsSummary(keys, fy, t)}`.replace(/[–—]/g, '-').replace(/[^\x20-\x7e]/g, '');
+}
+
 /** Receipt of a maintenance payment (on screen, PDF, print). */
 export function buildDuesReceipt(p: DuesPayment, t: Translate, societyName: string, currency = '₹'): Receipt {
   const isVoid = p.status === 'Void';
@@ -156,6 +273,7 @@ export function buildDuesReceipt(p: DuesPayment, t: Translate, societyName: stri
     void: isVoid,
     details: [
       { label: t('receipt.flat'), value: p.flatNo },
+      ...(p.occupancy ? [{ label: t('dues.occupancy'), value: t('dues.occ.' + p.occupancy) }] : []),
       { label: t('dues.year'), value: p.fy },
       { label: t('dues.plan'), value: t('dues.planName.' + p.plan) },
       { label: t('dues.forMonths'), value: monthsSummary(p.months, p.fy, t) },

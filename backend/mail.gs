@@ -375,7 +375,7 @@ function mailStickerApproved_(app) {
 /** Emails of the approved residents linked to a flat. */
 function residentEmailsForFlat_(flatNo) {
   return listUsers_().filter(function (u) {
-    return !u.tampered && u.status === 'approved' && u.role === 'resident' && u.profile.flatNo === flatNo;
+    return !u.tampered && u.status === 'approved' && u.profile.flatNo === flatNo;
   }).map(function (u) { return u.profile.email; }).filter(function (e) { return !!e; });
 }
 
@@ -398,4 +398,36 @@ function mailDuesReceipt_(payment) {
   lines.push('Your maintenance for the year:');
   lines.push(appLink_('my-dues'));
   return sendMail_(to, 'Alaya Belmonte: maintenance receipt ' + payment.paymentId + ' (flat ' + payment.flatNo + ')', lines.join('\n') + mailFooter_());
+}
+
+/** Chairman and secretary: a resident reported a maintenance payment to confirm. */
+function mailCommitteeDuesSubmitted_(payment) {
+  var lines = ['Flat ' + payment.flatNo + ' reported a maintenance payment. Please check it in the bank / UPI app and approve or reject it.'];
+  if (getSettings_().detailedEmails) {
+    lines.push('');
+    lines.push('Payment: ' + payment.paymentId);
+    lines.push('Year: ' + payment.fy);
+    lines.push('For: ' + formatMonthList_(payment.months));
+    lines.push('Amount: ' + rupees_(payment.amount) + ' (' + payment.mode + (payment.reference ? ', ref ' + payment.reference : '') + ')');
+    lines.push('Paid on: ' + formatDate_(payment.receivedOn));
+    lines.push('Screenshot: ' + (payment.proofFileId ? 'yes (open it in the app)' : 'no'));
+  }
+  lines.push('');
+  lines.push('Open the maintenance screen:');
+  lines.push(appLink_('dues'));
+  return sendMail_(committeeEmails_().join(','), 'Alaya Belmonte: maintenance payment to confirm (flat ' + payment.flatNo + ')', lines.join('\n') + mailFooter_());
+}
+
+/** Residents of the flat: their reported payment was not accepted. */
+function mailDuesRejected_(payment) {
+  var to = residentEmailsForFlat_(payment.flatNo).join(',');
+  var lines = [
+    'The maintenance payment ' + payment.paymentId + ' for flat ' + payment.flatNo + ' (' + rupees_(payment.amount) + ') could not be confirmed.',
+    '',
+    'Reason: ' + payment.rejectReason,
+    '',
+    'Please check the details and report it again, or contact the society office:',
+    appLink_('my-dues')
+  ];
+  return sendMail_(to, 'Alaya Belmonte: maintenance payment ' + payment.paymentId + ' not confirmed', lines.join('\n') + mailFooter_());
 }

@@ -60,10 +60,17 @@ export class AuthService {
     }
   }
 
-  async registerProfile(profile: { name: string; mobile: string; flatNo: string }): Promise<SessionUser> {
+  async registerProfile(profile: { name: string; mobile: string; flatNo: string; occupancy?: 'Owner' | 'Tenant' }): Promise<SessionUser> {
     const user = await this.api.call<SessionUser>('registerProfile', profile);
     this.session.setUser(user);
     return user;
+  }
+
+  /** Chairman / secretary: act for the committee or as a resident of their own flat. */
+  async switchMode(mode: 'committee' | 'resident'): Promise<SessionUser> {
+    const res = await this.api.call<SessionResponse>('switchMode', { mode });
+    await this.session.start(res.token, res.user);
+    return res.user;
   }
 
   /** Admins only: act as another role. Pass 'admin' to go back. */

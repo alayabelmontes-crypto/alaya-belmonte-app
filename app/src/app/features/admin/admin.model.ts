@@ -7,8 +7,11 @@ export interface SettingsValues {
   autoApproveResidents: boolean;
   liftDeposit: number;
   detailedEmails: boolean;
-  maintenanceMonthly: number;
-  maintenanceYearly: number;
+  ownerMonthly: number;
+  tenantMonthly: number;
+  yearlyDiscountMonths: number;
+  upiId: string;
+  upiName: string;
   photoRetentionDays: number;
   maxUploadMb: number;
   appUrl: string;
@@ -26,13 +29,17 @@ export type SettingKey = keyof SettingsValues;
 /** Number limits; the server checks the same ranges. */
 export const NUMBER_LIMITS: Partial<Record<SettingKey, { min: number; max: number }>> = {
   liftDeposit: { min: 0, max: 100000 },
-  maintenanceMonthly: { min: 0, max: 1000000 },
-  maintenanceYearly: { min: 0, max: 10000000 },
+  ownerMonthly: { min: 0, max: 1000000 },
+  tenantMonthly: { min: 0, max: 1000000 },
+  yearlyDiscountMonths: { min: 0, max: 11 },
   photoRetentionDays: { min: 30, max: 3650 },
   maxUploadMb: { min: 1, max: 2 },
 };
 
 export const APP_URL_PATTERN = /^https:\/\/[a-z0-9.-]+(:[0-9]{2,5})?(\/[^\s<>"']*)?$/i;
+
+/** A UPI ID such as society@okaxis; the server checks the same pattern. */
+export const UPI_ID_PATTERN = /^[A-Za-z0-9._-]{2,64}@[A-Za-z][A-Za-z0-9]{1,31}$/;
 
 /** Only the settings whose value differs from the saved one. */
 export function changedSettings(saved: SettingsValues, edited: SettingsValues): Partial<SettingsValues> {
@@ -40,6 +47,8 @@ export function changedSettings(saved: SettingsValues, edited: SettingsValues): 
   (Object.keys(saved) as SettingKey[]).forEach((key) => {
     let value: unknown = edited[key];
     if (key === 'appUrl') value = String(value ?? '').trim().replace(/\/+$/, '');
+    if (key === 'upiId') value = String(value ?? '').trim();
+    if (key === 'upiName') value = String(value ?? '').trim().replace(/\s+/g, ' ');
     if (typeof saved[key] === 'number') value = Number(value);
     if (value !== saved[key]) out[key] = value;
   });

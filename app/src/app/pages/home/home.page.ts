@@ -9,7 +9,7 @@ import { StatusChipComponent } from '../../features/applications/components/stat
 import { APPLICATION_TYPES, formType } from '../../features/applications/form-config';
 import { StickersService } from '../../features/stickers/stickers.service';
 import { DuesService } from '../../features/dues/dues.service';
-import { FlatYear } from '../../features/dues/dues.model';
+import { FlatYear, rateFor } from '../../features/dues/dues.model';
 import { RupeesPipe } from '../../shared/rupees.pipe';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { TranslatePipe } from '../../core/i18n/translate.pipe';
@@ -57,9 +57,17 @@ export class HomePage implements ViewWillEnter {
   readonly stats = signal<Stat[]>([]);
   /** Resident: own flat's maintenance this year. */
   readonly myDues = signal<FlatYear | null>(null);
+  /** Due months not paid and not being checked by the committee. */
+  readonly myOwed = computed(() => {
+    const d = this.myDues();
+    return d ? d.pending.filter((i) => !(d.waiting ?? []).includes(i)).length : 0;
+  });
   readonly myDuesAmount = computed(() => {
     const d = this.myDues();
-    return d && d.amounts.monthly ? d.pending.length * d.amounts.monthly : null;
+    if (!d) return null;
+    const monthly = rateFor(d.amounts, d.occupancy.value).monthly;
+    const owed = d.pending.filter((i) => !(d.waiting ?? []).includes(i)).length;
+    return monthly && owed ? owed * monthly : null;
   });
 
   readonly greeting = computed(() => {
@@ -85,13 +93,21 @@ export class HomePage implements ViewWillEnter {
         this.recent.set(mine.slice(0, 3));
         this.myDues.set(dues);
       } else if (this.isCommittee()) {
-        const [pending, open, all, dues] = await Promise.all([
+        const [pending, open, all, dues, inbox] = await Promise.all([
           this.apps.list({ status: 'Pending', pageSize: 1 }),
           this.apps.list({ type: 'issue', status: 'Open', pageSize: 1 }),
           this.apps.list({ pageSize: 1 }),
           this.dues.overview().catch(() => null),
+          this.dues.inbox().catch(() => null),
         ]);
         const stats: Stat[] = [
+          {
+            labelKey: 'home.duesToConfirm',
+            value: inbox ? inbox.payments.length + inbox.occupancy.length : null,
+            link: '/dues',
+            icon: 'checkmark-done-outline',
+            tone: 'teal',
+          },
           { labelKey: 'home.pending', value: pending.total, link: '/applications', query: { status: 'Pending' }, icon: 'time-outline', tone: 'amber' },
           { labelKey: 'home.openComplaints', value: open.total, link: '/applications', query: { type: 'issue', status: 'Open' }, icon: 'construct-outline', tone: 'rose' },
           { labelKey: 'home.duesPending', value: dues ? dues.flats.filter((f) => f.pending > 0).length : null, link: '/dues', icon: 'wallet-outline', tone: 'violet' },

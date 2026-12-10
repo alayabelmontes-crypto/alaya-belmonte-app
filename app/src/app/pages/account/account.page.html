@@ -32,6 +32,9 @@
             <ion-label>
               <p>{{ 'account.flat' | t }}</p>
               <h2>{{ u.flatNo }}</h2>
+              @if (u.occupancy) {
+                <p>{{ 'dues.occ.' + u.occupancy | t }} · {{ (u.occupancyVerified ? 'occ.confirmedShort' : 'occ.waitingShort') | t }}</p>
+              }
             </ion-label>
           </ion-item>
         }
@@ -55,6 +58,26 @@
           </ion-select>
         </ion-item>
       </ion-list>
+
+      @if (u.mode) {
+        <ion-list inset="true" data-test="account-mode">
+          <ion-item>
+            <ion-label>
+              <p>{{ 'account.actingAs' | t }}</p>
+              <h2>{{ u.mode === 'resident' ? ('mode.resident' | t: { flat: u.flatNo }) : ('mode.committee' | t: { role: ('role.' + u.realRole | t) }) }}</h2>
+            </ion-label>
+          </ion-item>
+          <ion-item lines="none">
+            <ion-button fill="outline" (click)="switchMode()" [disabled]="switching() || (u.mode === 'committee' && !u.flatNo)" data-test="account-switch-mode">
+              <ion-icon slot="start" name="swap-horizontal-outline" aria-hidden="true"></ion-icon>
+              {{ (u.mode === 'resident' ? 'account.toCommittee' : 'account.toResident') | t }}
+            </ion-button>
+          </ion-item>
+          @if (u.mode === 'committee' && !u.flatNo) {
+            <ion-item lines="none"><ion-note>{{ 'mode.noFlatHelp' | t }}</ion-note></ion-item>
+          }
+        </ion-list>
+      }
 
       @if (isRealAdmin()) {
         <ion-list inset="true">

@@ -26,13 +26,15 @@ test('adminGetSettings returns typed values; defaults show an empty app address'
 test('adminUpdateSettings writes only changes, takes effect at once and is audited', () => {
   const { env, admin } = world();
   const r = call(env, 'adminUpdateSettings', {
-    settings: { liftDeposit: 5000, approvalRule: 'BOTH', detailedEmails: false, maintenanceMonthly: 1500, maxUploadMb: 2 }
+    settings: { liftDeposit: 5000, approvalRule: 'BOTH', detailedEmails: false, tenantMonthly: 4000, upiId: 'alayabelmonte@okaxis', upiName: '  Alaya   Belmonte ', maxUploadMb: 2 }
   }, admin);
   assert.equal(r.ok, true, JSON.stringify(r));
-  assert.deepEqual(r.data.changed.sort(), ['approvalRule', 'detailedEmails', 'liftDeposit', 'maintenanceMonthly']);
+  assert.deepEqual(r.data.changed.sort(), ['approvalRule', 'detailedEmails', 'liftDeposit', 'tenantMonthly', 'upiId', 'upiName']);
   assert.equal(r.data.values.liftDeposit, 5000);
   assert.equal(env.ctx.getSettings_().liftDeposit, 5000, 'cache cleared');
   assert.equal(env.ctx.getSettings_().approvalRule, 'BOTH');
+  assert.equal(env.ctx.getSettings_().upiId, 'alayabelmonte@okaxis');
+  assert.equal(env.ctx.getSettings_().upiName, 'Alaya Belmonte', 'spaces tidied');
   const rows = sheetRows(env, 'Settings');
   assert.equal(rows.filter((x) => x[0] === 'liftDeposit').length, 1, 'updated in place');
   const a = auditRows(env).filter((x) => x[3] === 'settings_update');
@@ -53,7 +55,8 @@ test('adminUpdateSettings rejects bad values and unknown keys without writing an
     { liftDeposit: -1 }, { liftDeposit: 2.5 }, { liftDeposit: '3000' }, { maxUploadMb: 5 },
     { photoRetentionDays: 5 }, { approvalRule: 'ALL' }, { detailedEmails: 'yes' },
     { appUrl: 'http://example.org' }, { appUrl: 'javascript:alert(1)' }, { appUrl: 'https://a b' },
-    { secretKey: 'x' }
+    { secretKey: 'x' }, { upiId: 'not a upi' }, { upiId: 'a@b' }, { upiName: '<b>x</b>' }, { upiName: 'x'.repeat(61) },
+    { yearlyDiscountMonths: 12 }, { ownerMonthly: -5 }, { maintenanceMonthly: 1500 }
   ];
   for (const settings of bad) {
     const r = call(env, 'adminUpdateSettings', { settings: Object.assign({ liftDeposit: 4000 }, settings) }, admin);

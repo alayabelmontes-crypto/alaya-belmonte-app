@@ -6,7 +6,10 @@ import {
   IonContent,
   IonIcon,
   IonInput,
+  IonLabel,
   IonNote,
+  IonSegment,
+  IonSegmentButton,
 } from '@ionic/angular/standalone';
 
 import { ApiRequestError } from '../../core/api/api.service';
@@ -28,6 +31,9 @@ import { FlatPickerComponent } from '../../shared/flat-picker.component';
     IonIcon,
     IonInput,
     IonNote,
+    IonSegment,
+    IonSegmentButton,
+    IonLabel,
     FlatPickerComponent,
     TranslatePipe,
   ],
@@ -51,9 +57,18 @@ export class PendingPage {
     name: [this.session.user()?.name ?? '', [Validators.required, Validators.pattern(NAME_PATTERN)]],
     mobile: ['', [Validators.required, mobileValidator]],
     flatNo: ['', [Validators.required, flatValidator]],
+    /** Owner or tenant: the committee confirms it; it sets the maintenance rate. */
+    occupancy: ['', Validators.required],
   });
 
-  showError(control: 'name' | 'mobile' | 'flatNo'): boolean {
+  setOccupancy(value: unknown): void {
+    if (value === 'Owner' || value === 'Tenant') {
+      this.form.controls.occupancy.setValue(value);
+      this.form.controls.occupancy.markAsTouched();
+    }
+  }
+
+  showError(control: 'name' | 'mobile' | 'flatNo' | 'occupancy'): boolean {
     const c = this.form.controls[control];
     return c.invalid && (c.touched || this.submitted());
   }
@@ -70,7 +85,12 @@ export class PendingPage {
     this.error.set(null);
     try {
       const v = this.form.getRawValue();
-      const user = await this.auth.registerProfile({ name: v.name.trim(), mobile: normaliseMobile(v.mobile), flatNo: v.flatNo });
+      const user = await this.auth.registerProfile({
+        name: v.name.trim(),
+        mobile: normaliseMobile(v.mobile),
+        flatNo: v.flatNo,
+        occupancy: v.occupancy as 'Owner' | 'Tenant',
+      });
       if (user.status === 'approved') {
         await this.router.navigateByUrl(takeReturnUrl(), { replaceUrl: true });
       }

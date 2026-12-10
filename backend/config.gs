@@ -88,9 +88,14 @@ var DEFAULT_SETTINGS = {
    * documents). 'false': emails only say the number and status.
    */
   detailedEmails: 'true',
-  /** Society maintenance, in rupees, used to suggest the amount when recording a payment. '0' = not set. */
-  maintenanceMonthly: '0',
-  maintenanceYearly: '0',
+  /** Monthly maintenance in rupees for a flat lived in by its owner, and by a tenant. */
+  ownerMonthly: '3000',
+  tenantMonthly: '3500',
+  /** Months free when the full year is paid at once (1: pay 11 months for 12). */
+  yearlyDiscountMonths: '1',
+  /** Society UPI ID and payee name for residents' online payments ('' = online payment off). Not secret. */
+  upiId: '',
+  upiName: '',
   photoRetentionDays: '365',
   maxUploadMb: '2',
   appUrl: ''

@@ -1,0 +1,256 @@
+import { Component, computed, effect, inject, input, output, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import {
+  IonButton,
+  IonButtons,
+  IonContent,
+  IonHeader,
+  IonIcon,
+  IonInput,
+  IonLabel,
+  IonModal,
+  IonNote,
+  IonSegment,
+  IonSegmentButton,
+  IonSelect,
+  IonSelectOption,
+  IonSpinner,
+  IonTitle,
+  IonToolbar,
+} from '@ionic/angular/standalone';
+import QRCode from 'qrcode';
+
+import { ApiRequestError } from '../../core/api/api.service';
+import { I18nService } from '../../core/i18n/i18n.service';
+import { TranslatePipe } from '../../core/i18n/translate.pipe';
+import { RupeesPipe } from '../../shared/rupees.pipe';
+import { PreparedFile } from '../applications/application.model';
+import { FilePrepError, prepareFile } from '../applications/file-prep';
+import {
+  DuesPayment,
+  DuesPlan,
+  FlatYear,
+  RESIDENT_PAY_MODES,
+  ResidentPayMode,
+  duesAmount,
+  monthLabel,
+  rateFor,
+  referenceProblem,
+  upiLink,
+  upiNote,
+} from './dues.model';
+import { DuesService } from './dues.service';
+
+function today(): string {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+/**
+ * Resident pays maintenance online, in three steps on one screen:
+ *  1. choose months (or the full year at the discounted price);
+ *  2. pay the exact amount to the society's UPI ID (QR code, or the
+ *     "Pay with UPI app" button on a phone);
+ *  3. report it: the UPI reference (UTR) and/or a screenshot.
+ * The payment then waits for the chairman or secretary; the receipt is
+ * ready once they approve it. The server works out the amount itself.
+ */
+@Component({
+  selector: 'app-pay-dues',
+  imports: [
+    FormsModule,
+    IonModal,
+    IonHeader,
+    IonToolbar,
+    IonTitle,
+    IonButtons,
+    IonButton,
+    IonContent,
+    IonSegment,
+    IonSegmentButton,
+    IonLabel,
+    IonInput,
+    IonSelect,
+    IonSelectOption,
+    IonNote,
+    IonIcon,
+    IonSpinner,
+    RupeesPipe,
+    TranslatePipe,
+  ],
+  templateUrl: './pay-dues.component.html',
+  styleUrl: './pay-dues.component.scss',
+})
+export class PayDuesComponent {
+  private readonly dues = inject(DuesService);
+  private readonly i18n = inject(I18nService);
+
+  readonly isOpen = input(false);
+  readonly year = input.required<FlatYear>();
+  readonly closed = output<void>();
+  readonly saved = output<DuesPayment>();
+
+  readonly modes = RESIDENT_PAY_MODES;
+  readonly maxDate = today();
+  readonly plan = signal<DuesPlan>('Monthly');
+  readonly selected = signal<Set<number>>(new Set());
+  readonly mode = signal<ResidentPayMode>('UPI');
+  readonly reference = signal('');
+  readonly paidOn = signal(today());
+  readonly proof = signal<PreparedFile | null>(null);
+  readonly preparing = signal(false);
+  readonly saving = signal(false);
+  readonly submitted = signal(false);
+  readonly error = signal<string | null>(null);
+  readonly qr = signal<string | null>(null);
+  readonly copied = signal(false);
+
+  /** Months that cannot be chosen: paid, or waiting for confirmation. */
+  readonly taken = computed(() => new Set([...this.year().paid, ...this.year().waiting]));
+  readonly yearlyAllowed = computed(() => this.taken().size === 0);
+  readonly rate = computed(() => rateFor(this.year().amounts, this.year().occupancy.value));
+  readonly monthKeys = computed(() =>
+    this.plan() === 'Yearly' ? [...this.year().months] : [...this.selected()].sort((a, b) => a - b).map((i) => this.year().months[i]),
+  );
+  readonly amount = computed(() => duesAmount(this.year().amounts, this.year().occupancy.value, this.plan(), this.selected().size));
+  readonly saving12 = computed(() => this.rate().monthly * 12 - this.rate().yearly);
+  readonly link = computed(() => {
+    const upi = this.year().upi;
+    const keys = this.monthKeys();
+    if (!upi || !keys.length || !this.amount()) return null;
+    return upiLink(upi, this.amount(), upiNote(this.year().flatNo, this.year().fy, keys, (k, p) => this.i18n.t(k, p)));
+  });
+  readonly refProblem = computed(() => referenceProblem(this.reference(), this.mode()));
+
+  constructor() {
+    effect(() => {
+      if (this.isOpen()) this.reset();
+    });
+    // Redraw the QR code whenever the amount or months change.
+    effect(() => {
+      const link = this.link();
+      if (!link) {
+        this.qr.set(null);
+        return;
+      }
+      QRCode.toDataURL(link, { margin: 1, width: 240, errorCorrectionLevel: 'M' })
+        .then((url) => {
+          if (this.link() === link) this.qr.set(url);
+        })
+        .catch(() => this.qr.set(null));
+    });
+  }
+
+  private reset(): void {
+    this.plan.set('Monthly');
+    // Start with the oldest month still due, so the usual case is one tap.
+    const first = this.year().pending.find((i) => !this.taken().has(i));
+    this.selected.set(first === undefined ? new Set() : new Set([first]));
+    this.mode.set('UPI');
+    this.reference.set('');
+    this.paidOn.set(today());
+    this.proof.set(null);
+    this.error.set(null);
+    this.submitted.set(false);
+    this.copied.set(false);
+  }
+
+  setPlan(value: unknown): void {
+    this.plan.set(value === 'Yearly' && this.yearlyAllowed() ? 'Yearly' : 'Monthly');
+  }
+
+  setMode(value: unknown): void {
+    if ((RESIDENT_PAY_MODES as readonly unknown[]).includes(value)) this.mode.set(value as ResidentPayMode);
+  }
+
+  toggle(i: number): void {
+    if (this.taken().has(i) || this.plan() === 'Yearly') return;
+    const next = new Set(this.selected());
+    if (next.has(i)) next.delete(i);
+    else next.add(i);
+    this.selected.set(next);
+  }
+
+  label(key: string): string {
+    return monthLabel(key, true);
+  }
+
+  isTaken(i: number): 'paid' | 'waiting' | null {
+    if (this.year().paid.includes(i)) return 'paid';
+    return this.year().waiting.includes(i) ? 'waiting' : null;
+  }
+
+  async copyUpi(): Promise<void> {
+    const id = this.year().upi?.id;
+    if (!id) return;
+    try {
+      await navigator.clipboard.writeText(id);
+      this.copied.set(true);
+    } catch {
+      this.copied.set(false);
+    }
+  }
+
+  async chooseProof(event: Event): Promise<void> {
+    const inputEl = event.target as HTMLInputElement;
+    const file = inputEl.files?.[0];
+    inputEl.value = '';
+    if (!file) return;
+    this.preparing.set(true);
+    this.error.set(null);
+    try {
+      this.proof.set(await prepareFile(file, ['image', 'pdf']));
+    } catch (err) {
+      this.error.set(this.i18n.t(err instanceof FilePrepError ? err.key : 'apply.file.unreadable'));
+    } finally {
+      this.preparing.set(false);
+    }
+  }
+
+  removeProof(): void {
+    const p = this.proof();
+    if (p?.previewUrl) URL.revokeObjectURL(p.previewUrl);
+    this.proof.set(null);
+  }
+
+  /** What stops the report from being sent, as an i18n key (null = ready). */
+  problem(): string | null {
+    if (this.plan() === 'Monthly' && this.selected().size === 0) return 'pay.err.months';
+    if (!this.reference().trim() && !this.proof()) return 'pay.err.proof';
+    if (this.refProblem() === 'format') return 'pay.err.reference';
+    if (!this.paidOn() || this.paidOn() > this.maxDate) return 'pay.err.date';
+    return null;
+  }
+
+  async send(): Promise<void> {
+    this.submitted.set(true);
+    if (this.problem()) return;
+    this.saving.set(true);
+    this.error.set(null);
+    try {
+      let proofFileId: string | undefined;
+      const proof = this.proof();
+      if (proof) {
+        proofFileId = (
+          await this.dues.uploadProof({ mimeType: proof.mimeType, fileName: proof.name.slice(0, 120), dataBase64: proof.dataBase64 })
+        ).fileId;
+      }
+      const y = this.year();
+      const p = await this.dues.submit({
+        fy: y.fy,
+        plan: this.plan(),
+        months: this.plan() === 'Monthly' ? this.monthKeys().join(',') : undefined,
+        mode: this.mode(),
+        reference: this.reference().trim().replace(/\s+/g, ' '),
+        paidOn: this.paidOn(),
+        proofFileId,
+      });
+      this.removeProof();
+      this.saved.emit(p);
+    } catch (err) {
+      this.error.set(err instanceof ApiRequestError ? err.message : this.i18n.t('error.generic'));
+    } finally {
+      this.saving.set(false);
+    }
+  }
+}

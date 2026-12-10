@@ -6,7 +6,7 @@
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { setupBackend, call, login, makeUser, submit, upload } = require('./helpers');
+const { setupBackend, call, login, makeUser, submit, upload, SAMPLE_FILES } = require('./helpers');
 
 const A = 'allow';
 const D = 'deny';
@@ -50,8 +50,15 @@ const MATRIX = {
   duesOverview:          [D,       A,       A,        D,         D,       A,     D,      D],
   duesFlat:              [A,       A,       A,        D,         D,       A,     D,      D],
   duesPayment:           [A,       A,       A,        D,         D,       A,     D,      D],
-  recordDues:            [D,       A,       A,        D,         D,       A,     D,      D],
-  voidDues:              [D,       A,       A,        D,         D,       A,     D,      D],
+  recordDues:            [D,       A,       A,        D,         D,       D,     D,      D],
+  voidDues:              [D,       A,       A,        D,         D,       D,     D,      D],
+  duesInbox:             [D,       A,       A,        D,         D,       A,     D,      D],
+  reviewDues:            [D,       A,       A,        D,         D,       D,     D,      D],
+  setOccupancy:          [A,       D,       D,        D,         D,       D,     D,      D],
+  confirmOccupancy:      [D,       A,       A,        D,         D,       A,     D,      D],
+  uploadDuesProof:       [A,       D,       D,        D,         D,       D,     D,      D],
+  submitDues:            [A,       D,       D,        D,         D,       D,     D,      D],
+  switchMode:            [D,       A,       A,        D,         D,       D,     D,      D],
 };
 const SUBJECTS = ['resident', 'chairman', 'secretary', 'supervisor', 'security', 'admin', 'pending', 'blocked'];
 
@@ -96,6 +103,12 @@ function sampleData(action, env, ctx = {}) {
     case 'adminSetUser': return { userId: env.ctx.blindIndex('target@example.invalid'), forceLogout: true };
     case 'adminAddUser': return { email: 'added-' + Math.random().toString(36).slice(2) + '@example.invalid', role: 'security' };
     case 'adminTransferAdmin': return { email: 'target@example.invalid', removeMe: false };
+    case 'reviewDues': return { paymentId: ctx.paymentId, decision: 'Approve' };
+    case 'setOccupancy': return { occupancy: 'Owner' };
+    case 'confirmOccupancy': return { userId: env.ctx.blindIndex('target@example.invalid'), decision: 'Approve' };
+    case 'uploadDuesProof': return { mimeType: 'image/jpeg', fileName: 'upi.jpg', dataBase64: SAMPLE_FILES['image/jpeg'] };
+    case 'submitDues': return { fy: env.ctx.currentFy_(), plan: 'Yearly', mode: 'UPI', reference: '412345678901' };
+    case 'switchMode': return { mode: 'committee' };
     default: return undefined;
   }
 }
@@ -130,9 +143,26 @@ for (const action of Object.keys(MATRIX)) {
       }
       if (['duesPayment', 'voidDues'].includes(action)) {
         const months = env.ctx.fyMonths_(env.ctx.currentFy_());
-        const rec = call(env, 'recordDues', { fy: env.ctx.currentFy_(), flatNo: 'A-101', plan: 'Monthly', months: months[0], amount: 1000, mode: 'UPI' }, adminToken);
+        const chairman = makeUser(env, 'recorder@example.invalid', 'chairman').token;
+        const rec = call(env, 'recordDues', { fy: env.ctx.currentFy_(), flatNo: 'A-101', plan: 'Monthly', months: months[0], amount: 1000, mode: 'UPI' }, chairman);
         assert.equal(rec.ok, true, JSON.stringify(rec));
         extra.paymentId = rec.data.paymentId;
+      }
+      // Someone else's owner/tenant choice, confirmed, and their payment to review.
+      if (['confirmOccupancy', 'reviewDues'].includes(action)) {
+        const target = login(env, 'target@example.invalid').token;
+        assert.equal(call(env, 'setOccupancy', { occupancy: 'Tenant' }, target).ok, true);
+        if (action === 'reviewDues') {
+          assert.equal(call(env, 'confirmOccupancy', { userId: env.ctx.blindIndex('target@example.invalid'), decision: 'Approve' }, adminToken).ok, true);
+          const sub = call(env, 'submitDues', { fy: env.ctx.currentFy_(), plan: 'Yearly', mode: 'UPI', reference: '412345678901' }, target);
+          assert.equal(sub.ok, true, JSON.stringify(sub));
+          extra.paymentId = sub.data.paymentId;
+        }
+      }
+      // A resident's own confirmed choice, so they can pay online.
+      if (action === 'submitDues' && subject === 'resident') {
+        assert.equal(call(env, 'setOccupancy', { occupancy: 'Owner' }, token).ok, true);
+        assert.equal(call(env, 'confirmOccupancy', { userId: env.ctx.blindIndex('subject@example.invalid'), decision: 'Approve' }, adminToken).ok, true);
       }
       if (['getApplication', 'decide', 'getFileToken', 'downloadFile', 'updateSticker'].includes(action)) {
         const sub = submit(env, owner, 'vehicleSticker');

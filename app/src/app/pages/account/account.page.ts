@@ -55,6 +55,23 @@ export class AccountPage {
   readonly roles = ROLES;
   readonly isRealAdmin = computed(() => this.session.realRole() === 'admin');
   readonly error = signal<string | null>(null);
+  readonly switching = signal(false);
+
+  /** Chairman / secretary: switch between committee work and their own flat. */
+  async switchMode(): Promise<void> {
+    const u = this.user();
+    if (!u?.mode) return;
+    this.error.set(null);
+    this.switching.set(true);
+    try {
+      await this.auth.switchMode(u.mode === 'resident' ? 'committee' : 'resident');
+      await this.router.navigateByUrl('/home');
+    } catch (err) {
+      this.error.set(err instanceof ApiRequestError ? err.message : this.i18n.t('error.generic'));
+    } finally {
+      this.switching.set(false);
+    }
+  }
 
   setLanguage(lang: Language): void {
     this.i18n.setLanguage(lang);

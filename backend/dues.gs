@@ -2,8 +2,18 @@
  * Society maintenance dues. The year is the Indian financial year (April to
  * March), written "2026-27". Each flat pays either the full year at once
  * (plan Yearly) or month by month (plan Monthly, one or more months per
- * payment). The chairman, secretary and admin record payments and see which
- * flats are pending; residents see their own flat and receipts.
+ * payment). The monthly rate depends on who lives in the flat (owner or
+ * tenant, confirmed once by the committee); the full year at once costs
+ * 12 - yearlyDiscountMonths months.
+ *
+ * Two ways a payment is entered:
+ *  - The chairman or secretary records money received (cash at the office,
+ *    cheque, UPI they have checked): status Active at once.
+ *  - A resident pays the society's UPI ID (or by bank transfer) and submits
+ *    the reference (UTR) and/or a screenshot: status Pending until the
+ *    chairman or secretary approves it (Active) or rejects it (Rejected).
+ *    Nobody approves their own payment.
+ * Residents see their own flat and download the receipt of Active payments.
  *
  * Dues tab: one row per payment. Plain columns (year, flat, months, amount,
  * status) are what the overview needs; how it was paid, the reference and
@@ -12,6 +22,14 @@
  */
 
 var DUES_PLANS = ['Monthly', 'Yearly'];
+var OCCUPANCIES = ['Owner', 'Tenant'];
+var DUES_REVIEW_DECISIONS = ['Approve', 'Reject'];
+/** How a resident may say they paid online; cash is paid at the office and recorded by the committee. */
+var RESIDENT_PAY_MODES = ['UPI', 'Bank transfer'];
+/** A UPI ID (virtual payment address): name@handle. */
+var UPI_ID_PATTERN = /^[A-Za-z0-9._-]{2,64}@[A-Za-z][A-Za-z0-9]{1,31}$/;
+/** Roles that review and record payments (no admin: the society asked for these two only). */
+var DUES_REVIEW_ROLES = ['chairman', 'secretary'];
 var FY_PATTERN = /^20[0-9]{2}-[0-9]{2}$/;
 var DUES_ID_PATTERN = /^MD-[0-9]{5,}$/;
 var MONTH_KEY_PATTERN_ = /^20[0-9]{2}-(0[1-9]|1[0-2])$/;
@@ -91,14 +109,53 @@ function duesRows_(fy, flatNo) {
   return { rows: rows, tampered: tampered };
 }
 
-function paidMonthsOf_(rows) {
-  var paid = {};
+/** Months already paid (Active) or awaiting confirmation (Pending): key -> status. */
+function takenMonthsOf_(rows) {
+  var taken = {};
   rows.forEach(function (r) {
-    if (r.status === 'Active') {
-      r.months.split(',').forEach(function (k) { paid[k] = r.payment_id; });
+    if (r.status === 'Active' || r.status === 'Pending') {
+      r.months.split(',').forEach(function (k) {
+        if (taken[k] !== 'Active') {
+          taken[k] = r.status;
+        }
+      });
     }
   });
-  return paid;
+  return taken;
+}
+
+/** The months a payment is for: all 12 for Yearly, else the listed months of the year (each once). */
+function duesMonthsFor_(fy, plan, monthsText) {
+  var all = fyMonths_(fy);
+  if (plan === 'Yearly') {
+    return all.slice();
+  }
+  var months = String(monthsText || '').split(',').map(function (k) { return k.trim(); }).filter(function (k) { return !!k; });
+  if (months.length === 0) {
+    throw new ApiError(400, 'Please choose the months paid for.');
+  }
+  months.forEach(function (k, i) {
+    if (!MONTH_KEY_PATTERN_.test(k) || all.indexOf(k) < 0 || months.indexOf(k) !== i) {
+      throw new ApiError(400, 'Please choose months of ' + fy + ' (each once).');
+    }
+  });
+  return months.sort();
+}
+
+/** Refuses months that are paid or awaiting confirmation. */
+function assertMonthsFree_(rows, months, plan, fy) {
+  var taken = takenMonthsOf_(rows);
+  var paid = months.filter(function (k) { return taken[k] === 'Active'; });
+  var waiting = months.filter(function (k) { return taken[k] === 'Pending'; });
+  if (paid.length) {
+    throw new ApiError(409, plan === 'Yearly'
+      ? 'Some months of ' + fy + ' are already paid. Pay the remaining months as Monthly.'
+      : 'Already paid: ' + paid.map(formatMonth_).join(', ') + '.');
+  }
+  if (waiting.length) {
+    throw new ApiError(409, 'A payment for ' + waiting.map(formatMonth_).join(', ') +
+      ' is waiting for the chairman or secretary to confirm it. Approve or reject that first.');
+  }
 }
 
 function duesPaymentView_(r, withDetails) {
@@ -121,13 +178,50 @@ function duesPaymentView_(r, withDetails) {
     view.recordedByRole = d.recordedByRole || '';
     view.voidReason = d.voidReason || '';
     view.voidedAt = d.voidedAt || '';
+    view.occupancy = d.occupancy || '';
+    view.submittedByResident = !!d.submittedByIdx;
+    view.proofFileId = d.proofFileId || '';
+    view.reviewedByRole = d.reviewedByRole || '';
+    view.reviewedAt = d.reviewedAt || '';
+    view.rejectReason = d.rejectReason || '';
   }
   return view;
 }
 
+/** Rates: monthly and the full year at once (12 - discount months), for owners and tenants. */
 function duesAmounts_() {
   var s = getSettings_();
-  return { monthly: s.maintenanceMonthly, yearly: s.maintenanceYearly };
+  var yearMonths = 12 - s.yearlyDiscountMonths;
+  return {
+    owner: { monthly: s.ownerMonthly, yearly: s.ownerMonthly * yearMonths },
+    tenant: { monthly: s.tenantMonthly, yearly: s.tenantMonthly * yearMonths },
+    discountMonths: s.yearlyDiscountMonths
+  };
+}
+
+/** What a payment costs: Yearly = the year's price, Monthly = months x the monthly rate. */
+function duesAmountFor_(occupancy, plan, monthCount) {
+  var a = duesAmounts_();
+  var rate = occupancy === 'Tenant' ? a.tenant : a.owner;
+  return plan === 'Yearly' ? rate.yearly : rate.monthly * monthCount;
+}
+
+/**
+ * Who lives in a flat, as confirmed by the committee: 'Tenant' when a
+ * confirmed tenant is linked to it, else 'Owner' when a confirmed owner is,
+ * else '' (not known yet).
+ */
+function flatOccupancy_(flatNo) {
+  var found = '';
+  listUsers_().forEach(function (u) {
+    if (u.tampered || u.status !== 'approved' || u.profile.flatNo !== flatNo || !u.profile.occupancyVerified) {
+      return;
+    }
+    if (u.profile.occupancy === 'Tenant' || (u.profile.occupancy === 'Owner' && !found)) {
+      found = u.profile.occupancy;
+    }
+  });
+  return found;
 }
 
 /* ------------------------------------------------------------------ */
@@ -198,22 +292,7 @@ function duesYear_(fy) {
  */
 function recordDues_(data, ctx) {
   var fy = data.fy;
-  var all = fyMonths_(fy);
-  var months;
-  if (data.plan === 'Yearly') {
-    months = all.slice();
-  } else {
-    months = String(data.months || '').split(',').map(function (k) { return k.trim(); }).filter(function (k) { return !!k; });
-    if (months.length === 0) {
-      throw new ApiError(400, 'Please choose the months paid for.');
-    }
-    months.forEach(function (k, i) {
-      if (!MONTH_KEY_PATTERN_.test(k) || all.indexOf(k) < 0 || months.indexOf(k) !== i) {
-        throw new ApiError(400, 'Please choose months of ' + fy + ' (each once).');
-      }
-    });
-    months.sort();
-  }
+  var months = duesMonthsFor_(fy, data.plan, data.months);
   var receivedOn = data.receivedOn || todayIst_();
   if (receivedOn > todayIst_()) {
     throw new ApiError(400, 'The payment date cannot be in the future.');
@@ -223,13 +302,7 @@ function recordDues_(data, ctx) {
   if (existing.tampered) {
     throw new ApiError(409, "This flat's payment records failed an integrity check. Please ask the admin.");
   }
-  var paid = paidMonthsOf_(existing.rows);
-  var clash = months.filter(function (k) { return paid[k]; });
-  if (clash.length) {
-    throw new ApiError(409, data.plan === 'Yearly'
-      ? 'Some months of ' + fy + ' are already paid. Record the remaining months as Monthly.'
-      : 'Already paid: ' + clash.map(formatMonth_).join(', ') + '.');
-  }
+  assertMonthsFree_(existing.rows, months, data.plan, fy);
 
   var row = {
     payment_id: nextDuesNo_(),
@@ -245,6 +318,7 @@ function recordDues_(data, ctx) {
       mode: data.mode,
       reference: data.reference || '',
       notes: data.notes || '',
+      occupancy: data.occupancy || '',
       recordedByRole: ctx.role,
       recordedByIdx: ctx.idx
     })
@@ -299,17 +373,21 @@ function duesFlatFor_(data, ctx) {
   return data.flatNo;
 }
 
-/** One flat's year: months paid / pending and its payments. data { fy?, flatNo? (committee) }. */
+/**
+ * One flat's year: months paid / pending and its payments. data { fy?, flatNo? (committee) }.
+ * Residents see their payments that count or wait (not voided ones), without
+ * committee notes, plus what they need to pay online.
+ */
 function duesFlat_(data, ctx) {
   var flatNo = duesFlatFor_(data, ctx);
   var fy = data.fy || currentFy_();
   var months = fyMonths_(fy);
   var due = dueMonths_(fy);
   var read = duesRows_(fy, flatNo);
-  var paid = paidMonthsOf_(read.rows);
+  var taken = takenMonthsOf_(read.rows);
   var committee = ctx.role !== 'resident';
   var payments = read.rows
-    .filter(function (r) { return committee || r.status === 'Active'; })
+    .filter(function (r) { return committee || r.status !== 'Void'; })
     .map(function (r) { return duesPaymentView_(r, true); })
     .map(function (v) {
       if (!committee) {
@@ -321,21 +399,31 @@ function duesFlat_(data, ctx) {
   if (committee) {
     audit_(ctx, 'dues_view', '', 'ok', { fy: fy, flatNo: flatNo });
   }
-  return {
+  var out = {
     fy: fy,
     currentFy: currentFy_(),
     flatNo: flatNo,
     months: months,
-    paid: months.map(function (k, i) { return paid[k] ? i : -1; }).filter(function (i) { return i >= 0; }),
-    pending: due.filter(function (k) { return !paid[k]; }).map(function (k) { return months.indexOf(k); }),
+    paid: months.map(function (k, i) { return taken[k] === 'Active' ? i : -1; }).filter(function (i) { return i >= 0; }),
+    waiting: months.map(function (k, i) { return taken[k] === 'Pending' ? i : -1; }).filter(function (i) { return i >= 0; }),
+    pending: due.filter(function (k) { return taken[k] !== 'Active'; }).map(function (k) { return months.indexOf(k); }),
     dueCount: due.length,
     amounts: duesAmounts_(),
     payments: payments,
     tampered: read.tampered
   };
+  if (committee) {
+    out.occupancy = { value: flatOccupancy_(flatNo), verified: true };
+  } else {
+    var p = ctx.user.profile;
+    var s = getSettings_();
+    out.occupancy = { value: p.occupancy || '', verified: !!p.occupancyVerified };
+    out.upi = s.upiId ? { id: s.upiId, name: s.upiName || FORM_CONFIG.society.name } : null;
+  }
+  return out;
 }
 
-/** One payment (for its receipt). Residents only for their own flat. */
+/** One payment (for its receipt). Residents only for their own flat, and only once approved. */
 function duesPayment_(data, ctx) {
   var r = findRow_('Dues', 'payment_id', data.paymentId);
   if (!r || (ctx.role === 'resident' && r.flat_no !== ctx.user.profile.flatNo) || (ctx.role === 'resident' && r.status !== 'Active')) {
@@ -349,6 +437,236 @@ function duesPayment_(data, ctx) {
     delete view.notes;
   }
   return view;
+}
+
+/* ------------------------------------------------------------------ */
+/* Residents pay online; the chairman or secretary confirms            */
+/* ------------------------------------------------------------------ */
+
+/** A resident says whether they own the flat or rent it. data { occupancy }. Needs the committee's confirmation. */
+function setOccupancy_(data, ctx) {
+  var user = findUser_(ctx.idx);
+  var p = user.profile;
+  if (!p.flatNo) {
+    throw new ApiError(409, 'Your account is not linked to a flat yet. Please contact the society admin.');
+  }
+  if (p.occupancy === data.occupancy) {
+    return { occupancy: p.occupancy, verified: !!p.occupancyVerified };
+  }
+  p.occupancy = data.occupancy;
+  p.occupancyVerified = false;
+  p.occupancyRequestedAt = nowIso_();
+  saveUser_(user);
+  audit_(ctx, 'occupancy_request', '', 'ok', { flatNo: p.flatNo, occupancy: data.occupancy });
+  return { occupancy: p.occupancy, verified: false };
+}
+
+function occupancyRequestView_(u, ctx) {
+  return {
+    userId: u.idx,
+    name: u.profile.name || '',
+    flatNo: u.profile.flatNo,
+    occupancy: u.profile.occupancy,
+    requestedAt: u.profile.occupancyRequestedAt || '',
+    mine: u.idx === ctx.idx
+  };
+}
+
+/**
+ * The chairman, secretary or admin confirms (or corrects) a resident's
+ * owner/tenant choice, or rejects it. data { userId, decision, occupancy? }.
+ * Nobody confirms their own.
+ */
+function confirmOccupancy_(data, ctx) {
+  var user = findUser_(data.userId);
+  if (!user || user.status !== 'approved' || !user.profile.flatNo || !user.profile.occupancy) {
+    throw new ApiError(404, 'Request not found.');
+  }
+  if (user.idx === ctx.idx) {
+    throw new ApiError(403, 'Another committee member must confirm your own details.');
+  }
+  var p = user.profile;
+  var before = p.occupancy;
+  if (data.decision === 'Approve') {
+    p.occupancy = data.occupancy || p.occupancy;
+    p.occupancyVerified = true;
+    p.occupancyVerifiedAt = nowIso_();
+    p.occupancyVerifiedByRole = ctx.role;
+  } else {
+    p.occupancy = '';
+    p.occupancyVerified = false;
+  }
+  var view = occupancyRequestView_({ idx: user.idx, profile: { name: p.name, flatNo: p.flatNo, occupancy: before, occupancyRequestedAt: p.occupancyRequestedAt } }, ctx);
+  saveUser_(user);
+  audit_(ctx, 'occupancy_confirm', '', 'ok', { flatNo: p.flatNo, decision: data.decision, requested: before, occupancy: p.occupancy });
+  view.decision = data.decision;
+  view.occupancy = p.occupancy || before;
+  return view;
+}
+
+/** Stages a payment screenshot (photo or PDF) for submitDues. data { mimeType, fileName?, dataBase64 }. */
+function uploadDuesProof_(data, ctx) {
+  return stageUpload_(data, ctx, MIME_BY_KIND_.image.concat(MIME_BY_KIND_.pdf), 'dues', 'proof');
+}
+
+/**
+ * A resident reports a payment made to the society online. data { fy, plan,
+ * months?, mode, reference?, paidOn?, proofFileId? }. The amount comes from
+ * the confirmed owner/tenant rate, never from the app. Status Pending until
+ * the chairman or secretary reviews it.
+ */
+function submitDues_(data, ctx) {
+  var p = ctx.user.profile;
+  if (!p.flatNo) {
+    throw new ApiError(409, 'Your account is not linked to a flat yet. Please contact the society admin.');
+  }
+  if (!p.occupancy || !p.occupancyVerified) {
+    throw new ApiError(409, 'The committee has not confirmed yet whether you are the owner or a tenant. Until then, please pay at the society office.');
+  }
+  var fy = data.fy;
+  var start = checkFy_(fy);
+  var current = Number(currentFy_().slice(0, 4));
+  if (start < current - 3 || start > current + 1) {
+    throw new ApiError(400, 'Please choose a year from ' + (current - 3) + ' to ' + (current + 1) + '.');
+  }
+  var months = duesMonthsFor_(fy, data.plan, data.months);
+  if (!data.reference && !data.proofFileId) {
+    throw new ApiError(400, 'Please enter the UPI reference (UTR) or add a screenshot of the payment.');
+  }
+  var paidOn = data.paidOn || todayIst_();
+  if (paidOn > todayIst_()) {
+    throw new ApiError(400, 'The payment date cannot be in the future.');
+  }
+  var amount = duesAmountFor_(p.occupancy, data.plan, months.length);
+  if (!(amount > 0)) {
+    throw new ApiError(409, 'The maintenance amount is not set yet. Please pay at the society office.');
+  }
+  var proof = null;
+  if (data.proofFileId) {
+    proof = findFile_(data.proofFileId);
+    if (!proof || proof.deleted || proof.row.app_no || proof.row.uploaded_by_idx !== ctx.idx || proof.meta.type !== 'dues') {
+      throw new ApiError(400, 'The screenshot was not found. Please add it again.');
+    }
+  }
+  var existing = duesRows_(fy, p.flatNo);
+  if (existing.tampered) {
+    throw new ApiError(409, "Your flat's payment records failed an integrity check. Please contact the society office.");
+  }
+  assertMonthsFree_(existing.rows, months, data.plan, fy);
+
+  var row = {
+    payment_id: nextDuesNo_(),
+    fy: fy,
+    flat_no: p.flatNo,
+    plan: data.plan,
+    months: months.join(','),
+    amount: String(amount),
+    status: 'Pending',
+    received_on: paidOn,
+    created_at: nowIso_(),
+    enc_details: encryptJson({
+      mode: data.mode,
+      reference: data.reference || '',
+      notes: '',
+      occupancy: p.occupancy,
+      submittedByIdx: ctx.idx,
+      proofFileId: proof ? proof.id : ''
+    })
+  };
+  var saved = writeRow_('Dues', row);
+  if (proof) {
+    attachFiles_([proof], row.payment_id);
+  }
+  audit_(ctx, 'dues_submit', '', 'ok', { paymentId: row.payment_id, fy: fy, flatNo: p.flatNo, plan: data.plan, months: months.length, amount: amount, proof: !!proof });
+  var view = duesPaymentView_(saved, true);
+  delete view.notes;
+  mailCommitteeDuesSubmitted_(view);
+  return view;
+}
+
+/**
+ * The chairman or secretary approves a resident's payment (it then counts
+ * and the receipt is ready) or rejects it with a reason.
+ * data { paymentId, decision, reason? }.
+ */
+function reviewDues_(data, ctx) {
+  var r = findRow_('Dues', 'payment_id', data.paymentId);
+  if (!r) {
+    throw new ApiError(404, 'Payment not found.');
+  }
+  if (!verifyRowMac_('Dues', r)) {
+    throw new ApiError(409, 'This payment record failed an integrity check. Please ask the admin.');
+  }
+  if (r.status !== 'Pending') {
+    throw new ApiError(409, 'This payment was already reviewed.');
+  }
+  var d = decryptJson(r.enc_details);
+  if (d.submittedByIdx === ctx.idx) {
+    throw new ApiError(403, 'Another committee member must confirm your own payment.');
+  }
+  if (data.decision === 'Approve') {
+    var others = duesRows_(r.fy, r.flat_no).rows.filter(function (o) { return o.payment_id !== r.payment_id; });
+    var taken = takenMonthsOf_(others);
+    var clash = r.months.split(',').filter(function (k) { return taken[k] === 'Active'; });
+    if (clash.length) {
+      throw new ApiError(409, 'Already paid: ' + clash.map(formatMonth_).join(', ') + '. Reject this payment instead.');
+    }
+    r.status = 'Active';
+    d.recordedByRole = ctx.role;
+  } else {
+    if (!data.reason) {
+      throw new ApiError(400, 'Please give the reason, so the resident knows what to do.');
+    }
+    r.status = 'Rejected';
+    d.rejectReason = data.reason;
+  }
+  d.reviewedByRole = ctx.role;
+  d.reviewedByIdx = ctx.idx;
+  d.reviewedAt = nowIso_();
+  r.enc_details = encryptJson(d);
+  r.key_version = '';
+  var saved = writeRow_('Dues', r);
+  audit_(ctx, 'dues_review', '', 'ok', { paymentId: r.payment_id, decision: data.decision, flatNo: r.flat_no, amount: Number(r.amount) });
+  var view = duesPaymentView_(saved, true);
+  if (r.status === 'Active') {
+    mailDuesReceipt_(view);
+  } else {
+    mailDuesRejected_(view);
+  }
+  return view;
+}
+
+/**
+ * What the committee has to confirm: residents' payments (oldest first) and
+ * owner/tenant choices. canReview tells the app whether this user may act on
+ * payments (chairman and secretary only).
+ */
+function duesInbox_(data, ctx) {
+  var payments = [];
+  var tampered = 0;
+  readTable_('Dues').forEach(function (r) {
+    if (r.status !== 'Pending') {
+      return;
+    }
+    if (!verifyRowMac_('Dues', r)) {
+      tampered++;
+      return;
+    }
+    var v = duesPaymentView_(r, true);
+    v.mine = decryptJson(r.enc_details).submittedByIdx === ctx.idx;
+    payments.push(v);
+  });
+  payments.sort(function (a, b) { return a.createdAt.localeCompare(b.createdAt); });
+  var occupancy = listUsers_().filter(function (u) {
+    return !u.tampered && u.status === 'approved' && u.profile.flatNo && u.profile.occupancy && !u.profile.occupancyVerified;
+  }).map(function (u) { return occupancyRequestView_(u, ctx); });
+  occupancy.sort(function (a, b) { return a.requestedAt.localeCompare(b.requestedAt); });
+  return {
+    payments: payments,
+    occupancy: occupancy,
+    canReview: DUES_REVIEW_ROLES.indexOf(ctx.role) >= 0,
+    tampered: tampered
+  };
 }
 
 /** "2026-04" -> "Apr 2026". */

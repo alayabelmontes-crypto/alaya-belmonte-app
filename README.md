@@ -34,7 +34,8 @@ docs/       SETUP.md, SECURITY.md, PRIVACY.md, ADMIN-GUIDE.md
 | 7 | Excel export of applications (filtered list) and maintenance; admin full backup as a ZIP (Excel, JSON and documents) | Done |
 | 8 | Admin screens: settings in the app, audit log viewer, system status and integrity scan | Done |
 | 9 | Migration from the old Google Form: column mapping in the app, dry run, resumable encrypted import with uploads, report, archive | Done |
-| 10 | PWA, offline queue, Android APK, security headers, deployment, docs | Next |
+| 9b | Owner/tenant rates with the full-year discount, residents pay by UPI (QR / UPI app) and report it, approval by the chairman or secretary, office payments, receipts; chairman/secretary choose committee or resident mode; app icons | Done |
+| 10 | PWA (offline, install), Android APK, security headers, deployment, docs | Next |
 
 ## Quick start for developers
 

@@ -63,3 +63,16 @@ export function roleGuard(roles: readonly Role[]): CanActivateFn {
     return router.parseUrl(session.user() ? '/home' : '/login');
   };
 }
+
+/** Restricts a route by the user's REAL role (e.g. the chairman's mode chooser, also reachable in resident mode). */
+export function realRoleGuard(roles: readonly Role[]): CanActivateFn {
+  return () => {
+    const session = inject(SessionStore);
+    const router = inject(Router);
+    const role = session.realRole();
+    if (role && session.isApproved() && roles.includes(role)) {
+      return true;
+    }
+    return router.parseUrl(session.user() ? '/home' : '/login');
+  };
+}

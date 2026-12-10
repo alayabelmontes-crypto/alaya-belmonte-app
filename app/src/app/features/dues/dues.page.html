@@ -9,6 +9,7 @@
     <ion-refresher-content></ion-refresher-content>
   </ion-refresher>
   <main class="page-narrow ion-padding">
+    <app-dues-inbox (changed)="load()"></app-dues-inbox>
     @if (error() && !data()) {
       <div class="center">
         <p class="error" role="alert">{{ error() }}</p>
@@ -48,8 +49,10 @@
       @if (d.tampered) {
         <p class="error" role="alert">{{ 'dues.tampered' | t: { n: d.tampered } }}</p>
       }
-      @if (!d.amounts.monthly && !d.amounts.yearly) {
+      @if (!d.amounts.owner.monthly && !d.amounts.tenant.monthly) {
         <p class="note surface">{{ 'dues.noRates' | t }}</p>
+      } @else {
+        <p class="hint">{{ 'dues.ratesBoth' | t: { owner: (d.amounts.owner.monthly | rupees), tenant: (d.amounts.tenant.monthly | rupees), ownerYear: (d.amounts.owner.yearly | rupees), tenantYear: (d.amounts.tenant.yearly | rupees) } }}</p>
       }
 
       <div class="stats">
@@ -139,12 +142,14 @@
     }
   </main>
 
-  <ion-fab slot="fixed" vertical="bottom" horizontal="end">
-    <ion-fab-button (click)="recording.set(true)" [attr.aria-label]="'dues.record' | t" data-test="dues-record">
-      <ion-icon name="add-outline" aria-hidden="true"></ion-icon>
-    </ion-fab-button>
-  </ion-fab>
-  @if (fy()) {
+  @if (canRecord()) {
+    <ion-fab slot="fixed" vertical="bottom" horizontal="end">
+      <ion-fab-button (click)="recording.set(true)" [attr.aria-label]="'dues.record' | t" data-test="dues-record">
+        <ion-icon name="add-outline" aria-hidden="true"></ion-icon>
+      </ion-fab-button>
+    </ion-fab>
+  }
+  @if (fy() && canRecord()) {
     <app-record-dues [isOpen]="recording()" [fy]="fy()" (closed)="recording.set(false)" (saved)="onSaved($event)"></app-record-dues>
   }
 </ion-content>

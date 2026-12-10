@@ -1,4 +1,19 @@
-import { buildDuesReceipt, DuesPayment, flatState, fyMonths, fyOf, fyOptions, monthLabel, monthsSummary } from './dues.model';
+import {
+  buildDuesReceipt,
+  DuesAmounts,
+  DuesPayment,
+  duesAmount,
+  flatState,
+  fyMonths,
+  fyOf,
+  fyOptions,
+  monthLabel,
+  monthsSummary,
+  rateFor,
+  referenceProblem,
+  upiLink,
+  upiNote,
+} from './dues.model';
 
 const t = (key: string, params?: Record<string, string | number>) =>
   params ? `${key}(${Object.entries(params).map(([k, v]) => `${k}=${v}`).join(',')})` : key;
@@ -35,7 +50,8 @@ describe('dues model', () => {
     const p: DuesPayment = {
       paymentId: 'MD-00003', fy: '2026-27', flatNo: 'B-1203', plan: 'Monthly', months: ['2026-04', '2026-05'],
       amount: 3000, status: 'Active', receivedOn: '2026-05-02', createdAt: '', mode: 'UPI', reference: '77',
-      recordedByRole: 'secretary', voidReason: '', voidedAt: '',
+      recordedByRole: 'secretary', voidReason: '', voidedAt: '', occupancy: '', submittedByResident: false,
+      proofFileId: '', reviewedByRole: '', reviewedAt: '', rejectReason: '',
     };
     const r = buildDuesReceipt(p, t, 'Alaya Belmonte');
     expect(r.appNo).toBe('MD-00003');
@@ -46,5 +62,37 @@ describe('dues model', () => {
     const v = buildDuesReceipt({ ...p, status: 'Void', voidReason: 'Wrong flat' }, t, 'x');
     expect(v.void).toBeTrue();
     expect(v.remarks).toBe('dues.voidNote(reason=Wrong flat)');
+    const tenant = buildDuesReceipt({ ...p, occupancy: 'Tenant' }, t, 'x');
+    expect(tenant.details.map((d) => d.value)).toEqual(['B-1203', 'dues.occ.Tenant', '2026-27', 'dues.planName.Monthly', 'Apr–May 2026']);
+  });
+
+  const amounts: DuesAmounts = { owner: { monthly: 3000, yearly: 33000 }, tenant: { monthly: 3500, yearly: 38500 }, discountMonths: 1 };
+
+  it('prices owners and tenants, with the full year at 11 months', () => {
+    expect(rateFor(amounts, 'Tenant').monthly).toBe(3500);
+    expect(rateFor(amounts, '').monthly).toBe(3000);
+    expect(duesAmount(amounts, 'Owner', 'Monthly', 2)).toBe(6000);
+    expect(duesAmount(amounts, 'Tenant', 'Monthly', 3)).toBe(10500);
+    expect(duesAmount(amounts, 'Owner', 'Yearly', 0)).toBe(33000);
+    expect(duesAmount(amounts, 'Tenant', 'Yearly', 12)).toBe(38500);
+  });
+
+  it('builds a UPI link with the exact amount and a note', () => {
+    const note = upiNote('A-101', '2026-27', ['2026-04', '2026-05'], t);
+    expect(note).toBe('Maintenance A-101 2026-27 Apr-May 2026');
+    expect(upiNote('A-101', '2026-27', fyMonths('2026-27'), (k) => (k === 'dues.fullYear' ? 'Full year ✓' : k))).toBe('Maintenance A-101 2026-27 Full year ');
+    const link = upiLink({ id: 'alayabelmonte@okaxis', name: 'Alaya Belmonte' }, 6000, note);
+    expect(link.startsWith('upi://pay?pa=alayabelmonte%40okaxis&pn=Alaya%20Belmonte&am=6000.00&cu=INR&tn=')).toBeTrue();
+    expect(decodeURIComponent(link.split('tn=')[1])).toBe(note);
+  });
+
+  it('checks payment references', () => {
+    expect(referenceProblem('', 'UPI')).toBeNull();
+    expect(referenceProblem('412345678901', 'UPI')).toBeNull();
+    expect(referenceProblem('4123 4567 8901', 'UPI')).toBeNull();
+    expect(referenceProblem('T24120912345', 'UPI')).toBe('utr');
+    expect(referenceProblem('NEFT-998877', 'Bank transfer')).toBeNull();
+    expect(referenceProblem('<script>', 'Bank transfer')).toBe('format');
+    expect(referenceProblem('123', 'Bank transfer')).toBe('format');
   });
 });

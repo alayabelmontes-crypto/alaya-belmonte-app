@@ -21,7 +21,7 @@ import {
 import { ApiRequestError } from '../../core/api/api.service';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { TranslatePipe } from '../../core/i18n/translate.pipe';
-import { APP_URL_PATTERN, ApprovalRule, NUMBER_LIMITS, SettingsResponse, SettingsValues, changedSettings, istText } from './admin.model';
+import { APP_URL_PATTERN, UPI_ID_PATTERN, ApprovalRule, NUMBER_LIMITS, SettingsResponse, SettingsValues, changedSettings, istText } from './admin.model';
 import { AdminService } from './admin.service';
 
 const intRule = (key: keyof typeof NUMBER_LIMITS) => {
@@ -80,6 +80,31 @@ const intRule = (key: keyof typeof NUMBER_LIMITS) => {
                 @if (showError(f.key)) {
                   <p class="error" role="alert">{{ 'settings.rangeError' | t: range(f.key) }}</p>
                 }
+              }
+              <ion-input type="number" inputmode="numeric" formControlName="yearlyDiscountMonths" data-field="set-yearlyDiscountMonths"
+                [label]="'settings.discount' | t" labelPlacement="stacked" fill="outline" [helperText]="'settings.discountHelp' | t">
+              </ion-input>
+              @if (showError('yearlyDiscountMonths')) {
+                <p class="error" role="alert">{{ 'settings.rangeError' | t: range('yearlyDiscountMonths') }}</p>
+              }
+              <p class="hint" data-test="settings-year-prices">{{ 'settings.yearPrices' | t: yearPrices() }}</p>
+            </section>
+
+            <section class="surface card">
+              <h2><ion-icon name="card-outline" aria-hidden="true"></ion-icon>{{ 'settings.upi' | t }}</h2>
+              <p class="hint">{{ 'settings.upiIntro' | t }}</p>
+              <ion-input formControlName="upiId" data-field="set-upiId" autocapitalize="off" autocomplete="off"
+                [label]="'settings.upiId' | t" labelPlacement="stacked" fill="outline" placeholder="society@okaxis"
+                [helperText]="'settings.upiIdHelp' | t">
+              </ion-input>
+              @if (showError('upiId')) {
+                <p class="error" role="alert">{{ 'settings.upiIdError' | t }}</p>
+              }
+              <ion-input formControlName="upiName" data-field="set-upiName" maxlength="60"
+                [label]="'settings.upiName' | t" labelPlacement="stacked" fill="outline" [helperText]="'settings.upiNameHelp' | t">
+              </ion-input>
+              @if (showError('upiName')) {
+                <p class="error" role="alert">{{ 'settings.upiNameError' | t }}</p>
               }
             </section>
 
@@ -153,18 +178,21 @@ export class AdminSettingsPage implements OnInit {
   private readonly toasts = inject(ToastController);
   private readonly fb = inject(FormBuilder);
 
-  readonly moneyFields: { key: 'liftDeposit' | 'maintenanceMonthly' | 'maintenanceYearly'; label: string; help: string }[] = [
+  readonly moneyFields: { key: 'liftDeposit' | 'ownerMonthly' | 'tenantMonthly'; label: string; help: string }[] = [
     { key: 'liftDeposit', label: 'settings.liftDeposit', help: 'settings.liftDepositHelp' },
-    { key: 'maintenanceMonthly', label: 'settings.monthly', help: 'settings.monthlyHelp' },
-    { key: 'maintenanceYearly', label: 'settings.yearly', help: 'settings.yearlyHelp' },
+    { key: 'ownerMonthly', label: 'settings.ownerMonthly', help: 'settings.ownerMonthlyHelp' },
+    { key: 'tenantMonthly', label: 'settings.tenantMonthly', help: 'settings.tenantMonthlyHelp' },
   ];
 
   readonly form = this.fb.nonNullable.group({
     approvalRule: ['ANY' as ApprovalRule, Validators.required],
     autoApproveResidents: [true],
     liftDeposit: [0, intRule('liftDeposit')],
-    maintenanceMonthly: [0, intRule('maintenanceMonthly')],
-    maintenanceYearly: [0, intRule('maintenanceYearly')],
+    ownerMonthly: [3000, intRule('ownerMonthly')],
+    tenantMonthly: [3500, intRule('tenantMonthly')],
+    yearlyDiscountMonths: [1, intRule('yearlyDiscountMonths')],
+    upiId: ['', [Validators.maxLength(100), Validators.pattern(UPI_ID_PATTERN)]],
+    upiName: ['', [Validators.maxLength(60), Validators.pattern(/^[^<>]*$/)]],
     photoRetentionDays: [365, intRule('photoRetentionDays')],
     maxUploadMb: [2, intRule('maxUploadMb')],
     detailedEmails: [true],
@@ -179,10 +207,23 @@ export class AdminSettingsPage implements OnInit {
   readonly defaultAppUrl = signal('');
   readonly lastChange = signal('');
   readonly dirty = signal(false);
+  /** Full-year prices shown under the rates, from the values being edited. */
+  readonly yearPrices = signal<Record<string, string | number>>({ owner: '', tenant: '', months: 11 });
   private saved: SettingsValues | null = null;
 
   constructor() {
-    this.form.valueChanges.subscribe(() => this.dirty.set(this.changes() !== null));
+    this.form.valueChanges.subscribe(() => {
+      this.dirty.set(this.changes() !== null);
+      this.updateYearPrices();
+    });
+    this.updateYearPrices();
+  }
+
+  private updateYearPrices(): void {
+    const v = this.form.getRawValue();
+    const months = 12 - Math.min(11, Math.max(0, Math.round(Number(v.yearlyDiscountMonths)) || 0));
+    const rs = (n: number) => '₹' + (Math.max(0, Math.round(Number(n)) || 0) * months).toLocaleString('en-IN');
+    this.yearPrices.set({ owner: rs(v.ownerMonthly), tenant: rs(v.tenantMonthly), months });
   }
 
   ngOnInit(): void {

@@ -97,9 +97,13 @@ test('dues: residents see only their own flat; receipt email to the flat', () =>
 
 test('dues: amounts from settings; a hand-edited row is detected; tab created when missing', () => {
   const { env, secretary, fy, months } = world();
-  sheetRows(env, 'Settings').find((r) => r[0] === 'maintenanceMonthly')[1] = '1500';
-  sheetRows(env, 'Settings').find((r) => r[0] === 'maintenanceYearly')[1] = '17000';
-  assert.deepEqual(call(env, 'duesOverview', {}, secretary).data.amounts, { monthly: 1500, yearly: 17000 });
+  assert.deepEqual(call(env, 'duesOverview', {}, secretary).data.amounts, {
+    owner: { monthly: 3000, yearly: 33000 }, tenant: { monthly: 3500, yearly: 38500 }, discountMonths: 1
+  }, 'defaults: 11 months for the full year');
+  sheetRows(env, 'Settings').find((r) => r[0] === 'ownerMonthly')[1] = '1500';
+  sheetRows(env, 'Settings').find((r) => r[0] === 'yearlyDiscountMonths')[1] = '2';
+  env.ctx.clearSettingsCache_();
+  assert.deepEqual(call(env, 'duesOverview', {}, secretary).data.amounts.owner, { monthly: 1500, yearly: 15000 });
   call(env, 'recordDues', { fy, flatNo: 'A-101', plan: 'Monthly', months: months[0], amount: 1500, mode: 'Cash' }, secretary);
   sheetRows(env, 'Dues')[1][5] = '15'; // amount edited in the Sheet
   const o = call(env, 'duesOverview', {}, secretary).data;

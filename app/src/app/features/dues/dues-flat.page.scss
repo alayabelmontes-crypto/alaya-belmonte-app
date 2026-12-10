@@ -3,6 +3,7 @@
 .muted { color: var(--ion-color-medium-shade); }
 .top { display: flex; align-items: center; gap: 12px; ion-select { max-width: 240px; } }
 .small { width: 20px; height: 20px; }
+p.small { width: auto; height: auto; font-size: 0.88rem; margin: 6px 0 0; }
 h2 { font-size: 1.05rem; margin: 22px 0 10px; }
 .summary {
   display: flex;
@@ -33,6 +34,7 @@ h2 { font-size: 1.05rem; margin: 22px 0 10px; }
   .tag { font-size: 0.7rem; font-weight: 600; margin-top: 4px; }
   &.paid { background: rgba(var(--ion-color-success-rgb), 0.14); color: var(--ion-color-success-shade); }
   &.due { background: rgba(var(--ion-color-danger-rgb), 0.12); color: var(--ion-color-danger-shade); }
+  &.waiting { background: rgba(var(--ion-color-warning-rgb), 0.18); color: var(--ion-color-warning-shade); }
   &.later { background: var(--ion-color-step-100, #f2f4f7); color: var(--ion-color-medium-shade); }
 }
 .payments { display: flex; flex-direction: column; gap: 10px; }
@@ -41,6 +43,7 @@ h2 { font-size: 1.05rem; margin: 22px 0 10px; }
   flex-direction: column;
   padding: 0;
   overflow: hidden;
+  &.waiting { padding: 12px 14px 4px; gap: 3px; border-left: 4px solid var(--ion-color-warning); }
   &.void { padding: 12px 14px; border: 0; font: inherit; color: inherit; text-align: left; width: 100%; margin-bottom: 8px; opacity: 0.75; cursor: pointer; }
 }
 .open {
@@ -61,3 +64,15 @@ h2 { font-size: 1.05rem; margin: 22px 0 10px; }
 .line3 { font-size: 0.8rem; color: var(--ion-color-medium-shade); }
 .notes { white-space: pre-line; font-style: italic; }
 .actions { display: flex; justify-content: flex-end; padding: 0 6px 4px; }
+.tag-waiting { font-size: 0.78rem; font-weight: 700; color: var(--ion-color-warning-shade); }
+.occupancy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 14px;
+  margin: 0 0 14px;
+  p { margin: 0; font-size: 0.88rem; }
+  span { display: flex; align-items: center; gap: 6px; ion-icon { color: var(--ion-color-success); font-size: 1.2rem; } }
+}
+.occ-buttons { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 6px; }

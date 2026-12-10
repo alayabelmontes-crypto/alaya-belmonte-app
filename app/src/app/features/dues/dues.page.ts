@@ -1,4 +1,4 @@
-import { Component, computed, inject, input, signal } from '@angular/core';
+import { Component, computed, inject, input, signal, viewChild } from '@angular/core';
 import { Router } from '@angular/router';
 import {
   IonButton,
@@ -31,6 +31,9 @@ import { RupeesPipe } from '../../shared/rupees.pipe';
 import { DuesOverview, DuesPayment, FlatDues, flatState, fyOptions, monthLabel } from './dues.model';
 import { DuesService } from './dues.service';
 import { RecordDuesComponent } from './record-dues.component';
+import { DuesInboxComponent } from './dues-inbox.component';
+import { SessionStore } from '../../core/session/session.store';
+import { DUES_RECORD_ROLES } from './dues.model';
 import { ExportService } from '../exports/export.service';
 
 type Show = 'pending' | 'paid' | 'all';
@@ -63,6 +66,7 @@ type Show = 'pending' | 'paid' | 'all';
     RupeesPipe,
     TranslatePipe,
     RecordDuesComponent,
+    DuesInboxComponent,
   ],
   templateUrl: './dues.page.html',
   styleUrl: './dues.page.scss',
@@ -73,7 +77,11 @@ export class DuesPage implements ViewWillEnter {
   private readonly router = inject(Router);
   private readonly toasts = inject(ToastController);
   private readonly exports = inject(ExportService);
+  private readonly session = inject(SessionStore);
   readonly exporting = signal(false);
+  private readonly inbox = viewChild(DuesInboxComponent);
+  /** Only the chairman and secretary record payments; the admin sees the figures. */
+  readonly canRecord = computed(() => DUES_RECORD_ROLES.includes(this.session.role() ?? 'resident'));
 
   /** Optional query parameter ?fy=2026-27. */
   readonly fyParam = input<string>('', { alias: 'fy' });
@@ -107,7 +115,7 @@ export class DuesPage implements ViewWillEnter {
   /** Expected amount still due (pending months x monthly rate), when a rate is set. */
   readonly outstanding = computed(() => {
     const d = this.data();
-    return d && d.amounts.monthly ? this.counts().pendingMonths * d.amounts.monthly : null;
+    return d && d.amounts.owner.monthly ? this.counts().pendingMonths * d.amounts.owner.monthly : null;
   });
 
   readonly visible = computed(() => {
@@ -132,6 +140,7 @@ export class DuesPage implements ViewWillEnter {
 
   ionViewWillEnter(): void {
     if (!this.fy() && /^\d{4}-\d{2}$/.test(this.fyParam())) this.fy.set(this.fyParam());
+    void this.inbox()?.load();
     void this.load();
   }
 
@@ -150,7 +159,7 @@ export class DuesPage implements ViewWillEnter {
   }
 
   async refresh(event: RefresherCustomEvent): Promise<void> {
-    await this.load();
+    await Promise.all([this.load(), this.inbox()?.load(true)]);
     await event.target.complete();
   }
 

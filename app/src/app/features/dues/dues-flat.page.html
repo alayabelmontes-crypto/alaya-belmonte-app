@@ -52,24 +52,69 @@
         <p class="error" role="alert">{{ 'dues.tampered' | t: { n: d.tampered } }}</p>
       }
 
-      <section class="summary surface" [class.ok]="d.pending.length === 0" data-test="dues-summary">
-        <ion-icon [name]="d.pending.length ? 'alert-circle-outline' : 'checkmark-circle-outline'" aria-hidden="true"></ion-icon>
+      <section class="summary surface" [class.ok]="owed() === 0" data-test="dues-summary">
+        <ion-icon [name]="owed() ? 'alert-circle-outline' : 'checkmark-circle-outline'" aria-hidden="true"></ion-icon>
         <div>
-          @if (d.pending.length) {
-            <strong>{{ 'dues.pendingMonths' | t: { n: d.pending.length } }}</strong>
+          @if (owed()) {
+            <strong>{{ 'dues.pendingMonths' | t: { n: owed() } }}</strong>
             @if (pendingAmount() !== null) {
               <span>{{ 'dues.pendingAmount' | t: { amount: (pendingAmount()! | rupees) } }}</span>
             }
+          } @else if (d.waiting.length) {
+            <strong>{{ 'dues.allReported' | t }}</strong>
           } @else if (d.dueCount === 0) {
             <strong>{{ 'dues.notStarted' | t: { fy: d.fy } }}</strong>
           } @else {
             <strong>{{ 'dues.allClear' | t }}</strong>
           }
-          @if (d.amounts.monthly || d.amounts.yearly) {
-            <small>{{ 'dues.rates' | t: { monthly: (d.amounts.monthly | rupees), yearly: (d.amounts.yearly | rupees) } }}</small>
+          @if (d.waiting.length) {
+            <small>{{ 'dues.checkingMonths' | t: { n: d.waiting.length } }}</small>
+          }
+          @if (rate(); as r) {
+            @if (r.monthly) {
+              <small>{{ 'dues.rates' | t: { monthly: (r.monthly | rupees), yearly: (r.yearly | rupees) } }}</small>
+            }
           }
         </div>
       </section>
+
+      @if (!isCommittee()) {
+        <section class="occupancy surface" data-test="occupancy">
+          @if (!d.occupancy.value) {
+            <strong>{{ 'occ.question' | t }}</strong>
+            <p class="muted">{{ 'occ.why' | t: { owner: (d.amounts.owner.monthly | rupees), tenant: (d.amounts.tenant.monthly | rupees) } }}</p>
+            <div class="occ-buttons">
+              @for (o of occupancies; track o) {
+                <ion-button fill="outline" (click)="chooseOccupancy(o)" [disabled]="savingOccupancy()" [attr.data-occupancy]="o">
+                  {{ 'occ.iAm.' + o | t }}
+                </ion-button>
+              }
+            </div>
+          } @else if (!d.occupancy.verified) {
+            <strong>{{ 'occ.waiting' | t: { choice: ('dues.occ.' + d.occupancy.value | t) } }}</strong>
+            <p class="muted">{{ 'occ.waitingHelp' | t }}</p>
+            <ion-button fill="clear" size="small" (click)="changeOccupancy()">{{ 'occ.change' | t }}</ion-button>
+          } @else {
+            <span>
+              <ion-icon name="checkmark-circle-outline" aria-hidden="true"></ion-icon>
+              {{ 'occ.confirmed' | t: { choice: ('dues.occ.' + d.occupancy.value | t) } }}
+            </span>
+            <ion-button fill="clear" size="small" (click)="changeOccupancy()">{{ 'occ.change' | t }}</ion-button>
+          }
+        </section>
+
+        @if (canPay()) {
+          <ion-button expand="block" (click)="paying.set(true)" data-test="dues-pay">
+            <ion-icon slot="start" name="card-outline" aria-hidden="true"></ion-icon>
+            {{ 'pay.button' | t }}
+          </ion-button>
+          @if (!d.upi) {
+            <p class="muted small">{{ 'pay.noUpiShort' | t }}</p>
+          }
+        } @else if (d.occupancy.value && !d.occupancy.verified) {
+          <p class="muted small">{{ 'pay.officeUntilConfirmed' | t }}</p>
+        }
+      }
 
       <div class="grid" role="list" [attr.aria-label]="'dues.months' | t">
         @for (m of d.months; track m; let i = $index) {
@@ -82,11 +127,36 @@
         }
       </div>
 
-      @if (isCommittee()) {
+      @if (canRecord()) {
         <ion-button expand="block" (click)="recording.set(true)" [disabled]="d.paid.length === 12" data-test="dues-record-flat">
           <ion-icon slot="start" name="add-outline" aria-hidden="true"></ion-icon>
           {{ 'dues.record' | t }}
         </ion-button>
+      }
+
+      @if (waitingList().length) {
+        <h2>{{ 'dues.waitingList' | t }}</h2>
+        <div class="payments">
+          @for (p of waitingList(); track p.paymentId) {
+            <div class="payment surface waiting" [attr.data-payment]="p.paymentId">
+              <span class="line1"><strong>{{ p.amount | rupees }}</strong><span class="tag-waiting">{{ 'dues.cell.waiting' | t }}</span></span>
+              <span class="line2">{{ summary(p) }} · {{ 'dues.planName.' + p.plan | t }}</span>
+              <span class="line3">{{ 'dues.reportedOn' | t: { date: date(p.receivedOn), mode: p.mode } }}{{ p.reference ? ' · ' + p.reference : '' }}</span>
+              @if (!isCommittee()) {
+                <span class="line3">{{ 'dues.waitingHelp' | t }}</span>
+              } @else {
+                <span class="line3">{{ 'dues.waitingCommittee' | t }}</span>
+              }
+              @if (p.proofFileId) {
+                <div class="actions">
+                  <ion-button fill="clear" size="small" (click)="viewProof(p)">
+                    <ion-icon slot="start" name="image-outline" aria-hidden="true"></ion-icon>{{ 'inbox.screenshot' | t }}
+                  </ion-button>
+                </div>
+              }
+            </div>
+          }
+        </div>
       }
 
       <h2>{{ 'dues.payments' | t }}</h2>
@@ -108,7 +178,12 @@
               <ion-button fill="clear" size="small" [routerLink]="receiptLink(p)">
                 <ion-icon slot="start" name="receipt-outline" aria-hidden="true"></ion-icon>{{ 'dues.receipt' | t }}
               </ion-button>
-              @if (isCommittee()) {
+              @if (p.proofFileId) {
+                <ion-button fill="clear" size="small" (click)="viewProof(p)">
+                  <ion-icon slot="start" name="image-outline" aria-hidden="true"></ion-icon>{{ 'inbox.screenshot' | t }}
+                </ion-button>
+              }
+              @if (canRecord()) {
                 <ion-button fill="clear" size="small" color="danger" (click)="voidPayment(p)" data-test="dues-void">
                   <ion-icon slot="start" name="trash-outline" aria-hidden="true"></ion-icon>{{ 'dues.voidAction' | t }}
                 </ion-button>
@@ -117,6 +192,17 @@
           </div>
         }
       </div>
+
+      @if (rejected().length) {
+        <h2>{{ 'dues.rejectedList' | t }}</h2>
+        @for (p of rejected(); track p.paymentId) {
+          <div class="payment surface void" [attr.data-payment]="p.paymentId">
+            <span class="line1"><s>{{ p.amount | rupees }}</s><span class="id">{{ p.paymentId }}</span></span>
+            <span class="line2">{{ summary(p) }}{{ p.reference ? ' · ' + p.reference : '' }}</span>
+            <span class="line3">{{ 'dues.rejectedNote' | t: { reason: p.rejectReason } }}</span>
+          </div>
+        }
+      }
 
       @if (isCommittee() && voided().length) {
         <h2>{{ 'dues.voidedList' | t }}</h2>
@@ -130,7 +216,10 @@
       }
     }
   </main>
-  @if (isCommittee() && fy()) {
+  @if (!isCommittee() && data(); as y) {
+    <app-pay-dues [isOpen]="paying()" [year]="y" (closed)="paying.set(false)" (saved)="onPaid($event)"></app-pay-dues>
+  }
+  @if (canRecord() && fy()) {
     <app-record-dues
       [isOpen]="recording()"
       [fy]="fy()"

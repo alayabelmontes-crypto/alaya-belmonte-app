@@ -26,7 +26,7 @@ import { I18nService } from '../../core/i18n/i18n.service';
 import { TranslatePipe } from '../../core/i18n/translate.pipe';
 import { FlatPickerComponent } from '../../shared/flat-picker.component';
 import { PAYMENT_MODES } from '../applications/application.model';
-import { DuesAmounts, DuesPayment, DuesPlan, fyMonths, monthLabel } from './dues.model';
+import { DuesAmounts, DuesPayment, DuesPlan, OCCUPANCIES, Occupancy, duesAmount, fyMonths, monthLabel } from './dues.model';
 import { DuesService } from './dues.service';
 
 function today(): string {
@@ -37,8 +37,9 @@ function today(): string {
 /**
  * Committee form to record a maintenance payment for a flat: a full year
  * (all 12 months, only when nothing is paid yet) or chosen months. Months
- * already paid are shown and cannot be chosen again. The amount is filled
- * from the society's rates and can be changed.
+ * already paid (or waiting for confirmation) cannot be chosen again. The
+ * amount is filled from the owner or tenant rate (the flat's confirmed one
+ * is picked first) and can be changed.
  */
 @Component({
   selector: 'app-record-dues',
@@ -83,13 +84,18 @@ export class RecordDuesComponent {
   readonly months = computed(() => fyMonths(this.fy()));
   readonly paid = signal<Set<number>>(new Set());
   readonly selected = signal<Set<number>>(new Set());
-  readonly amounts = signal<DuesAmounts>({ monthly: 0, yearly: 0 });
+  readonly amounts = signal<DuesAmounts>({ owner: { monthly: 0, yearly: 0 }, tenant: { monthly: 0, yearly: 0 }, discountMonths: 0 });
+  readonly occupancies = OCCUPANCIES;
+  readonly occupancy = signal<Occupancy>('Owner');
+  /** The flat's owner/tenant as confirmed by the committee ('' = not known). */
+  readonly flatOccupancy = signal<Occupancy | ''>('');
+  readonly waiting = signal<Set<number>>(new Set());
   readonly loadingFlat = signal(false);
   readonly saving = signal(false);
   readonly error = signal<string | null>(null);
   readonly submitted = signal(false);
   readonly plan = signal<DuesPlan>('Monthly');
-  readonly yearlyAllowed = computed(() => this.paid().size === 0);
+  readonly yearlyAllowed = computed(() => this.paid().size === 0 && this.waiting().size === 0);
   readonly allPaid = computed(() => this.paid().size === 12);
 
   readonly form = this.fb.nonNullable.group({
@@ -115,6 +121,9 @@ export class RecordDuesComponent {
     this.plan.set('Monthly');
     this.selected.set(new Set());
     this.paid.set(new Set());
+    this.waiting.set(new Set());
+    this.occupancy.set('Owner');
+    this.flatOccupancy.set('');
     this.error.set(null);
     this.submitted.set(false);
     if (this.flatNo()) void this.loadFlat(this.flatNo());
@@ -123,6 +132,7 @@ export class RecordDuesComponent {
   async loadFlat(flatNo: string): Promise<void> {
     this.selected.set(new Set());
     this.paid.set(new Set());
+    this.waiting.set(new Set());
     if (!flatNo) return;
     this.loadingFlat.set(true);
     this.error.set(null);
@@ -130,8 +140,11 @@ export class RecordDuesComponent {
       const y = await this.dues.flat(this.fy(), flatNo);
       if (this.form.controls.flatNo.value !== flatNo) return;
       this.paid.set(new Set(y.paid));
+      this.waiting.set(new Set(y.waiting ?? []));
       this.amounts.set(y.amounts);
-      if (y.paid.length && this.plan() === 'Yearly') this.plan.set('Monthly');
+      this.flatOccupancy.set(y.occupancy?.value ?? '');
+      this.occupancy.set(y.occupancy?.value || 'Owner');
+      if ((y.paid.length || y.waiting?.length) && this.plan() === 'Yearly') this.plan.set('Monthly');
       this.fillAmount();
     } catch (err) {
       this.error.set(err instanceof ApiRequestError ? err.message : this.i18n.t('error.generic'));
@@ -146,8 +159,15 @@ export class RecordDuesComponent {
     this.fillAmount();
   }
 
+  setOccupancy(value: unknown): void {
+    if (value === 'Owner' || value === 'Tenant') {
+      this.occupancy.set(value);
+      this.fillAmount();
+    }
+  }
+
   toggle(i: number): void {
-    if (this.paid().has(i)) return;
+    if (this.paid().has(i) || this.waiting().has(i)) return;
     const next = new Set(this.selected());
     if (next.has(i)) next.delete(i);
     else next.add(i);
@@ -156,9 +176,7 @@ export class RecordDuesComponent {
   }
 
   private fillAmount(): void {
-    const a = this.amounts();
-    const value = this.plan() === 'Yearly' ? a.yearly || a.monthly * 12 : a.monthly * this.selected().size;
-    this.form.controls.amount.setValue(value);
+    this.form.controls.amount.setValue(duesAmount(this.amounts(), this.occupancy(), this.plan(), this.selected().size));
   }
 
   label(key: string): string {
@@ -188,6 +206,7 @@ export class RecordDuesComponent {
         reference: v.reference.trim(),
         receivedOn: v.receivedOn,
         notes: v.notes.trim(),
+        occupancy: this.occupancy(),
       });
       this.saved.emit(p);
     } catch (err) {

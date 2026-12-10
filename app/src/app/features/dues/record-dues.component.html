@@ -30,6 +30,18 @@
           } @else if (allPaid()) {
             <p class="ok" role="status">{{ 'dues.allPaid' | t }}</p>
           } @else {
+            <ion-segment [value]="occupancy()" (ionChange)="setOccupancy($event.detail.value)" data-field="dues-occupancy">
+              @for (o of occupancies; track o) {
+                <ion-segment-button [value]="o"><ion-label>{{ 'dues.occ.' + o | t }}</ion-label></ion-segment-button>
+              }
+            </ion-segment>
+            <ion-note class="hint">
+              @if (flatOccupancy()) {
+                {{ 'dues.occConfirmedFlat' | t: { choice: ('dues.occ.' + flatOccupancy() | t) } }}
+              } @else {
+                {{ 'dues.occUnknownFlat' | t }}
+              }
+            </ion-note>
             <ion-segment [value]="plan()" (ionChange)="setPlan($event.detail.value)" data-field="dues-plan">
               <ion-segment-button value="Monthly"><ion-label>{{ 'dues.planName.Monthly' | t }}</ion-label></ion-segment-button>
               <ion-segment-button value="Yearly" [disabled]="!yearlyAllowed()"><ion-label>{{ 'dues.planName.Yearly' | t }}</ion-label></ion-segment-button>
@@ -41,19 +53,21 @@
             <div class="months" role="group" [attr.aria-label]="'dues.chooseMonths' | t">
               @for (m of months(); track m; let i = $index) {
                 @let isPaid = paid().has(i);
+                @let isWaiting = waiting().has(i);
                 @let isOn = plan() === 'Yearly' || selected().has(i);
                 <button
                   type="button"
                   class="month"
                   [class.paid]="isPaid"
-                  [class.on]="isOn && !isPaid"
-                  [disabled]="isPaid || plan() === 'Yearly'"
+                  [class.waiting]="isWaiting"
+                  [class.on]="isOn && !isPaid && !isWaiting"
+                  [disabled]="isPaid || isWaiting || plan() === 'Yearly'"
                   [attr.aria-pressed]="isOn"
                   [attr.data-month]="m"
                   (click)="toggle(i)"
                 >
                   <span>{{ label(m) }}</span>
-                  <small>{{ isPaid ? ('dues.paid' | t) : m.slice(0, 4) }}</small>
+                  <small>{{ isPaid ? ('dues.paid' | t) : isWaiting ? ('dues.cell.waiting' | t) : m.slice(0, 4) }}</small>
                 </button>
               }
             </div>
@@ -72,7 +86,7 @@
               min="1"
               [errorText]="'dues.amountError' | t"
             ></ion-input>
-            @if (!amounts().monthly && !amounts().yearly) {
+            @if (!amounts().owner.monthly && !amounts().tenant.monthly) {
               <ion-note class="hint">{{ 'dues.noRates' | t }}</ion-note>
             }
             <ion-select

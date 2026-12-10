@@ -16,6 +16,14 @@ export interface SessionUser {
   testRole: Role | null;
   status: UserStatus;
   profileComplete: boolean;
+  /** Owner or tenant of the flat ('' = not chosen), and whether the committee confirmed it. */
+  occupancy?: 'Owner' | 'Tenant' | '';
+  occupancyVerified?: boolean;
+  /**
+   * Chairman and secretary only: acting for the committee, or as a resident
+   * of their own flat. null for everyone else.
+   */
+  mode?: 'committee' | 'resident' | null;
   /** Society settings the app needs (lift deposit in rupees; 0 = none). */
   society?: { liftDeposit: number };
 }

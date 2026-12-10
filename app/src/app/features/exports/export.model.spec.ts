@@ -53,12 +53,17 @@ describe('export model', () => {
       tampered: 0,
       year: {
         fy: '2026-27', currentFy: '2026-27', months: ['2026-04', '2026-05', '2026-06', '2026-07', '2026-08', '2026-09', '2026-10', '2026-11', '2026-12', '2027-01', '2027-02', '2027-03'],
-        dueCount: 9, amounts: { monthly: 1500, yearly: 16500 }, collected: 3000, tampered: 0,
+        dueCount: 9, amounts: { owner: { monthly: 1500, yearly: 16500 }, tenant: { monthly: 2000, yearly: 22000 }, discountMonths: 1 }, collected: 3000, tampered: 0,
         flats: [{ flatNo: 'A-101', paid: [0, 1], yearly: false, pending: 7, total: 3000 }],
       },
       payments: [{
         paymentId: 'MD-00001', fy: '2026-27', flatNo: 'A-101', plan: 'Monthly', months: ['2026-04', '2026-05'], amount: 3000, status: 'Active',
         receivedOn: '2026-05-02', createdAt: '', mode: 'UPI', reference: 'U', notes: 'n', recordedByRole: 'secretary', voidReason: '', voidedAt: '',
+        occupancy: 'Owner', submittedByResident: false, proofFileId: '', reviewedByRole: '', reviewedAt: '', rejectReason: '',
+      }, {
+        paymentId: 'MD-00002', fy: '2026-27', flatNo: 'A-101', plan: 'Monthly', months: ['2026-06'], amount: 1500, status: 'Rejected',
+        receivedOn: '2026-06-02', createdAt: '', mode: 'UPI', reference: '412345678901', notes: '', recordedByRole: '', voidReason: '', voidedAt: '',
+        occupancy: 'Owner', submittedByResident: true, proofFileId: '', reviewedByRole: 'chairman', reviewedAt: '', rejectReason: 'Not in bank',
       }],
     };
     const [flats, payments] = duesSheets(d, t);
@@ -66,6 +71,8 @@ describe('export model', () => {
     expect(flats.rows[0][13]).toBe('');
     expect(flats.rows[0][14]).toBe(7);
     expect(payments.rows[0]).toEqual(['MD-00001', 'A-101', 'dues.planName.Monthly', 'Apr–May 2026', 3000, 'UPI', 'U', '2026-05-02', 'dues.paid', 'role.secretary', 'n', '']);
+    expect(payments.rows[1][8]).toBe('dues.rejectedList');
+    expect(payments.rows[1][11]).toBe('Not in bank');
   });
 });
 

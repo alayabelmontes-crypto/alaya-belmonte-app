@@ -2,8 +2,13 @@
  * Google sign-in, session tokens and the signed-in user's own actions.
  *
  * Session token = base64url(payload) "." base64url(HMAC-SHA256(SESSION_KEY, base64url(payload)))
- * payload = { u: user_idx, r: role, v: session_version, e: expiry (ms), n: nonce, t: test role (admins only) }
+ * payload = { u: user_idx, r: role, v: session_version, e: expiry (ms), n: nonce, t: acting role }
+ * t: an admin testing another role, or the chairman / secretary acting as a
+ * resident of their own flat ("resident mode"). Either only lowers access.
  */
+
+/** Roles that choose after sign-in whether to act for the committee or as a resident of their flat. */
+var MODE_ROLES_ = ['chairman', 'secretary'];
 
 var GOOGLE_ISSUERS_ = ['accounts.google.com', 'https://accounts.google.com'];
 
@@ -102,7 +107,12 @@ function authenticate_(token) {
   if (!user || user.sessionVersion !== payload.v || user.role !== payload.r) {
     throw new ApiError(401, 'Your session has ended. Please sign in again.');
   }
-  var testRole = user.role === 'admin' && payload.t && ROLES.indexOf(payload.t) >= 0 ? payload.t : null;
+  var testRole = null;
+  if (payload.t && user.role === 'admin' && ROLES.indexOf(payload.t) >= 0) {
+    testRole = payload.t;
+  } else if (payload.t === 'resident' && MODE_ROLES_.indexOf(user.role) >= 0) {
+    testRole = 'resident';
+  }
   return {
     user: user,
     idx: user.idx,
@@ -127,6 +137,9 @@ function meView_(user, testRole) {
     testRole: testRole || null,
     status: user.status,
     profileComplete: !!(p.name && p.mobile && (p.flatNo || p.requestedFlatNo)),
+    occupancy: p.occupancy || '',
+    occupancyVerified: !!p.occupancyVerified,
+    mode: MODE_ROLES_.indexOf(user.role) >= 0 ? (testRole === 'resident' ? 'resident' : 'committee') : null,
     society: { liftDeposit: getSettings_().liftDeposit }
   };
 }
@@ -220,6 +233,12 @@ function registerProfile_(data, ctx) {
   user.profile.name = data.name;
   user.profile.mobile = data.mobile;
   user.profile.requestedFlatNo = data.flatNo;
+  if (data.occupancy) {
+    // Owner or tenant: confirmed later by the chairman, secretary or admin.
+    user.profile.occupancy = data.occupancy;
+    user.profile.occupancyVerified = false;
+    user.profile.occupancyRequestedAt = nowIso_();
+  }
   var approved = autoApproveIfReady_(user);
   saveUser_(user);
   audit_(ctx, 'user_change', '', 'ok', { registered: true, autoApproved: approved });
@@ -234,6 +253,20 @@ function registerProfile_(data, ctx) {
 function switchTestRole_(data, ctx) {
   var testRole = data.role && data.role !== 'admin' ? data.role : null;
   audit_(ctx, 'role_change', '', 'ok', { testRole: testRole || 'none' });
+  var session = issueSession_(ctx.user, testRole);
+  return { token: session.token, expiresAt: session.expiresAt, user: meView_(ctx.user, testRole) };
+}
+
+/**
+ * Chairman and secretary: act for the committee, or as a resident of their
+ * own flat (to pay its maintenance or apply like any resident). data { mode }.
+ */
+function switchMode_(data, ctx) {
+  if (data.mode === 'resident' && !ctx.user.profile.flatNo) {
+    throw new ApiError(409, 'Your account is not linked to a flat. Please ask the admin to add your flat number.');
+  }
+  var testRole = data.mode === 'resident' ? 'resident' : null;
+  audit_(ctx, 'mode_change', '', 'ok', { mode: data.mode });
   var session = issueSession_(ctx.user, testRole);
   return { token: session.token, expiresAt: session.expiresAt, user: meView_(ctx.user, testRole) };
 }

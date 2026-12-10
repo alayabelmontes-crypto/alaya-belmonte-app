@@ -72,7 +72,14 @@ export class LoginPage implements AfterViewInit {
     this.error.set(null);
     try {
       const user = await this.auth.loginWithGoogle(idToken);
-      await this.router.navigateByUrl(user.status === 'approved' ? takeReturnUrl() : '/pending');
+      if (user.status !== 'approved') {
+        await this.router.navigateByUrl('/pending');
+      } else if (user.mode) {
+        // Chairman / secretary: choose how to continue (committee work or their own flat).
+        await this.router.navigate(['/choose-mode'], { queryParams: { next: takeReturnUrl() } });
+      } else {
+        await this.router.navigateByUrl(takeReturnUrl());
+      }
     } catch (err) {
       this.error.set(err instanceof ApiRequestError ? err.message : this.i18n.t('login.error'));
     } finally {
