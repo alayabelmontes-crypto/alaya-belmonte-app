@@ -191,3 +191,12 @@ dd {
     margin-top: 8px;
   }
 }
+
+.legacy-hint { font-size: 0.85rem; color: var(--ion-color-medium-shade); margin: 0 0 8px; }
+.legacy {
+  margin: 0;
+  div { padding: 6px 0; border-bottom: 1px solid #e7e7e7; }
+  div:last-child { border-bottom: 0; }
+  dt { font-size: 0.85rem; color: var(--ion-color-medium-shade); }
+  dd { margin: 2px 0 0; white-space: pre-wrap; word-break: break-word; }
+}

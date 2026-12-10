@@ -34,6 +34,11 @@ const MATRIX = {
   adminAuditLog:         [D,       D,       D,        D,         D,       A,     D,      D],
   adminSystemStatus:     [D,       D,       D,        D,         D,       A,     D,      D],
   adminIntegrityScan:    [D,       D,       D,        D,         D,       A,     D,      D],
+  migrationGet:          [D,       D,       D,        D,         D,       A,     D,      D],
+  migrationAnalyse:      [D,       D,       D,        D,         D,       A,     D,      D],
+  migrationSavePlan:     [D,       D,       D,        D,         D,       A,     D,      D],
+  migrationRun:          [D,       D,       D,        D,         D,       A,     D,      D],
+  migrationArchive:      [D,       D,       D,        D,         D,       A,     D,      D],
   getFileToken:          [A,       A,       A,        D,         D,       A,     D,      D],
   downloadFile:          [A,       A,       A,        D,         D,       A,     D,      D],
   supervisorList:        [D,       D,       D,        A,         D,       A,     D,      D],
@@ -75,6 +80,11 @@ function sampleData(action, env, ctx = {}) {
     case 'adminAuditLog': return { page: 1 };
     case 'adminSystemStatus': return {};
     case 'adminIntegrityScan': return {};
+    case 'migrationGet': return {};
+    case 'migrationAnalyse': return { source: ctx.source };
+    case 'migrationSavePlan': return { plan: ctx.plan };
+    case 'migrationRun': return { dryRun: true };
+    case 'migrationArchive': return { confirm: 'ARCHIVE' };
     case 'duesFlat': return { flatNo: 'A-101' };
     case 'duesPayment': return { paymentId: ctx.paymentId };
     case 'recordDues': return { fy: env.ctx.currentFy_(), flatNo: 'B-101', plan: 'Yearly', amount: 12000, mode: 'Cash' };
@@ -140,6 +150,25 @@ for (const action of Object.keys(MATRIX)) {
         }
       }
 
+      if (action.startsWith('migration')) {
+        const ss = env.gas.SpreadsheetApp.create('Old form');
+        const tab = ss.insertSheet('Lift Usage Applications');
+        tab.appendRow(['Timestamp', 'Email', 'Name', 'Flat No.', 'Moving', 'Shifting date', 'Time slot', 'Items being moved']);
+        tab.appendRow([new Date(), 'old@example.invalid', 'Old Person', 'A-101', 'In', '01/01/2025', '09:00-12:00', 'Boxes']);
+        extra.source = ss.getId();
+        if (action !== 'migrationAnalyse') {
+          const v = call(env, 'migrationAnalyse', { source: ss.getId() }, adminToken).data;
+          const tabs = {};
+          v.plan.tabs.forEach((t) => { tabs[t.name] = { type: t.type, cols: t.cols }; });
+          extra.plan = { tabs };
+          if (action === 'migrationRun' || action === 'migrationArchive') {
+            assert.equal(call(env, 'migrationSavePlan', { plan: extra.plan }, adminToken).ok, true);
+          }
+          if (action === 'migrationArchive') {
+            assert.equal(call(env, 'migrationRun', {}, adminToken).data.done, true);
+          }
+        }
+      }
       const res = call(env, action, sampleData(action, env, extra), token);
       const where = `${action} as ${subject}: ${JSON.stringify(res)}`;
       if (MATRIX[action][col] === A) {

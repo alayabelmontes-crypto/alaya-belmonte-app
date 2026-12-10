@@ -58,11 +58,13 @@ import {
   serverOutline,
   searchOutline,
   mailOutline,
+  cloudUploadOutline,
 } from 'ionicons/icons';
 
 /** Registers only the icons the app uses (keeps the bundle small). */
 export function registerIcons(): void {
   addIcons({
+    'cloud-upload-outline': cloudUploadOutline,
     'settings-outline': settingsOutline,
     'list-outline': listOutline,
     'pulse-outline': pulseOutline,

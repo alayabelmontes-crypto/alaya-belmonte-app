@@ -1,4 +1,4 @@
-import { DuesExport, ExportApp, applicationsSheets, duesSheets, istStamp, safeName } from './export.model';
+import { DuesExport, ExportApp, applicationsSheets, duesSheets, istStamp, legacyText, safeName } from './export.model';
 
 const t = (key: string, params?: Record<string, string | number>) =>
   params ? `${key}(${Object.entries(params).map(([k, v]) => `${k}=${v}`).join(',')})` : key;
@@ -66,5 +66,12 @@ describe('export model', () => {
     expect(flats.rows[0][13]).toBe('');
     expect(flats.rows[0][14]).toBe(7);
     expect(payments.rows[0]).toEqual(['MD-00001', 'A-101', 'dues.planName.Monthly', 'Apr–May 2026', 3000, 'UPI', 'U', '2026-05-02', 'dues.paid', 'role.secretary', 'n', '']);
+  });
+});
+
+describe('legacyText', () => {
+  it('lists old form answers one per line', () => {
+    expect(legacyText({ appNo: 'AB-00001', type: 'issue', createdAt: '', legacy: { 'Heard from': 'Notice', Floor: '3' } })).toBe('Heard from: Notice\nFloor: 3');
+    expect(legacyText({ appNo: 'AB-00002', type: 'issue', createdAt: '' })).toBe('');
   });
 });

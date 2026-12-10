@@ -169,8 +169,14 @@ export class ApplicationDetailPage implements ViewWillEnter {
 
   fileLabel(file: ApplicationFile): string {
     const a = this.app();
+    if (file.fieldKey === 'migrated') return this.i18n.t('detail.migratedFile');
     return formType(a?.type ?? '')?.files.find((f) => f.key === file.fieldKey)?.label ?? file.fieldKey;
   }
+
+  /** Old Google Form answers with no field in the app. */
+  readonly legacyRows = computed(() =>
+    Object.entries(this.app()?.legacy ?? {}).map(([label, value]) => ({ label, value: String(value) })),
+  );
 
   async openFile(file: ApplicationFile): Promise<void> {
     const modal = await this.modals.create({

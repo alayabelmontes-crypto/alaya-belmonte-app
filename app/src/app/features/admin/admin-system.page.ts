@@ -83,7 +83,7 @@ const ICONS: Record<CheckLevel, string> = { ok: 'checkmark-circle-outline', warn
               <thead><tr><th scope="col">{{ 'sys.tab' | t }}</th><th scope="col" class="num">{{ 'sys.rows' | t }}</th><th scope="col">{{ 'sys.state' | t }}</th></tr></thead>
               <tbody>
                 @for (t of s.spreadsheet.tabs; track t.name) {
-                  <tr><td>{{ t.name }}</td><td class="num">{{ t.rows }}</td><td [class.bad]="!t.ok">{{ t.ok ? ('sys.tabOk' | t) : t.problem }}</td></tr>
+                  <tr><td>{{ t.name }}</td><td class="num">{{ t.rows }}</td><td [class.bad]="!t.ok">{{ t.missing ? ('sys.tabMissing' | t) : t.ok ? ('sys.tabOk' | t) : t.problem }}</td></tr>
                 }
               </tbody>
             </table>

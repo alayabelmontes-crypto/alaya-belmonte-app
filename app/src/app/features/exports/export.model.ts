@@ -30,6 +30,8 @@ export interface ExportApp {
   steps?: { ts: string; role: string; action: string; status: string; note: string }[];
   feedbacks?: { round: number; resolved: boolean; rating: number | null; comment: string; at: string }[];
   history?: { ts: string; role: string; action: string; note: string }[];
+  /** Old Google Form answers with no field in the app (imported applications). */
+  legacy?: Record<string, string> | null;
   files?: { fileId: string; field: string; name: string; mimeType: string; sizeBytes: number; deleted: boolean }[];
   tampered?: boolean;
 }
@@ -141,6 +143,7 @@ export function applicationsSheets(apps: ExportApp[], t: Translate): Sheet[] {
     const form = formType(type);
     const keys = form?.fields.map((f) => f.key) ?? Object.keys(ok.find((a) => a.type === type)?.fields ?? {});
     const isIssue = form?.workflow === 'issue';
+    const withLegacy = ok.some((a) => a.type === type && a.legacy && Object.keys(a.legacy).length > 0);
     const columns: SheetColumn[] = [
       { header: t('xl.appNo') },
       { header: t('xl.received') },
@@ -164,6 +167,7 @@ export function applicationsSheets(apps: ExportApp[], t: Translate): Sheet[] {
             ...(type === 'liftUsage' ? [{ header: t('xl.permit') }] : []),
             { header: t('xl.remarks'), width: 40 },
           ]),
+      ...(withLegacy ? [{ header: t('detail.legacy'), width: 50 }] : []),
     ];
     const rows = ok
       .filter((a) => a.type === type)
@@ -186,11 +190,17 @@ export function applicationsSheets(apps: ExportApp[], t: Translate): Sheet[] {
                 ...(type === 'liftUsage' ? [a.permitStatus ? t('status.' + a.permitStatus) : ''] : []),
                 a.remarks,
               ]),
+          ...(withLegacy ? [legacyText(a)] : []),
         ];
       });
     sheets.push({ name: form?.label ?? type, columns, rows });
   }
   return sheets;
+}
+
+/** Old form answers as "Question: answer" lines. */
+export function legacyText(a: ExportApp): string {
+  return Object.entries(a.legacy ?? {}).map(([k, v]) => `${k}: ${v}`).join('\n');
 }
 
 /** Maintenance workbook: every flat's months, then every payment. */

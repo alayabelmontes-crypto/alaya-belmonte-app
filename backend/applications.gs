@@ -138,6 +138,8 @@ function detailView_(app, ctx) {
   view.closedAt = app.row.closed_at;
   view.daysTaken = app.row.days_taken;
   view.history = p.history || [];
+  view.legacy = p.legacy || null;
+  view.migrated = !!p.migratedFrom;
   view.files = filesForApp_(app.row.app_no).map(function (f) {
     return { id: f.id, fieldKey: f.fieldKey, name: f.name, mimeType: f.mimeType, sizeBytes: f.sizeBytes, deleted: f.deleted };
   });

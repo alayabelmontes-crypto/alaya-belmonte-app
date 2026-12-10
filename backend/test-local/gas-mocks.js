@@ -38,6 +38,19 @@ function createSheet(name) {
     getMaxRows: () => Math.max(1000, rows.length),
     setFrozenRows(n) { frozen = n; return sheet; },
     appendRow(values) { rows.push([...values]); return sheet; },
+    protect() {
+      const p = {
+        _editors: ['someone@example.invalid'], _domain: true, _description: '',
+        setDescription(d) { p._description = d; sheet._protection = p; return p; },
+        getEditors: () => [...p._editors],
+        removeEditors(list) { p._editors = p._editors.filter((e) => !list.includes(e)); return p; },
+        canDomainEdit: () => p._domain,
+        setDomainEdit(v) { p._domain = !!v; return p; },
+        setWarningOnly() { return p; },
+      };
+      sheet._protection = p;
+      return p;
+    },
     getRange(row, col, numRows = 1, numCols = 1) {
       return {
         getValues() {
@@ -98,11 +111,12 @@ function createGas() {
   let seq = 0;
 
   function newSpreadsheet(name) {
-    const id = 'ss_' + ++seq;
+    const id = 'ss_' + String(++seq).padStart(41, '0');
     const sheets = [createSheet('Sheet1')];
     const ss = {
       getId: () => id,
       getName: () => name,
+      rename(n) { name = n; return ss; },
       getSheets: () => [...sheets],
       getSheetByName: (n) => sheets.find((s) => s.getName() === n) || null,
       insertSheet(n) {
@@ -167,6 +181,17 @@ function createGas() {
           driveItems.set(fid, file);
           return file;
         };
+        driveItems.set(id, f);
+        return f;
+      },
+      /** Test-only: a plain (unencrypted) file such as an old Google Form upload. */
+      __addFile(name, mimeType, buffer, size) {
+        const id = 'src' + String(++seq).padStart(30, '0');
+        const f = createDriveItem(id, name);
+        f._trashed = false;
+        f.getSize = () => (size !== undefined ? size : buffer.length);
+        f.getBlob = () => ({ getBytes: () => toSigned(buffer), getContentType: () => mimeType, getName: () => name });
+        f.setTrashed = (t) => { f._trashed = !!t; return f; };
         driveItems.set(id, f);
         return f;
       },

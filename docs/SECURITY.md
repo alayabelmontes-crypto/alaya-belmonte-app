@@ -89,6 +89,15 @@ Only the admin can open **Settings**, **Audit log**, **System status** and the *
 - **System status:** reports whether the keys exist, the key version and when the key backup was made, never a key value or a Script Property value.
 - **Integrity scan:** verifies each row's MAC (or its encrypted check for documents) and reports only the tab, row number and application number of rows that fail. Each scan is written to the audit log.
 
+## Migration from the old Google Form
+
+- Only the admin can run it. The app reads the old sheet with the script owner's access; nothing is written to the old sheet until the admin types `ARCHIVE`.
+- Analysing returns only column headings and the values of the column that names the application type, never personal data.
+- Imported rows are encrypted exactly like new applications; uploads are re-encrypted into the private folder and checked (type, file signature, 10 MB limit).
+- The **Migration** tab in the data Sheet records each old row only as a keyed hash of its content (so a row is never imported twice), its tab and row number, the result and a reason. It never holds the row's content.
+- The old sheet and the old Form uploads are **not encrypted**. After checking the import, archive the sheet, move the copied uploads to the trash (option in the app), stop the form, and later delete the archived sheet once it is no longer needed.
+- Every analyse, plan change, dry run, import batch and the archive are written to the audit log.
+
 ## Lift permits
 
 An approved lift application gets a permit. The receipt shows a QR code with `ABP1.<application number>.<signature>`, where the signature is HMAC-SHA256 with `PERMIT_KEY` over the application number and shifting date. The guard's check (`verifyPermit`, security and admin only) reads the application itself, so a copied, edited or old permit is refused: a changed code is "not valid", a re-opened or rejected application is "cancelled", and another date is "not today". The guard sees only the flat, date, time slot, direction and items, never names or phone numbers. Every check is written to the audit log.

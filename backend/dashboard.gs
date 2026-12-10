@@ -186,3 +186,13 @@ function buildDashboard_(fy) {
     }
   };
 }
+
+/** Forgets cached dashboards (after bulk changes such as a migration). */
+function clearDashboardCache_() {
+  var cache = CacheService.getScriptCache();
+  var fy = currentFy_();
+  var start = Number(fy.slice(0, 4));
+  for (var y = start; y >= start - 15; y--) {
+    cache.remove(DASHBOARD_CACHE_PREFIX_ + y + '-' + ('0' + ((y + 1) % 100)).slice(-2));
+  }
+}

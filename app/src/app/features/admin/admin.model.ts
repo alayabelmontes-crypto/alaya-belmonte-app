@@ -111,6 +111,8 @@ export function detailLines(details: unknown, prefix = ''): string[] {
 export interface SheetTab {
   name: string;
   ok: boolean;
+  /** Not created yet (made on first use). */
+  missing?: boolean;
   rows: number;
   problem: string;
 }

@@ -241,6 +241,20 @@
         </ion-modal>
       }
 
+      @if (legacyRows().length) {
+        <ion-card data-test="legacy">
+          <ion-card-header><ion-card-title>{{ 'detail.legacy' | t }}</ion-card-title></ion-card-header>
+          <ion-card-content>
+            <p class="legacy-hint">{{ 'detail.legacyHint' | t }}</p>
+            <dl class="legacy">
+              @for (r of legacyRows(); track r.label) {
+                <div><dt>{{ r.label }}</dt><dd>{{ r.value }}</dd></div>
+              }
+            </dl>
+          </ion-card-content>
+        </ion-card>
+      }
+
       @if (a.history.length) {
         <ion-card>
           <ion-card-header><ion-card-title>{{ 'detail.history' | t }}</ion-card-title></ion-card-header>

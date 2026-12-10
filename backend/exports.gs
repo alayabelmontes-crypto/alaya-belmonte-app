@@ -72,6 +72,7 @@ function exportAppView_(app, files) {
     steps: p.steps || [],
     feedbacks: p.feedbacks || [],
     history: p.history || [],
+    legacy: p.legacy || null,
     files: (files || []).map(function (f) {
       return { fileId: f.id, field: f.fieldKey, name: f.name, mimeType: f.mimeType, sizeBytes: f.sizeBytes, deleted: f.deleted };
     })

@@ -33,8 +33,8 @@ docs/       SETUP.md, SECURITY.md, PRIVACY.md, ADMIN-GUIDE.md
 | 6 | Committee dashboard for each April–March year: applications, complaints (time to resolve, ratings, categories) and maintenance collection (per month, per block), with tooltips and a table view for every chart | Done |
 | 7 | Excel export of applications (filtered list) and maintenance; admin full backup as a ZIP (Excel, JSON and documents) | Done |
 | 8 | Admin screens: settings in the app, audit log viewer, system status and integrity scan | Done |
-| 9 | Migration from the current Google Form | Next |
-| 10 | PWA, offline queue, Android APK, security headers, deployment, docs | Planned |
+| 9 | Migration from the old Google Form: column mapping in the app, dry run, resumable encrypted import with uploads, report, archive | Done |
+| 10 | PWA, offline queue, Android APK, security headers, deployment, docs | Next |
 
 ## Quick start for developers
 

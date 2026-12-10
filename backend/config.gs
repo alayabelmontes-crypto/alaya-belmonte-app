@@ -70,7 +70,9 @@ var SHEETS = {
   ],
   Permits: ['permit_no', 'valid_date', 'time_slot', 'status', 'signature', 'created_at'],
   AuditLog: ['ts', 'actor_idx', 'role', 'action', 'app_no', 'result', 'enc_details', 'key_version'],
-  Settings: ['key', 'value', 'updated_at']
+  Settings: ['key', 'value', 'updated_at'],
+  /** Migration from the old Google Form: one row per old row (a keyed hash, never its content). */
+  Migration: ['source_key', 'source_tab', 'source_row', 'status', 'app_no', 'files', 'reason', 'created_at']
 };
 
 /** Default settings (non-personal, plain text). */

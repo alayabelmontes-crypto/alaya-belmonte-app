@@ -190,7 +190,7 @@ function adminSystemStatus_() {
   var tabs = Object.keys(SHEETS).map(function (name) {
     var sh = ss.getSheetByName(name);
     if (!sh) {
-      return { name: name, ok: false, rows: 0, problem: 'missing (created on first use)' };
+      return { name: name, ok: true, missing: true, rows: 0, problem: '' };
     }
     var headers = SHEETS[name];
     var current = sh.getLastRow() ? sh.getRange(1, 1, 1, headers.length).getValues()[0] : [];

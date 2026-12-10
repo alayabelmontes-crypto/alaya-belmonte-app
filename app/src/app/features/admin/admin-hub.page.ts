@@ -87,6 +87,7 @@ export class AdminHubPage implements OnInit {
     { path: '/admin/audit', icon: 'list-outline', title: 'admin.hub.audit', body: 'admin.hub.auditBody', test: 'hub-audit' },
     { path: '/admin/system', icon: 'pulse-outline', title: 'admin.hub.system', body: 'admin.hub.systemBody', test: 'hub-system' },
     { path: '/admin/backup', icon: 'archive-outline', title: 'admin.hub.backup', body: 'admin.hub.backupBody', test: 'hub-backup' },
+    { path: '/admin/migration', icon: 'cloud-upload-outline', title: 'admin.hub.migration', body: 'admin.hub.migrationBody', test: 'hub-migration' },
   ];
 
   readonly status = signal<SystemStatus | null>(null);

@@ -51,6 +51,10 @@ export interface ApplicationDetail extends ApplicationSummary {
   closedAt: string;
   daysTaken: string;
   history: HistoryEntry[];
+  /** Answers from the old Google Form that have no field in the app (imported applications). */
+  legacy?: Record<string, string> | null;
+  /** True for applications imported from the old Google Form. */
+  migrated?: boolean;
   files: ApplicationFile[];
   paymentApplicable: boolean;
   /** Amount the society fixes for this type (lift deposit), or null. */

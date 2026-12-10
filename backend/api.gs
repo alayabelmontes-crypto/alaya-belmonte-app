@@ -88,6 +88,38 @@ function actionTable_() {
       schema: {},
       handler: adminIntegrityScan_
     },
+    migrationGet: {
+      roles: ['admin'],
+      schema: {},
+      handler: migrationGet_
+    },
+    migrationAnalyse: {
+      roles: ['admin'],
+      lock: true,
+      schema: { source: { type: 'string', required: true, max: 300, label: 'Old sheet link' } },
+      handler: migrationAnalyse_
+    },
+    migrationSavePlan: {
+      roles: ['admin'],
+      lock: true,
+      schema: { plan: { type: 'object', required: true, maxKeys: 3, label: 'Plan' } },
+      handler: migrationSavePlan_
+    },
+    migrationRun: {
+      roles: ['admin'],
+      rate: 'export',
+      schema: { dryRun: { type: 'boolean' } },
+      handler: migrationRun_
+    },
+    migrationArchive: {
+      roles: ['admin'],
+      lock: true,
+      schema: {
+        confirm: { type: 'string', required: true, max: 10, label: 'Confirmation' },
+        trashUploads: { type: 'boolean' }
+      },
+      handler: migrationArchive_
+    },
     adminExport: {
       roles: ['admin'],
       rate: 'export',

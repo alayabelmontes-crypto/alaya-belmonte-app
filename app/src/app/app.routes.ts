@@ -53,6 +53,11 @@ export const routes: Routes = [
         loadComponent: () => import('./features/admin/admin-system.page').then((m) => m.AdminSystemPage),
       },
       {
+        path: 'admin/migration',
+        canActivate: [roleGuard(['admin'])],
+        loadComponent: () => import('./features/admin/migration.page').then((m) => m.MigrationPage),
+      },
+      {
         path: 'admin/users',
         canActivate: [roleGuard(['admin'])],
         loadComponent: () => import('./pages/admin-users/admin-users.page').then((m) => m.AdminUsersPage),
