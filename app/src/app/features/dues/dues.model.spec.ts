@@ -10,6 +10,7 @@ import {
   monthLabel,
   monthsSummary,
   rateFor,
+  blocksSending,
   referenceProblem,
   upiLink,
   upiNote,
@@ -92,11 +93,16 @@ describe('dues model', () => {
     expect(referenceProblem('4123 4567 8901', 'UPI')).toBeNull();
     expect(referenceProblem('T24120912345', 'UPI')).toBe('utr');
     expect(referenceProblem('NEFT-998877', 'Bank transfer')).toBeNull();
-    expect(referenceProblem('<script>', 'Bank transfer')).toBe('format');
-    expect(referenceProblem('123', 'Bank transfer')).toBe('format');
+    expect(referenceProblem('<script>', 'Bank transfer')).toBe('chars');
+    expect(referenceProblem('123', 'Bank transfer')).toBe('short');
     expect(referenceProblem('57', 'Cash')).toBeNull();
-    expect(referenceProblem('<b>', 'Cash')).toBe('format');
+    expect(referenceProblem('<b>', 'Cash')).toBe('chars');
     expect(referenceProblem('000123', 'Cheque')).toBeNull();
-    expect(referenceProblem('12', 'Cheque')).toBe('format');
+    expect(referenceProblem('1312', 'Cheque')).toBe('cheque');
+    expect(referenceProblem('1234567', 'Cheque')).toBe('cheque');
+    expect(referenceProblem('AB1234', 'Cheque')).toBe('cheque');
+    expect(blocksSending('cheque')).toBeTrue();
+    expect(blocksSending('utr')).toBeFalse();
+    expect(blocksSending(null)).toBeFalse();
   });
 });

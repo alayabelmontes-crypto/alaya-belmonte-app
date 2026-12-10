@@ -174,15 +174,29 @@ export function upiLink(payee: UpiPayee, amount: number, note: string): string {
   return `upi://pay?${q}`;
 }
 
-/** A UPI reference (UTR) is 12 digits; bank references vary, so 6-40 letters, digits, - and /. */
-export function referenceProblem(value: string, mode: ResidentPayMode): 'format' | 'utr' | null {
+/**
+ * What is wrong with a payment reference, by mode (null = fine or empty):
+ *  - 'chars': only letters, digits, space, - and / are allowed;
+ *  - 'cheque': an Indian cheque number is exactly 6 digits;
+ *  - 'short': a bank (NEFT / IMPS / RTGS) reference has at least 6 characters;
+ *  - 'utr': a UPI reference is usually 12 digits (a warning only, it is still sent).
+ * A cash receipt number can be short ("57").
+ */
+export type ReferenceProblem = 'chars' | 'cheque' | 'short' | 'utr';
+
+export function referenceProblem(value: string, mode: ResidentPayMode): ReferenceProblem | null {
   const v = value.trim();
   if (!v) return null;
-  // A cash receipt number can be short ("57"); bank, UPI and cheque numbers are not.
-  const min = mode === 'Cash' ? 1 : 6;
-  if (v.length < min || !/^[A-Za-z0-9\-/ ]{1,40}$/.test(v)) return 'format';
+  if (!/^[A-Za-z0-9\-/ ]{1,40}$/.test(v)) return 'chars';
+  if (mode === 'Cheque') return /^\d{6}$/.test(v) ? null : 'cheque';
+  if (mode === 'Bank transfer' && v.replace(/\s/g, '').length < 6) return 'short';
   if (mode === 'UPI' && !/^\d{12}$/.test(v.replace(/\s/g, ''))) return 'utr';
   return null;
+}
+
+/** Problems that stop the payment from being sent ('utr' is only a warning). */
+export function blocksSending(problem: ReferenceProblem | null): boolean {
+  return problem === 'chars' || problem === 'cheque' || problem === 'short';
 }
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];

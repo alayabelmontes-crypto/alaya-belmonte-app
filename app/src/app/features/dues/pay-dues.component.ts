@@ -23,6 +23,7 @@ import { ApiRequestError } from '../../core/api/api.service';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { TranslatePipe } from '../../core/i18n/translate.pipe';
 import { RupeesPipe } from '../../shared/rupees.pipe';
+import { InputMaskDirective } from '../../shared/input-mask.directive';
 import { PreparedFile } from '../applications/application.model';
 import { FilePrepError, prepareFile } from '../applications/file-prep';
 import {
@@ -33,6 +34,7 @@ import {
   ONLINE_PAY_MODES,
   Occupancy,
   RESIDENT_PAY_MODES,
+  blocksSending,
   ResidentPayMode,
   duesAmount,
   monthLabel,
@@ -66,6 +68,7 @@ export type PayKind = 'pay' | 'paid';
   selector: 'app-pay-dues',
   imports: [
     FormsModule,
+    InputMaskDirective,
     IonModal,
     IonHeader,
     IonToolbar,
@@ -138,6 +141,15 @@ export class PayDuesComponent {
     return upiLink(upi, this.amount(), upiNote(this.year().flatNo, this.year().fy, keys, (k, p) => this.i18n.t(k, p)));
   });
   readonly refProblem = computed(() => referenceProblem(this.reference(), this.mode()));
+  /** The reference field was left once, so its problem is shown under it. */
+  readonly refTouched = signal(false);
+  /** Message under the reference field (i18n key), or null. */
+  readonly refError = computed(() => {
+    const p = this.refProblem();
+    if (!p) return null;
+    if (p === 'utr') return 'pay.utrCheck';
+    return this.submitted() || this.refTouched() ? `pay.err.ref.${p}` : null;
+  });
 
   constructor() {
     effect(() => {
@@ -168,6 +180,7 @@ export class PayDuesComponent {
     this.selected.set(wanted.length ? new Set(wanted) : first === undefined ? new Set() : new Set([first]));
     this.mode.set('UPI');
     this.reference.set('');
+    this.refTouched.set(false);
     this.paidOn.set(today());
     this.proof.set(null);
     this.error.set(null);
@@ -187,7 +200,9 @@ export class PayDuesComponent {
   }
 
   setMode(value: ResidentPayMode): void {
-    if (this.modes().includes(value)) this.mode.set(value);
+    if (!this.modes().includes(value) || value === this.mode()) return;
+    this.mode.set(value);
+    this.refTouched.set(false);
   }
 
   setOccupancy(value: unknown): void {
@@ -255,7 +270,8 @@ export class PayDuesComponent {
     if (!this.occupancy()) return 'pay.err.occupancy';
     if (this.plan() === 'Monthly' && this.selected().size === 0) return 'pay.err.months';
     if (!this.reference().trim() && !this.proof()) return 'pay.err.proof';
-    if (this.refProblem() === 'format') return 'pay.err.reference';
+    const ref = this.refProblem();
+    if (blocksSending(ref)) return `pay.err.ref.${ref}`;
     if (!this.paidOn() || this.paidOn() > this.maxDate) return 'pay.err.date';
     return null;
   }

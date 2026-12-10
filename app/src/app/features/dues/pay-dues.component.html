@@ -159,12 +159,17 @@
               [label]="refKey('label') | t"
               labelPlacement="stacked"
               fill="outline"
-              maxlength="40"
+              [maxlength]="mode() === 'Cheque' ? 6 : 40"
+              [abMask]="mode() === 'Cheque' ? 'digits' : 'upper'"
               [inputmode]="mode() === 'UPI' || mode() === 'Cheque' ? 'numeric' : 'text'"
               [helperText]="refKey('help') | t"
+              [class.ref-bad]="!!refError() && refProblem() !== 'utr'"
+              (ionBlur)="refTouched.set(true)"
             ></ion-input>
-            @if (refProblem() === 'utr') {
-              <ion-note class="hint warn">{{ 'pay.utrCheck' | t }}</ion-note>
+            @if (refError(); as key) {
+              <ion-note class="hint" [class.warn]="refProblem() === 'utr'" [class.bad]="refProblem() !== 'utr'" role="alert" data-test="pay-ref-error">
+                {{ key | t }}
+              </ion-note>
             }
             <ion-input
               type="date"

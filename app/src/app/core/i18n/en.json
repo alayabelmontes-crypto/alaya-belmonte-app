@@ -867,7 +867,6 @@
   "pay.removeProof": "Remove screenshot",
   "pay.err.months": "Choose at least one month.",
   "pay.err.proof": "Enter the reference or add a photo / screenshot.",
-  "pay.err.reference": "The reference can have only letters, digits, - and /.",
   "pay.err.date": "Choose the date you paid (not in the future).",
   "pay.send": "I have paid {amount} — send",
   "pay.afterSend": "The chairman or secretary checks it, then your receipt is ready to download.",
@@ -923,7 +922,7 @@
   "pay.ref.cash.label": "Receipt number (if any)",
   "pay.ref.cash.help": "The number on the society's cash receipt, or add a photo of it below.",
   "pay.ref.cheque.label": "Cheque number",
-  "pay.ref.cheque.help": "6 digits, printed at the bottom of the cheque.",
+  "pay.ref.cheque.help": "6 digits, printed at the bottom left of the cheque.",
   "pay.addReceiptPhoto": "Add a photo of the receipt or cheque",
   "pay.proofTypes": "Photo or PDF",
   "pay.err.occupancy": "Choose whether you are the owner or a tenant.",
@@ -947,5 +946,8 @@
   "dues.tapHint": "Tap a month to pay it, or a paid month for its receipt.",
   "dues.tapPay": "Pay",
   "dues.tapReceipt": "open the receipt",
-  "dues.tapWaiting": "{month} is being checked by the chairman or secretary."
+  "dues.tapWaiting": "{month} is being checked by the chairman or secretary.",
+  "pay.err.ref.chars": "Use only letters, digits, spaces, - and / in the number.",
+  "pay.err.ref.cheque": "A cheque number has exactly 6 digits. You typed fewer.",
+  "pay.err.ref.short": "A bank reference has at least 6 characters. Copy it from your bank app or SMS."
 }

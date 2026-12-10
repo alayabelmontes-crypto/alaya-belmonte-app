@@ -500,6 +500,12 @@ function submitDues_(data, ctx) {
   if (!data.reference && !data.proofFileId) {
     throw new ApiError(400, 'Please enter the payment reference (UTR, cheque or receipt number) or add a photo of the receipt.');
   }
+  if (data.mode === 'Cheque' && data.reference && !/^[0-9]{6}$/.test(data.reference)) {
+    throw new ApiError(400, 'A cheque number has exactly 6 digits.');
+  }
+  if (data.mode === 'Bank transfer' && data.reference && data.reference.replace(/\s/g, '').length < 6) {
+    throw new ApiError(400, 'A bank reference has at least 6 characters.');
+  }
   var paidOn = data.paidOn || todayIst_();
   if (paidOn > todayIst_()) {
     throw new ApiError(400, 'The payment date cannot be in the future.');

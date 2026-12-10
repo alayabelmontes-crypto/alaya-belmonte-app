@@ -197,6 +197,8 @@ h2 {
 .payee { margin: 0; word-break: break-all; }
 .hint { font-size: 0.85rem; }
 .warn { color: var(--ion-color-warning-shade); }
+.bad { color: var(--ion-color-danger); font-weight: 600; margin-top: -6px; }
+ion-input.ref-bad { --border-color: var(--ion-color-danger); --highlight-color-focused: var(--ion-color-danger); }
 .small { font-size: 0.88rem; margin: 0; }
 .muted { color: var(--ion-color-medium-shade); }
 .note {
