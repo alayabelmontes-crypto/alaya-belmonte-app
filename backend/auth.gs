@@ -138,7 +138,6 @@ function meView_(user, testRole) {
     status: user.status,
     profileComplete: !!(p.name && p.mobile && (p.flatNo || p.requestedFlatNo)),
     occupancy: p.occupancy || '',
-    occupancyVerified: !!p.occupancyVerified,
     mode: MODE_ROLES_.indexOf(user.role) >= 0 ? (testRole === 'resident' ? 'resident' : 'committee') : null,
     society: { liftDeposit: getSettings_().liftDeposit }
   };
@@ -234,10 +233,8 @@ function registerProfile_(data, ctx) {
   user.profile.mobile = data.mobile;
   user.profile.requestedFlatNo = data.flatNo;
   if (data.occupancy) {
-    // Owner or tenant: confirmed later by the chairman, secretary or admin.
+    // Owner or tenant (sets the maintenance rate); the admin sees it when approving and can correct it.
     user.profile.occupancy = data.occupancy;
-    user.profile.occupancyVerified = false;
-    user.profile.occupancyRequestedAt = nowIso_();
   }
   var approved = autoApproveIfReady_(user);
   saveUser_(user);

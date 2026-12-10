@@ -7,7 +7,6 @@ import {
   DuesPayment,
   FlatYear,
   Occupancy,
-  OccupancyRequest,
   RecordDuesRequest,
   SubmitDuesRequest,
 } from './dues.model';
@@ -43,7 +42,7 @@ export class DuesService {
     return this.api.call<DuesPayment>('voidDues', { paymentId, reason });
   }
 
-  /** Chairman / secretary / admin: residents' payments and owner/tenant choices to confirm. */
+  /** Chairman / secretary / admin: payments residents reported, to confirm. */
   inbox(): Promise<DuesInbox> {
     return this.api.call<DuesInbox>('duesInbox');
   }
@@ -53,12 +52,8 @@ export class DuesService {
     return this.api.call<DuesPayment>('reviewDues', reason ? { paymentId, decision, reason } : { paymentId, decision });
   }
 
-  confirmOccupancy(userId: string, decision: 'Approve' | 'Reject', occupancy?: Occupancy): Promise<OccupancyRequest> {
-    return this.api.call<OccupancyRequest>('confirmOccupancy', occupancy ? { userId, decision, occupancy } : { userId, decision });
-  }
-
-  /** Resident: owner or tenant (the committee confirms it). */
-  setOccupancy(occupancy: Occupancy): Promise<{ occupancy: Occupancy; verified: boolean }> {
+  /** Resident: owner or tenant (sets the rate; taken as given). */
+  setOccupancy(occupancy: Occupancy): Promise<{ occupancy: Occupancy }> {
     return this.api.call('setOccupancy', { occupancy });
   }
 

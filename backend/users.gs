@@ -115,6 +115,7 @@ function publicUser_(user) {
     mobile: p.mobile || '',
     flatNo: p.flatNo || '',
     requestedFlatNo: p.requestedFlatNo || '',
+    occupancy: p.occupancy || '',
     role: user.role,
     status: user.status,
     createdAt: user.createdAt

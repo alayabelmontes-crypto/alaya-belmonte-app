@@ -83,14 +83,22 @@
         }
         @if (canPay()) {
           <div class="pay-actions">
-            <ion-button expand="block" (click)="openPay('pay')" data-test="dues-pay">
-              <ion-icon slot="start" name="card-outline" aria-hidden="true"></ion-icon>
-              {{ 'pay.button' | t }}
-            </ion-button>
-            <ion-button expand="block" fill="outline" (click)="openPay('paid')" data-test="dues-paid">
-              <ion-icon slot="start" name="receipt-outline" aria-hidden="true"></ion-icon>
-              {{ 'pay.alreadyPaid' | t }}
-            </ion-button>
+            @if (d.upi) {
+              <ion-button expand="block" (click)="openPay('pay')" data-test="dues-pay">
+                <ion-icon slot="start" name="card-outline" aria-hidden="true"></ion-icon>
+                {{ 'pay.button' | t }}
+              </ion-button>
+              <ion-button expand="block" fill="outline" (click)="openPay('paid')" data-test="dues-paid">
+                <ion-icon slot="start" name="receipt-outline" aria-hidden="true"></ion-icon>
+                {{ 'pay.alreadyPaid' | t }}
+              </ion-button>
+            } @else {
+              <ion-button expand="block" (click)="openPay('paid')" data-test="dues-paid">
+                <ion-icon slot="start" name="receipt-outline" aria-hidden="true"></ion-icon>
+                {{ 'pay.report' | t }}
+              </ion-button>
+              <p class="muted small">{{ 'pay.reportHelp' | t }}</p>
+            }
           </div>
         }
       </section>
@@ -107,14 +115,10 @@
                 </ion-button>
               }
             </div>
-          } @else if (!d.occupancy.verified) {
-            <strong>{{ 'occ.waiting' | t: { choice: ('dues.occ.' + d.occupancy.value | t) } }}</strong>
-            <p class="muted">{{ 'occ.waitingHelp' | t }}</p>
-            <ion-button fill="clear" size="small" (click)="changeOccupancy()">{{ 'occ.change' | t }}</ion-button>
           } @else {
             <span>
-              <ion-icon name="checkmark-circle-outline" aria-hidden="true"></ion-icon>
-              {{ 'occ.confirmed' | t: { choice: ('dues.occ.' + d.occupancy.value | t) } }}
+              <ion-icon [name]="d.occupancy.value === 'Owner' ? 'home-outline' : 'key-outline'" aria-hidden="true"></ion-icon>
+              {{ 'occ.youAre' | t: { choice: ('dues.occ.' + d.occupancy.value | t) } }}
             </span>
             <ion-button fill="clear" size="small" (click)="changeOccupancy()">{{ 'occ.change' | t }}</ion-button>
           }

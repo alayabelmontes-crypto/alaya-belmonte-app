@@ -1,7 +1,8 @@
 'use strict';
 /**
- * Residents pay maintenance online: owner / tenant confirmed by the committee,
- * rates with the full-year discount, UPI reference or screenshot, approval
+ * Residents report maintenance payments: owner / tenant as they said (the
+ * admin can correct it), rates with the full-year discount, cash / cheque /
+ * transfer / UPI with a reference or proof, approval
  * by the chairman or secretary only, and the chairman / secretary "resident mode".
  */
 const test = require('node:test');
@@ -26,8 +27,6 @@ function world() {
 
 function confirmed(w, occupancy) {
   assert.equal(call(w.env, 'setOccupancy', { occupancy }, w.resident).ok, true);
-  const r = call(w.env, 'confirmOccupancy', { userId: w.residentId, decision: 'Approve' }, w.secretary);
-  assert.equal(r.ok, true, JSON.stringify(r));
 }
 
 function setFlat(env, email, flatNo) {
@@ -38,48 +37,33 @@ function setFlat(env, email, flatNo) {
   });
 }
 
-test('owner / tenant: chosen by the resident, confirmed once by the committee', () => {
+test('owner / tenant: chosen by the resident, no confirmation; the admin can correct it', () => {
   const w = world();
-  const { env, resident, secretary, admin, residentId, fy } = w;
+  const { env, resident, secretary, admin, residentId } = w;
   let me = call(env, 'me', {}, resident).data;
   assert.equal(me.occupancy, '');
-  assert.equal(me.occupancyVerified, false);
   assert.equal(me.mode, null);
 
   assert.equal(call(env, 'setOccupancy', { occupancy: 'Landlord' }, resident).error.code, 400);
-  assert.deepEqual(call(env, 'setOccupancy', { occupancy: 'Tenant' }, resident).data, { occupancy: 'Tenant', verified: false });
-  const flat = call(env, 'duesFlat', {}, resident).data;
-  assert.deepEqual(flat.occupancy, { value: 'Tenant', verified: false });
-  assert.deepEqual(flat.upi, { id: 'alayabelmonte@okaxis', name: 'Alaya Belmonte' });
-  // The chairman and secretary are told, with a link straight to the request.
-  const occMail = env.gas.__mails.find((m) => /owner or tenant to confirm/.test(m.subject));
-  assert.ok(occMail, 'committee mailed about the choice');
-  assert.match(occMail.body, /https:\/\/app\.example\.invalid\/dues\?review=occupancy/);
-
+  assert.deepEqual(call(env, 'setOccupancy', { occupancy: 'Tenant' }, resident).data, { occupancy: 'Tenant' });
+  assert.deepEqual(call(env, 'duesFlat', {}, resident).data.occupancy, { value: 'Tenant' });
+  assert.deepEqual(call(env, 'duesFlat', { flatNo: 'A-101' }, secretary).data.occupancy, { value: 'Tenant' });
+  assert.equal(env.gas.__mails.length, 0, 'nobody is asked to confirm it');
+  assert.equal(call(env, 'confirmOccupancy', { userId: residentId, decision: 'Approve' }, secretary).error.code, 400, 'no such action');
   const inbox = call(env, 'duesInbox', {}, admin).data;
-  assert.equal(inbox.occupancy.length, 1);
-  assert.equal(inbox.occupancy[0].flatNo, 'A-101');
-  assert.equal(inbox.occupancy[0].occupancy, 'Tenant');
+  assert.equal(inbox.occupancy, undefined);
   assert.equal(inbox.canReview, false, 'admin cannot approve payments');
   assert.equal(call(env, 'duesInbox', {}, secretary).data.canReview, true);
 
-  // Corrected and confirmed by the committee.
-  const c = call(env, 'confirmOccupancy', { userId: residentId, decision: 'Approve', occupancy: 'Owner' }, secretary).data;
-  assert.equal(c.occupancy, 'Owner');
+  // The admin corrects it on the user.
+  const fix = call(env, 'adminSetUser', { userId: residentId, occupancy: 'Owner' }, admin);
+  assert.equal(fix.ok, true, JSON.stringify(fix));
+  assert.equal(fix.data.user.occupancy, 'Owner');
   me = call(env, 'me', {}, resident).data;
   assert.equal(me.occupancy, 'Owner');
-  assert.equal(me.occupancyVerified, true);
-  assert.equal(call(env, 'duesInbox', {}, secretary).data.occupancy.length, 0);
-  assert.deepEqual(call(env, 'duesFlat', { flatNo: 'A-101' }, secretary).data.occupancy, { value: 'Owner', verified: true });
-  assert.equal(call(env, 'confirmOccupancy', { userId: env.ctx.blindIndex('nobody@example.invalid'), decision: 'Approve' }, secretary).error.code, 404);
-
-  // Changing it needs a new confirmation; a rejection clears it.
-  call(env, 'setOccupancy', { occupancy: 'Tenant' }, resident);
-  assert.equal(call(env, 'me', {}, resident).data.occupancyVerified, false);
-  assert.equal(call(env, 'confirmOccupancy', { userId: residentId, decision: 'Reject' }, secretary).ok, true);
-  assert.equal(call(env, 'me', {}, resident).data.occupancy, '');
-  assert.ok(auditRows(env).some((r) => r[3] === 'occupancy_confirm'));
-  assert.ok(auditRows(env).some((r) => r[3] === 'occupancy_request'));
+  assert.equal(call(env, 'adminListUsers', {}, admin).data.users.find((u) => u.id === residentId).occupancy, 'Owner');
+  assert.equal(call(env, 'adminSetUser', { userId: residentId, occupancy: 'Renter' }, admin).error.code, 400);
+  assert.ok(auditRows(env).some((r) => r[3] === 'occupancy_change'));
 });
 
 test('rates: owner 3000 / tenant 3500 a month; the full year at once is 11 months', () => {
@@ -177,55 +161,29 @@ test('a reported payment waits for the chairman or secretary; approve gives the 
   assert.ok(auditRows(env).some((r) => r[3] === 'dues_review'));
 });
 
-test('paying before owner / tenant is confirmed: approving the payment confirms it', () => {
+test('owner / tenant asked on the pay screen when not given yet; cash reported for approval', () => {
   const w = world();
-  const { env, resident, secretary, chairman, residentId, fy, months } = w;
-  // Nothing chosen and nothing sent: asked first.
-  const none = call(env, 'submitDues', { fy, plan: 'Monthly', months: months[0], mode: 'UPI', reference: '412345678901' }, resident);
+  const { env, resident, chairman, fy, months } = w;
+  const none = call(env, 'submitDues', { fy, plan: 'Monthly', months: months[0], mode: 'Cash', reference: '57' }, resident);
   assert.equal(none.error.code, 400);
   assert.match(none.error.message, /owner of the flat or a tenant/);
 
-  // Chosen on the pay screen: the tenant rate, waiting for the committee.
   const p = call(env, 'submitDues', { fy, plan: 'Monthly', months: months[0] + ',' + months[1], mode: 'Cash', reference: '57', occupancy: 'Tenant' }, resident).data;
   assert.equal(p.amount, 7000);
   assert.equal(p.mode, 'Cash');
-  assert.equal(p.occupancyUnconfirmed, true);
-  let me = call(env, 'me', {}, resident).data;
-  assert.equal(me.occupancy, 'Tenant');
-  assert.equal(me.occupancyVerified, false);
+  assert.equal(p.status, 'Pending');
+  assert.equal(call(env, 'me', {}, resident).data.occupancy, 'Tenant');
   const mail = env.gas.__mails.find((m) => /payment to confirm/.test(m.subject));
   assert.match(mail.body, /Cash/);
-  assert.match(mail.body, /Approving the payment also confirms this/);
+  assert.match(mail.body, /dues\?review=MD-00001/);
 
-  const box = call(env, 'duesInbox', {}, secretary).data;
-  assert.equal(box.payments[0].occupancyUnconfirmed, true);
-  assert.equal(box.occupancy.length, 1);
-
-  // Approving confirms tenant too; the request leaves the list.
-  const ok = call(env, 'reviewDues', { paymentId: p.paymentId, decision: 'Approve' }, chairman).data;
-  assert.equal(ok.status, 'Active');
-  assert.equal(ok.occupancyUnconfirmed, false);
-  me = call(env, 'me', {}, resident).data;
-  assert.equal(me.occupancyVerified, true);
-  assert.equal(me.occupancy, 'Tenant');
-  assert.equal(call(env, 'duesInbox', {}, secretary).data.occupancy.length, 0);
-  assert.ok(auditRows(env).some((r) => r[3] === 'occupancy_confirm'));
-
-  // Once confirmed, the app cannot change it through a payment.
-  const later = call(env, 'submitDues', { fy, plan: 'Monthly', months: months[2], mode: 'UPI', reference: '412345678903', occupancy: 'Owner' }, resident).data;
+  // Given once: a payment cannot change it.
+  const later = call(env, 'submitDues', { fy, plan: 'Monthly', months: months[2], mode: 'Cheque', reference: '000123', occupancy: 'Owner' }, resident).data;
   assert.equal(later.occupancy, 'Tenant');
   assert.equal(later.amount, 3500);
-  assert.equal(later.occupancyUnconfirmed, false);
 
-  // Sent as one thing, then changed to another: approving is refused.
-  const w2 = world();
-  const q = call(w2.env, 'submitDues', { fy: w2.fy, plan: 'Monthly', months: w2.months[0], mode: 'UPI', reference: '412345678901', occupancy: 'Owner' }, w2.resident).data;
-  call(w2.env, 'confirmOccupancy', { userId: w2.residentId, decision: 'Approve', occupancy: 'Tenant' }, w2.secretary);
-  const clash = call(w2.env, 'reviewDues', { paymentId: q.paymentId, decision: 'Approve' }, w2.chairman);
-  assert.equal(clash.error.code, 409);
-  assert.match(clash.error.message, /Reject it/);
-  assert.equal(call(w2.env, 'reviewDues', { paymentId: q.paymentId, decision: 'Reject', reason: 'Tenant rate applies' }, w2.chairman).ok, true);
-  void residentId;
+  assert.equal(call(env, 'reviewDues', { paymentId: p.paymentId, decision: 'Approve' }, chairman).data.status, 'Active');
+  assert.deepEqual([...call(env, 'duesFlat', {}, resident).data.paid], [0, 1]);
 });
 
 test('a rejected payment frees the months and tells the resident why', () => {
@@ -315,13 +273,10 @@ test('chairman / secretary choose: act for the committee or as a resident of the
   assert.equal(call(env, 'duesOverview', {}, asResident).error.code, 403);
   assert.equal(call(env, 'myApplications', {}, asResident).ok, true);
 
-  // Pays like any resident; cannot confirm their own details or payment.
+  // Pays like any resident; cannot approve their own payment.
   assert.equal(call(env, 'setOccupancy', { occupancy: 'Owner' }, asResident).ok, true);
   const back = call(env, 'switchMode', { mode: 'committee' }, asResident).data;
   assert.equal(back.user.role, 'chairman');
-  const chairId = env.ctx.blindIndex('chair@example.invalid');
-  assert.equal(call(env, 'confirmOccupancy', { userId: chairId, decision: 'Approve' }, back.token).error.code, 403);
-  assert.equal(call(env, 'confirmOccupancy', { userId: chairId, decision: 'Approve' }, secretary).ok, true);
   const p = call(env, 'submitDues', { fy, plan: 'Monthly', months: months[0], mode: 'UPI', reference: '412345678901' }, asResident).data;
   assert.equal(p.flatNo, 'B-101');
   assert.equal(call(env, 'duesInbox', {}, back.token).data.payments[0].mine, true);
@@ -336,7 +291,7 @@ test('chairman / secretary choose: act for the committee or as a resident of the
   assert.ok(auditRows(env).some((r) => r[3] === 'mode_change'));
 });
 
-test('registration asks owner or tenant; it waits for the committee', () => {
+test('registration asks owner or tenant; it is used at once', () => {
   const env = setupBackend({ owner: 'admin@example.invalid' });
   const admin = login(env, 'admin@example.invalid').token;
   const token = login(env, 'new@example.invalid').token;
@@ -344,9 +299,7 @@ test('registration asks owner or tenant; it waits for the committee', () => {
   const reg = call(env, 'registerProfile', { name: 'New Person', mobile: '9876543210', flatNo: 'B-204', occupancy: 'Tenant' }, token).data;
   assert.equal(reg.status, 'approved', 'auto-approved resident');
   assert.equal(reg.occupancy, 'Tenant');
-  assert.equal(reg.occupancyVerified, false);
-  const inbox = call(env, 'duesInbox', {}, admin).data;
-  assert.equal(inbox.occupancy.length, 1);
-  assert.equal(inbox.occupancy[0].name, 'New Person');
-  assert.equal(inbox.occupancy[0].flatNo, 'B-204');
+  assert.equal(call(env, 'duesFlat', {}, token).data.occupancy.value, 'Tenant');
+  const users = call(env, 'adminListUsers', {}, admin).data.users;
+  assert.equal(users.find((u) => u.flatNo === 'B-204').occupancy, 'Tenant', 'the admin sees it');
 });

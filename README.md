@@ -35,7 +35,7 @@ docs/       SETUP.md, SECURITY.md, PRIVACY.md, ADMIN-GUIDE.md
 | 8 | Admin screens: settings in the app, audit log viewer, system status and integrity scan | Done |
 | 9 | Migration from the old Google Form: column mapping in the app, dry run, resumable encrypted import with uploads, report, archive | Done |
 | 9b | Owner/tenant rates with the full-year discount, residents pay by UPI (QR / UPI app) and report it, approval by the chairman or secretary, office payments, receipts; chairman/secretary choose committee or resident mode; app icons | Done |
-| 9c | Pay now / Already paid (cash, cheque, transfer) from Home, email links straight to the payment to approve, input masks (mobile, vehicle number), new dropdowns, modern layout for phones and big screens | Done |
+| 9c | Submit payment (cash, cheque, transfer, UPI) from Home with approval by the chairman or secretary; owner/tenant asked once, no confirmation step; UPI QR optional (off until a UPI ID is set); email links straight to the payment to approve, input masks (mobile, vehicle number), new dropdowns, modern layout for phones and big screens | Done |
 | 10 | PWA (offline, install), Android APK, security headers, deployment, docs | Next |
 
 ## Quick start for developers

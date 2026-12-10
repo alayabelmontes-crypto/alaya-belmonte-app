@@ -1,7 +1,7 @@
 import { DatePipe } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { IonButton, IonContent, IonIcon, IonRefresher, IonRefresherContent, RefresherCustomEvent, ViewWillEnter } from '@ionic/angular/standalone';
+import { AlertController, IonButton, IonContent, IonIcon, IonRefresher, IonRefresherContent, RefresherCustomEvent, ToastController, ViewWillEnter } from '@ionic/angular/standalone';
 
 import { ApplicationSummary, mainStatus } from '../../features/applications/application.model';
 import { ApplicationsService } from '../../features/applications/applications.service';
@@ -9,8 +9,10 @@ import { StatusChipComponent } from '../../features/applications/components/stat
 import { APPLICATION_TYPES, formType } from '../../features/applications/form-config';
 import { StickersService } from '../../features/stickers/stickers.service';
 import { DuesService } from '../../features/dues/dues.service';
-import { FlatYear, rateFor } from '../../features/dues/dues.model';
+import { FlatYear, OCCUPANCIES, Occupancy, rateFor } from '../../features/dues/dues.model';
+import { AuthService } from '../../core/auth/auth.service';
 import { RupeesPipe } from '../../shared/rupees.pipe';
+import { formatRupees } from '../../features/receipt/receipt';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { TranslatePipe } from '../../core/i18n/translate.pipe';
 import { COMMITTEE_ROLES } from '../../core/models/role';
@@ -46,6 +48,11 @@ export class HomePage implements ViewWillEnter {
   private readonly stickers = inject(StickersService);
   private readonly dues = inject(DuesService);
   private readonly i18n = inject(I18nService);
+  private readonly auth = inject(AuthService);
+  private readonly alerts = inject(AlertController);
+  private readonly toasts = inject(ToastController);
+  /** Owner or tenant is asked once per sign-in when it is missing. */
+  private askedOccupancy = false;
 
   readonly user = this.session.user;
   readonly role = this.session.role;
@@ -92,6 +99,10 @@ export class HomePage implements ViewWillEnter {
         const [mine, dues] = await Promise.all([this.apps.mine(), this.dues.flat().catch(() => null)]);
         this.recent.set(mine.slice(0, 3));
         this.myDues.set(dues);
+        if (dues && !dues.occupancy.value && !this.askedOccupancy) {
+          this.askedOccupancy = true;
+          void this.askOccupancy(dues);
+        }
       } else if (this.isCommittee()) {
         const [pending, open, all, dues, inbox] = await Promise.all([
           this.apps.list({ status: 'Pending', pageSize: 1 }),
@@ -103,7 +114,7 @@ export class HomePage implements ViewWillEnter {
         const stats: Stat[] = [
           {
             labelKey: 'home.duesToConfirm',
-            value: inbox ? inbox.payments.length + inbox.occupancy.length : null,
+            value: inbox ? inbox.payments.length : null,
             link: '/dues',
             icon: 'checkmark-done-outline',
             tone: 'teal',
@@ -124,6 +135,40 @@ export class HomePage implements ViewWillEnter {
       }
     } catch {
       // The screens themselves show errors; the home page stays usable.
+    }
+  }
+
+  /** Asked once after signing in if the resident never said (it sets the maintenance rate). */
+  private async askOccupancy(d: FlatYear): Promise<void> {
+    const rate = (o: Occupancy) => formatRupees(o === 'Owner' ? d.amounts.owner.monthly : d.amounts.tenant.monthly);
+    const alert = await this.alerts.create({
+      header: this.i18n.t('occ.question'),
+      message: this.i18n.t('occ.askHelp'),
+      backdropDismiss: false,
+      cssClass: 'occupancy-alert',
+      inputs: OCCUPANCIES.map((o, i) => ({
+        type: 'radio' as const,
+        label: `${this.i18n.t('dues.occ.' + o)} · ${this.i18n.t('pay.perMonth', { amount: rate(o) })}`,
+        value: o,
+        checked: i === 0,
+      })),
+      buttons: [
+        { text: this.i18n.t('occ.later'), role: 'cancel' },
+        { text: this.i18n.t('common.save'), handler: (o: Occupancy) => void this.saveOccupancy(o) },
+      ],
+    });
+    await alert.present();
+  }
+
+  private async saveOccupancy(o: Occupancy): Promise<void> {
+    try {
+      await this.dues.setOccupancy(o);
+      await this.auth.refreshMe();
+      const t = await this.toasts.create({ message: this.i18n.t('occ.saved', { choice: this.i18n.t('dues.occ.' + o) }), color: 'success', duration: 2500, position: 'top' });
+      await t.present();
+      await this.load();
+    } catch {
+      // Asked again on the maintenance and pay screens.
     }
   }
 

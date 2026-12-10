@@ -5,8 +5,9 @@
         <ion-buttons slot="start">
           <ion-button (click)="closed.emit()">{{ 'common.cancel' | t }}</ion-button>
         </ion-buttons>
-        <ion-title>{{ (kind() === 'pay' ? 'pay.title' : 'pay.titlePaid') | t }}</ion-title>
+        <ion-title>{{ (kind() === 'pay' ? 'pay.title' : online() ? 'pay.titlePaid' : 'pay.titleReport') | t }}</ion-title>
       </ion-toolbar>
+      @if (online()) {
       <ion-toolbar class="kind-bar">
         <ion-segment [value]="kind()" (ionChange)="setKind($event.detail.value)" data-field="pay-kind">
           <ion-segment-button value="pay">
@@ -19,6 +20,7 @@
           </ion-segment-button>
         </ion-segment>
       </ion-toolbar>
+      }
     </ion-header>
     <ion-content class="ion-padding">
       @let y = year();
@@ -124,11 +126,6 @@
                 } @else {
                   <p class="muted">{{ (occupancy() ? 'pay.chooseFirst' : 'pay.chooseOccupancyFirst') | t }}</p>
                 }
-              } @else {
-                <div class="note surface">
-                  <p>{{ 'pay.noUpi' | t }}</p>
-                  <ion-button fill="outline" size="small" (click)="setKind('paid')">{{ 'pay.kind.paid' | t }}</ion-button>
-                </div>
               }
             </section>
           }

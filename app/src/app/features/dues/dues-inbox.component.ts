@@ -8,13 +8,13 @@ import { TranslatePipe } from '../../core/i18n/translate.pipe';
 import { RupeesPipe } from '../../shared/rupees.pipe';
 import { FileViewerComponent } from '../applications/components/file-viewer.component';
 import { formatDate } from '../receipt/receipt';
-import { DuesInbox, DuesPayment, Occupancy, OccupancyRequest, monthsSummary } from './dues.model';
+import { DuesInbox, DuesPayment, monthsSummary } from './dues.model';
 import { DuesService } from './dues.service';
 
 /**
  * "To confirm" on the maintenance screen: payments residents reported (check
- * the UPI / bank app, then approve or reject with a reason) and owner/tenant
- * choices. Only the chairman and secretary approve payments; the admin sees
+ * the bank / UPI app or the cash book, then approve or reject with a
+ * reason). Only the chairman and secretary approve payments; the admin sees
  * the list. Nobody confirms their own.
  */
 @Component({
@@ -22,11 +22,11 @@ import { DuesService } from './dues.service';
   imports: [RouterLink, IonButton, IonIcon, IonSpinner, RupeesPipe, TranslatePipe],
   template: `
     @if (inbox(); as box) {
-      @if (box.payments.length || box.occupancy.length) {
+      @if (box.payments.length) {
         <section class="inbox" data-test="dues-inbox">
           <h2>
             <ion-icon name="notifications-outline" aria-hidden="true"></ion-icon>
-            {{ 'inbox.title' | t: { n: box.payments.length + box.occupancy.length } }}
+            {{ 'inbox.title' | t: { n: box.payments.length } }}
           </h2>
           @if (box.tampered) {
             <p class="error" role="alert">{{ 'dues.tampered' | t: { n: box.tampered } }}</p>
@@ -47,9 +47,6 @@ import { DuesService } from './dues.service';
                   · {{ 'inbox.ref' | t }} <span class="ref">{{ p.reference }}</span>
                 }
               </div>
-              @if (p.occupancyUnconfirmed) {
-                <div class="line3 occ-note">{{ 'inbox.alsoConfirms' | t: { choice: ('dues.occ.' + p.occupancy | t) } }}</div>
-              }
               <div class="actions">
                 @if (p.proofFileId) {
                   <ion-button fill="outline" size="small" (click)="viewProof(p)" data-test="inbox-proof">
@@ -74,28 +71,6 @@ import { DuesService } from './dues.service';
               </div>
             </div>
           }
-          @for (o of box.occupancy; track o.userId) {
-            <div class="card surface occ" [class.focus]="focus() === 'occupancy'" [attr.data-inbox-occupancy]="o.flatNo">
-              <div class="line1">
-                <strong>{{ 'inbox.occTitle' | t: { name: o.name || o.flatNo, choice: ('dues.occ.' + o.occupancy | t) } }}</strong>
-                <span class="flat">{{ o.flatNo }}</span>
-              </div>
-              <div class="line3">{{ 'inbox.occHelp' | t }}</div>
-              <div class="actions">
-                @if (o.mine) {
-                  <span class="muted">{{ 'inbox.yoursOcc' | t }}</span>
-                } @else {
-                  <ion-button size="small" [fill]="o.occupancy === 'Owner' ? 'solid' : 'outline'" (click)="confirm(o, 'Owner')" data-test="inbox-owner">
-                    {{ 'inbox.confirmAs' | t: { choice: ('dues.occ.Owner' | t) } }}
-                  </ion-button>
-                  <ion-button size="small" [fill]="o.occupancy === 'Tenant' ? 'solid' : 'outline'" (click)="confirm(o, 'Tenant')" data-test="inbox-tenant">
-                    {{ 'inbox.confirmAs' | t: { choice: ('dues.occ.Tenant' | t) } }}
-                  </ion-button>
-                  <ion-button size="small" fill="clear" color="danger" (click)="confirm(o, null)">{{ 'inbox.reject' | t }}</ion-button>
-                }
-              </div>
-            </div>
-          }
         </section>
       }
     }
@@ -106,8 +81,6 @@ import { DuesService } from './dues.service';
     .card { padding: 14px 16px; margin-bottom: 10px; border-left: 4px solid var(--ion-color-warning); transition: box-shadow 0.3s ease; }
     .card.focus { box-shadow: 0 0 0 3px var(--ion-color-secondary), var(--ab-shadow-strong); }
     .focus-tag { display: inline-block; margin-bottom: 6px; padding: 2px 10px; border-radius: 999px; background: var(--ion-color-secondary); color: #fff; font-size: 0.75rem; font-weight: 700; }
-    .occ-note { color: var(--ion-color-primary); font-weight: 600; }
-    .card.occ { border-left-color: var(--ion-color-primary); }
     .line1 { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
     .line1 strong { font-size: 1.1rem; }
     .flat { font-weight: 700; color: var(--ion-color-primary-shade); }
@@ -128,7 +101,7 @@ export class DuesInboxComponent implements OnInit {
   private readonly host = inject(ElementRef<HTMLElement>);
   /** Fired after a payment is approved or rejected, so the page reloads its figures. */
   readonly changed = output<void>();
-  /** From an email link (?review=MD-00012 or ?review=occupancy): that card is highlighted and scrolled to. */
+  /** From an email link (?review=MD-00012): that card is highlighted and scrolled to. */
   readonly focus = input<string>('');
   private shownFocus = '';
   readonly inbox = signal<DuesInbox | null>(null);
@@ -141,12 +114,11 @@ export class DuesInboxComponent implements OnInit {
       const box = this.inbox();
       if (!f || !box || f === this.shownFocus) return;
       this.shownFocus = f;
-      const found = f === 'occupancy' ? box.occupancy.length > 0 : box.payments.some((p) => p.paymentId === f);
-      if (!found) {
-        void this.toast(this.i18n.t(f === 'occupancy' ? 'inbox.occDone' : 'inbox.alreadyReviewed', { id: f }), 'medium');
+      if (!box.payments.some((p) => p.paymentId === f)) {
+        void this.toast(this.i18n.t('inbox.alreadyReviewed', { id: f }), 'medium');
         return;
       }
-      const selector = f === 'occupancy' ? '[data-inbox-occupancy]' : `[data-inbox-payment="${f}"]`;
+      const selector = `[data-inbox-payment="${f}"]`;
       setTimeout(() => (this.host.nativeElement as HTMLElement).querySelector(selector)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 350);
     });
   }
@@ -228,21 +200,6 @@ export class DuesInboxComponent implements OnInit {
       await this.toast(err instanceof ApiRequestError ? err.message : this.i18n.t('error.generic'), 'danger');
     } finally {
       this.busy.set(null);
-    }
-  }
-
-  async confirm(o: OccupancyRequest, occupancy: Occupancy | null): Promise<void> {
-    try {
-      await this.dues.confirmOccupancy(o.userId, occupancy ? 'Approve' : 'Reject', occupancy ?? undefined);
-      await this.toast(
-        occupancy
-          ? this.i18n.t('inbox.occConfirmed', { flat: o.flatNo, choice: this.i18n.t('dues.occ.' + occupancy) })
-          : this.i18n.t('inbox.occRejected', { flat: o.flatNo }),
-        'success',
-      );
-      await this.load(true);
-    } catch (err) {
-      await this.toast(err instanceof ApiRequestError ? err.message : this.i18n.t('error.generic'), 'danger');
     }
   }
 

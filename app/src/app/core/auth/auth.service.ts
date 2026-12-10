@@ -96,6 +96,7 @@ export class AdminUsersService {
     status?: UserStatus;
     role?: Role;
     flatNo?: string;
+    occupancy?: 'Owner' | 'Tenant';
     forceLogout?: boolean;
   }): Promise<AdminUser> {
     return (await this.api.call<{ user: AdminUser }>('adminSetUser', change)).user;

@@ -94,7 +94,7 @@ export class DuesFlatPage implements ViewWillEnter {
   readonly savingOccupancy = signal(false);
   readonly occupancies = OCCUPANCIES;
   readonly canRecord = computed(() => DUES_RECORD_ROLES.includes(this.session.role() ?? 'resident'));
-  /** Resident: at least one month left to pay (owner/tenant is asked on the pay screen if needed). */
+  /** Resident: at least one month left to pay (owner/tenant is asked on the pay screen if not given yet). */
   readonly canPay = computed(() => {
     const d = this.data();
     return !!d && !this.isCommittee() && d.paid.length + d.waiting.length < 12;
@@ -106,7 +106,7 @@ export class DuesFlatPage implements ViewWillEnter {
       const want = this.payParam();
       if (!want || !this.data()) return;
       untracked(() => {
-        if (this.canPay()) this.openPay(want === 'paid' ? 'paid' : 'pay');
+        if (this.canPay()) this.openPay(want === 'paid' || !this.data()!.upi ? 'paid' : 'pay');
         void this.router.navigate([], { queryParams: { pay: null }, queryParamsHandling: 'merge', replaceUrl: true });
       });
     });
@@ -241,12 +241,12 @@ export class DuesFlatPage implements ViewWillEnter {
     await this.load();
   }
 
-  /** Resident: owner or tenant; the committee confirms it before online payment opens. */
+  /** Resident: owner or tenant; it sets the rate. */
   async chooseOccupancy(o: Occupancy): Promise<void> {
     this.savingOccupancy.set(true);
     try {
       await this.dues.setOccupancy(o);
-      await this.toast(this.i18n.t('occ.sent'), 'success');
+      await this.toast(this.i18n.t('occ.saved', { choice: this.i18n.t('dues.occ.' + o) }), 'success');
       await this.load();
     } catch (err) {
       await this.toast(err instanceof ApiRequestError ? err.message : this.i18n.t('error.generic'), 'danger');
@@ -264,7 +264,7 @@ export class DuesFlatPage implements ViewWillEnter {
       buttons: [
         { text: this.i18n.t('common.cancel'), role: 'cancel' },
         {
-          text: this.i18n.t('occ.send'),
+          text: this.i18n.t('common.save'),
           handler: (value: Occupancy) => {
             if (value && value !== current) void this.chooseOccupancy(value);
           },

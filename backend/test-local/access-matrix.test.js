@@ -55,7 +55,6 @@ const MATRIX = {
   duesInbox:             [D,       A,       A,        D,         D,       A,     D,      D],
   reviewDues:            [D,       A,       A,        D,         D,       D,     D,      D],
   setOccupancy:          [A,       D,       D,        D,         D,       D,     D,      D],
-  confirmOccupancy:      [D,       A,       A,        D,         D,       A,     D,      D],
   uploadDuesProof:       [A,       D,       D,        D,         D,       D,     D,      D],
   submitDues:            [A,       D,       D,        D,         D,       D,     D,      D],
   switchMode:            [D,       A,       A,        D,         D,       D,     D,      D],
@@ -105,7 +104,6 @@ function sampleData(action, env, ctx = {}) {
     case 'adminTransferAdmin': return { email: 'target@example.invalid', removeMe: false };
     case 'reviewDues': return { paymentId: ctx.paymentId, decision: 'Approve' };
     case 'setOccupancy': return { occupancy: 'Owner' };
-    case 'confirmOccupancy': return { userId: env.ctx.blindIndex('target@example.invalid'), decision: 'Approve' };
     case 'uploadDuesProof': return { mimeType: 'image/jpeg', fileName: 'upi.jpg', dataBase64: SAMPLE_FILES['image/jpeg'] };
     case 'submitDues': return { fy: env.ctx.currentFy_(), plan: 'Yearly', mode: 'UPI', reference: '412345678901' };
     case 'switchMode': return { mode: 'committee' };
@@ -148,21 +146,19 @@ for (const action of Object.keys(MATRIX)) {
         assert.equal(rec.ok, true, JSON.stringify(rec));
         extra.paymentId = rec.data.paymentId;
       }
-      // Someone else's owner/tenant choice, confirmed, and their payment to review.
-      if (['confirmOccupancy', 'reviewDues'].includes(action)) {
+      // Someone else's payment to review.
+      if (action === 'reviewDues') {
         const target = login(env, 'target@example.invalid').token;
         assert.equal(call(env, 'setOccupancy', { occupancy: 'Tenant' }, target).ok, true);
-        if (action === 'reviewDues') {
-          assert.equal(call(env, 'confirmOccupancy', { userId: env.ctx.blindIndex('target@example.invalid'), decision: 'Approve' }, adminToken).ok, true);
+        {
           const sub = call(env, 'submitDues', { fy: env.ctx.currentFy_(), plan: 'Yearly', mode: 'UPI', reference: '412345678901' }, target);
           assert.equal(sub.ok, true, JSON.stringify(sub));
           extra.paymentId = sub.data.paymentId;
         }
       }
-      // A resident's own confirmed choice, so they can pay online.
+      // A resident's own owner/tenant choice, so the rate is known.
       if (action === 'submitDues' && subject === 'resident') {
         assert.equal(call(env, 'setOccupancy', { occupancy: 'Owner' }, token).ok, true);
-        assert.equal(call(env, 'confirmOccupancy', { userId: env.ctx.blindIndex('subject@example.invalid'), decision: 'Approve' }, adminToken).ok, true);
       }
       if (['getApplication', 'decide', 'getFileToken', 'downloadFile', 'updateSticker'].includes(action)) {
         const sub = submit(env, owner, 'vehicleSticker');

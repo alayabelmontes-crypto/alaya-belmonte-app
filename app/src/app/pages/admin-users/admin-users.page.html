@@ -43,6 +43,7 @@
               <p>
                 @if (u.flatNo) { {{ 'account.flat' | t }} {{ u.flatNo }} }
                 @else if (u.requestedFlatNo) { {{ 'admin.users.requested' | t: { flat: u.requestedFlatNo } }} }
+                @if (u.occupancy) { · {{ 'dues.occ.' + u.occupancy | t }} }
               </p>
             </ion-label>
             <div slot="end" class="chips">
@@ -145,6 +146,19 @@
               </ion-item>
               <ion-item>
                 <app-flat-picker formControlName="flatNo" [label]="'admin.users.flat' | t"></app-flat-picker>
+              </ion-item>
+              <ion-item>
+                <ion-select
+                  formControlName="occupancy"
+                  [label]="'admin.users.occupancy' | t"
+                  labelPlacement="stacked"
+                  interface="popover"
+                  [placeholder]="'admin.users.occupancyNone' | t"
+                  data-field="admin-occupancy"
+                >
+                  <ion-select-option value="Owner">{{ 'dues.occ.Owner' | t }}</ion-select-option>
+                  <ion-select-option value="Tenant">{{ 'dues.occ.Tenant' | t }}</ion-select-option>
+                </ion-select>
               </ion-item>
             </ion-list>
             <div class="actions">

@@ -3,14 +3,15 @@
  * March), written "2026-27". Each flat pays either the full year at once
  * (plan Yearly) or month by month (plan Monthly, one or more months per
  * payment). The monthly rate depends on who lives in the flat (owner or
- * tenant, confirmed once by the committee); the full year at once costs
+ * tenant, as the resident said; the admin can correct it); the full year at once costs
  * 12 - yearlyDiscountMonths months.
  *
  * Two ways a payment is entered:
  *  - The chairman or secretary records money received (cash at the office,
  *    cheque, UPI they have checked): status Active at once.
- *  - A resident pays the society's UPI ID (or by bank transfer) and submits
- *    the reference (UTR) and/or a screenshot: status Pending until the
+ *  - A resident reports a payment (cash or cheque at the office, a bank
+ *    transfer, or UPI) with the reference and/or a photo or screenshot of
+ *    the proof: status Pending until the
  *    chairman or secretary approves it (Active) or rejects it (Rejected).
  *    Nobody approves their own payment.
  * Residents see their own flat and download the receipt of Active payments.
@@ -182,7 +183,6 @@ function duesPaymentView_(r, withDetails) {
     view.voidReason = d.voidReason || '';
     view.voidedAt = d.voidedAt || '';
     view.occupancy = d.occupancy || '';
-    view.occupancyUnconfirmed = d.occupancyVerified === false;
     view.submittedByResident = !!d.submittedByIdx;
     view.proofFileId = d.proofFileId || '';
     view.reviewedByRole = d.reviewedByRole || '';
@@ -211,14 +211,14 @@ function duesAmountFor_(occupancy, plan, monthCount) {
 }
 
 /**
- * Who lives in a flat, as confirmed by the committee: 'Tenant' when a
- * confirmed tenant is linked to it, else 'Owner' when a confirmed owner is,
- * else '' (not known yet).
+ * Who lives in a flat, as the residents said when signing up (the admin can
+ * correct it): 'Tenant' when a tenant is linked to it, else 'Owner' when an
+ * owner is, else '' (not known yet).
  */
 function flatOccupancy_(flatNo) {
   var found = '';
   listUsers_().forEach(function (u) {
-    if (u.tampered || u.status !== 'approved' || u.profile.flatNo !== flatNo || !u.profile.occupancyVerified) {
+    if (u.tampered || u.status !== 'approved' || u.profile.flatNo !== flatNo || !u.profile.occupancy) {
       return;
     }
     if (u.profile.occupancy === 'Tenant' || (u.profile.occupancy === 'Owner' && !found)) {
@@ -417,11 +417,11 @@ function duesFlat_(data, ctx) {
     tampered: read.tampered
   };
   if (committee) {
-    out.occupancy = { value: flatOccupancy_(flatNo), verified: true };
+    out.occupancy = { value: flatOccupancy_(flatNo) };
   } else {
     var p = ctx.user.profile;
     var s = getSettings_();
-    out.occupancy = { value: p.occupancy || '', verified: !!p.occupancyVerified };
+    out.occupancy = { value: p.occupancy || '' };
     out.upi = s.upiId ? { id: s.upiId, name: s.upiName || FORM_CONFIG.society.name } : null;
   }
   return out;
@@ -444,69 +444,25 @@ function duesPayment_(data, ctx) {
 }
 
 /* ------------------------------------------------------------------ */
-/* Residents pay online; the chairman or secretary confirms            */
+/* Residents report payments; the chairman or secretary confirms      */
 /* ------------------------------------------------------------------ */
 
-/** A resident says whether they own the flat or rent it. data { occupancy }. Needs the committee's confirmation. */
+/**
+ * A resident says whether they own the flat or rent it (it sets the rate).
+ * data { occupancy }. Taken as given; the admin can correct it on the user.
+ */
 function setOccupancy_(data, ctx) {
   var user = findUser_(ctx.idx);
   var p = user.profile;
   if (!p.flatNo) {
     throw new ApiError(409, 'Your account is not linked to a flat yet. Please contact the society admin.');
   }
-  if (p.occupancy === data.occupancy) {
-    return { occupancy: p.occupancy, verified: !!p.occupancyVerified };
+  if (p.occupancy !== data.occupancy) {
+    audit_(ctx, 'occupancy_change', '', 'ok', { flatNo: p.flatNo, from: p.occupancy || '', to: data.occupancy });
+    p.occupancy = data.occupancy;
+    saveUser_(user);
   }
-  p.occupancy = data.occupancy;
-  p.occupancyVerified = false;
-  p.occupancyRequestedAt = nowIso_();
-  saveUser_(user);
-  audit_(ctx, 'occupancy_request', '', 'ok', { flatNo: p.flatNo, occupancy: data.occupancy });
-  mailCommitteeOccupancy_(p.flatNo, p.name || '', data.occupancy);
-  return { occupancy: p.occupancy, verified: false };
-}
-
-function occupancyRequestView_(u, ctx) {
-  return {
-    userId: u.idx,
-    name: u.profile.name || '',
-    flatNo: u.profile.flatNo,
-    occupancy: u.profile.occupancy,
-    requestedAt: u.profile.occupancyRequestedAt || '',
-    mine: u.idx === ctx.idx
-  };
-}
-
-/**
- * The chairman, secretary or admin confirms (or corrects) a resident's
- * owner/tenant choice, or rejects it. data { userId, decision, occupancy? }.
- * Nobody confirms their own.
- */
-function confirmOccupancy_(data, ctx) {
-  var user = findUser_(data.userId);
-  if (!user || user.status !== 'approved' || !user.profile.flatNo || !user.profile.occupancy) {
-    throw new ApiError(404, 'Request not found.');
-  }
-  if (user.idx === ctx.idx) {
-    throw new ApiError(403, 'Another committee member must confirm your own details.');
-  }
-  var p = user.profile;
-  var before = p.occupancy;
-  if (data.decision === 'Approve') {
-    p.occupancy = data.occupancy || p.occupancy;
-    p.occupancyVerified = true;
-    p.occupancyVerifiedAt = nowIso_();
-    p.occupancyVerifiedByRole = ctx.role;
-  } else {
-    p.occupancy = '';
-    p.occupancyVerified = false;
-  }
-  var view = occupancyRequestView_({ idx: user.idx, profile: { name: p.name, flatNo: p.flatNo, occupancy: before, occupancyRequestedAt: p.occupancyRequestedAt } }, ctx);
-  saveUser_(user);
-  audit_(ctx, 'occupancy_confirm', '', 'ok', { flatNo: p.flatNo, decision: data.decision, requested: before, occupancy: p.occupancy });
-  view.decision = data.decision;
-  view.occupancy = p.occupancy || before;
-  return view;
+  return { occupancy: p.occupancy };
 }
 
 /** Stages a payment screenshot (photo or PDF) for submitDues. data { mimeType, fileName?, dataBase64 }. */
@@ -515,9 +471,9 @@ function uploadDuesProof_(data, ctx) {
 }
 
 /**
- * A resident reports a payment made to the society online. data { fy, plan,
- * months?, mode, reference?, paidOn?, proofFileId? }. The amount comes from
- * the confirmed owner/tenant rate, never from the app. Status Pending until
+ * A resident reports a payment made to the society. data { fy, plan,
+ * months?, mode, occupancy?, reference?, paidOn?, proofFileId? }. The amount comes from
+ * the owner/tenant rate, never from the app. Status Pending until
  * the chairman or secretary reviews it.
  */
 function submitDues_(data, ctx) {
@@ -525,13 +481,11 @@ function submitDues_(data, ctx) {
   if (!p.flatNo) {
     throw new ApiError(409, 'Your account is not linked to a flat yet. Please contact the society admin.');
   }
-  // Owner or tenant decides the rate. Until the committee confirms it, the
-  // resident's choice is used, and approving the payment confirms it too.
-  if (!p.occupancyVerified && data.occupancy && data.occupancy !== p.occupancy) {
+  // Owner or tenant decides the rate. Asked once; later changes go through setOccupancy or the admin.
+  if (!p.occupancy && data.occupancy) {
     p.occupancy = data.occupancy;
-    p.occupancyRequestedAt = nowIso_();
     saveUser_(ctx.user);
-    audit_(ctx, 'occupancy_request', '', 'ok', { flatNo: p.flatNo, occupancy: data.occupancy });
+    audit_(ctx, 'occupancy_change', '', 'ok', { flatNo: p.flatNo, from: '', to: data.occupancy });
   }
   if (!p.occupancy) {
     throw new ApiError(400, 'Please say whether you are the owner of the flat or a tenant.');
@@ -582,7 +536,6 @@ function submitDues_(data, ctx) {
       reference: data.reference || '',
       notes: '',
       occupancy: p.occupancy,
-      occupancyVerified: !!p.occupancyVerified,
       submittedByIdx: ctx.idx,
       proofFileId: proof ? proof.id : ''
     })
@@ -625,9 +578,6 @@ function reviewDues_(data, ctx) {
     if (clash.length) {
       throw new ApiError(409, 'Already paid: ' + clash.map(formatMonth_).join(', ') + '. Reject this payment instead.');
     }
-    if (d.occupancyVerified === false) {
-      confirmOccupancyWithPayment_(d, r, ctx);
-    }
     r.status = 'Active';
     d.recordedByRole = ctx.role;
   } else {
@@ -654,31 +604,8 @@ function reviewDues_(data, ctx) {
 }
 
 /**
- * A payment sent before the committee confirmed owner/tenant: approving it
- * confirms the resident's choice too, unless the two no longer match.
- */
-function confirmOccupancyWithPayment_(d, r, ctx) {
-  var user = findUser_(d.submittedByIdx);
-  var p = user && user.profile;
-  if (!p || p.flatNo !== r.flat_no) {
-    return;
-  }
-  if (p.occupancy !== d.occupancy) {
-    throw new ApiError(409, 'This payment was sent as ' + d.occupancy + ', but the resident is now ' + (p.occupancyVerified ? 'confirmed' : 'marked') + ' as ' + (p.occupancy || 'neither') + '. Reject it and ask them to send it again.');
-  }
-  if (!p.occupancyVerified) {
-    p.occupancyVerified = true;
-    p.occupancyVerifiedAt = nowIso_();
-    p.occupancyVerifiedByRole = ctx.role;
-    saveUser_(user);
-    audit_(ctx, 'occupancy_confirm', '', 'ok', { flatNo: p.flatNo, decision: 'Approve', requested: d.occupancy, occupancy: d.occupancy, via: r.payment_id });
-  }
-  d.occupancyVerified = true;
-}
-
-/**
- * What the committee has to confirm: residents' payments (oldest first) and
- * owner/tenant choices. canReview tells the app whether this user may act on
+ * What the committee has to confirm: payments residents reported (oldest
+ * first). canReview tells the app whether this user may act on
  * payments (chairman and secretary only).
  */
 function duesInbox_(data, ctx) {
@@ -697,13 +624,8 @@ function duesInbox_(data, ctx) {
     payments.push(v);
   });
   payments.sort(function (a, b) { return a.createdAt.localeCompare(b.createdAt); });
-  var occupancy = listUsers_().filter(function (u) {
-    return !u.tampered && u.status === 'approved' && u.profile.flatNo && u.profile.occupancy && !u.profile.occupancyVerified;
-  }).map(function (u) { return occupancyRequestView_(u, ctx); });
-  occupancy.sort(function (a, b) { return a.requestedAt.localeCompare(b.requestedAt); });
   return {
     payments: payments,
-    occupancy: occupancy,
     canReview: DUES_REVIEW_ROLES.indexOf(ctx.role) >= 0,
     tampered: tampered
   };

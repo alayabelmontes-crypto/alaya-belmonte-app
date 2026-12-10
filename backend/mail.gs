@@ -412,25 +412,10 @@ function mailCommitteeDuesSubmitted_(payment) {
     lines.push('Paid on: ' + formatDate_(payment.receivedOn));
     lines.push('Screenshot: ' + (payment.proofFileId ? 'yes (open it in the app)' : 'no'));
   }
-  if (payment.occupancyUnconfirmed) {
-    lines.push('');
-    lines.push('The resident says they are the ' + payment.occupancy.toLowerCase() + '. Approving the payment also confirms this.');
-  }
   lines.push('');
   lines.push('Open this payment to approve or reject it:');
   lines.push(appLink_('dues?review=' + payment.paymentId));
   return sendMail_(committeeEmails_().join(','), 'Alaya Belmonte: maintenance payment to confirm (flat ' + payment.flatNo + ')', lines.join('\n') + mailFooter_());
-}
-
-/** Chairman and secretary: a resident said whether they own or rent their flat. */
-function mailCommitteeOccupancy_(flatNo, name, occupancy) {
-  var lines = [
-    (name && getSettings_().detailedEmails ? name : 'A resident') + ' of flat ' + flatNo + ' says they are the ' + occupancy.toLowerCase() + '. This sets their maintenance rate.',
-    '',
-    'Open the app to confirm or correct it:',
-    appLink_('dues?review=occupancy')
-  ];
-  return sendMail_(committeeEmails_().join(','), 'Alaya Belmonte: owner or tenant to confirm (flat ' + flatNo + ')', lines.join('\n') + mailFooter_());
 }
 
 /** Residents of the flat: their reported payment was not accepted. */

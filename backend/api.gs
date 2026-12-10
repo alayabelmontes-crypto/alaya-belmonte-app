@@ -149,6 +149,7 @@ function actionTable_() {
         status: { type: 'string', enumValues: USER_STATUSES },
         role: { type: 'string', enumValues: ROLES },
         flatNo: { type: 'string', flat: true, max: 12, label: 'Flat number' },
+        occupancy: { type: 'string', enumValues: OCCUPANCIES, label: 'Owner or tenant' },
         forceLogout: bool
       },
       handler: adminSetUser_
@@ -350,16 +351,6 @@ function actionTable_() {
       lock: true,
       schema: { occupancy: { type: 'string', required: true, enumValues: OCCUPANCIES, label: 'Owner or tenant' } },
       handler: setOccupancy_
-    },
-    confirmOccupancy: {
-      roles: ['chairman', 'secretary', 'admin'],
-      lock: true,
-      schema: {
-        userId: { type: 'string', required: true, pattern: PATTERNS.userId, label: 'User' },
-        decision: { type: 'string', required: true, enumValues: DUES_REVIEW_DECISIONS, label: 'Decision' },
-        occupancy: { type: 'string', enumValues: OCCUPANCIES, label: 'Owner or tenant' }
-      },
-      handler: confirmOccupancy_
     },
     uploadDuesProof: {
       roles: ['resident'],

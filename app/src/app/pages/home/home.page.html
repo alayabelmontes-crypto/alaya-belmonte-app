@@ -41,15 +41,22 @@
             </span>
             <ion-icon class="chev" name="chevron-forward-outline" aria-hidden="true"></ion-icon>
           </a>
-          <div class="dues-actions">
-            <ion-button routerLink="/my-dues" [queryParams]="{ pay: 'now' }" data-test="home-pay">
-              <ion-icon slot="start" name="card-outline" aria-hidden="true"></ion-icon>
-              {{ 'home.payNow' | t }}
-            </ion-button>
-            <ion-button fill="outline" routerLink="/my-dues" [queryParams]="{ pay: 'paid' }" data-test="home-paid">
-              <ion-icon slot="start" name="receipt-outline" aria-hidden="true"></ion-icon>
-              {{ 'pay.alreadyPaid' | t }}
-            </ion-button>
+          <div class="dues-actions" [class.single]="!myDues()?.upi">
+            @if (myDues()?.upi) {
+              <ion-button routerLink="/my-dues" [queryParams]="{ pay: 'now' }" data-test="home-pay">
+                <ion-icon slot="start" name="card-outline" aria-hidden="true"></ion-icon>
+                {{ 'home.payNow' | t }}
+              </ion-button>
+              <ion-button fill="outline" routerLink="/my-dues" [queryParams]="{ pay: 'paid' }" data-test="home-paid">
+                <ion-icon slot="start" name="receipt-outline" aria-hidden="true"></ion-icon>
+                {{ 'pay.alreadyPaid' | t }}
+              </ion-button>
+            } @else {
+              <ion-button routerLink="/my-dues" [queryParams]="{ pay: 'paid' }" data-test="home-pay">
+                <ion-icon slot="start" name="receipt-outline" aria-hidden="true"></ion-icon>
+                {{ 'pay.report' | t }}
+              </ion-button>
+            }
           </div>
         </section>
 

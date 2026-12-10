@@ -4,7 +4,7 @@
  *
  * Safety rules:
  *  - an admin cannot change their own account here (use transfer admin),
- *    except their own flat number;
+ *    except their own flat number and owner/tenant;
  *  - there is always at least one approved admin;
  *  - a role change or block ends the user's sessions (session_version + 1).
  */
@@ -22,14 +22,14 @@ function adminListUsers_(data) {
 }
 
 function adminSetUser_(data, ctx) {
-  if (data.status === undefined && data.role === undefined && data.flatNo === undefined && !data.forceLogout) {
+  if (data.status === undefined && data.role === undefined && data.flatNo === undefined && data.occupancy === undefined && !data.forceLogout) {
     throw new ApiError(400, 'Nothing to change.');
   }
   var target = findUser_(data.userId);
   if (!target) {
     throw new ApiError(404, 'User not found.');
   }
-  var onlyFlat = data.flatNo !== undefined && data.status === undefined && data.role === undefined && !data.forceLogout;
+  var onlyFlat = (data.flatNo !== undefined || data.occupancy !== undefined) && data.status === undefined && data.role === undefined && !data.forceLogout;
   if (target.idx === ctx.idx && !onlyFlat) {
     // An admin may set their own flat number (to test resident screens), nothing else.
     throw new ApiError(409, 'You cannot change your own account here. Use "Transfer admin" instead.');
@@ -60,6 +60,10 @@ function adminSetUser_(data, ctx) {
   if (data.flatNo && data.flatNo !== target.profile.flatNo) {
     changes.flatNo = { from: target.profile.flatNo || '', to: data.flatNo };
     target.profile.flatNo = data.flatNo;
+  }
+  if (data.occupancy && data.occupancy !== target.profile.occupancy) {
+    changes.occupancy = { from: target.profile.occupancy || '', to: data.occupancy };
+    target.profile.occupancy = data.occupancy;
   }
   if (changes.role || (changes.status && newStatus === 'blocked') || data.forceLogout) {
     target.sessionVersion += 1;

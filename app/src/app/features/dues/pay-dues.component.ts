@@ -48,20 +48,19 @@ function today(): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
-/** "Pay now" (UPI from the app) or "Already paid" (cash, cheque or a transfer made earlier). */
+/** "Pay now" (UPI from the app, when set up) or "Already paid" (cash, cheque, transfer or UPI made already). */
 export type PayKind = 'pay' | 'paid';
 
 /**
- * Resident pays maintenance, or reports a payment already made, on one screen:
+ * Resident reports a maintenance payment on one screen:
  *  1. choose months (or the full year at the discounted price);
- *  2. "Pay now": pay the exact amount to the society's UPI ID (QR code, or
- *     the "Pay with UPI app" button on a phone);
- *  3. the details: how it was paid, the reference and/or a photo of the
- *     screenshot or receipt.
- * Owner or tenant (it sets the rate) is asked here until the committee has
- * confirmed it; approving the payment confirms it. The payment waits for the
- * chairman or secretary; the receipt is ready once they approve it. The
- * server works out the amount itself.
+ *  2. only when the society has a UPI ID in Settings, "Pay now": pay the
+ *     exact amount to it (QR code, or "Pay with UPI app" on a phone);
+ *  3. the details: cash, cheque, bank transfer or UPI, the reference and/or
+ *     a photo of the receipt or a screenshot.
+ * Owner or tenant (it sets the rate) is asked here if the resident has not
+ * said yet. The payment waits for the chairman or secretary; the receipt is
+ * ready once they approve it. The server works out the amount itself.
  */
 @Component({
   selector: 'app-pay-dues',
@@ -104,7 +103,9 @@ export class PayDuesComponent {
   readonly kind = signal<PayKind>('pay');
   /** Owner or tenant: confirmed by the committee, else the resident's choice here. */
   readonly occupancy = signal<Occupancy | ''>('');
-  readonly needsOccupancy = computed(() => !this.year().occupancy.verified);
+  readonly needsOccupancy = computed(() => !this.year().occupancy.value);
+  /** "Pay now" by UPI only when the society has set a UPI ID in Settings. */
+  readonly online = computed(() => !!this.year().upi);
   readonly modes = computed<readonly ResidentPayMode[]>(() => (this.kind() === 'pay' ? ONLINE_PAY_MODES : RESIDENT_PAY_MODES));
   readonly plan = signal<DuesPlan>('Monthly');
   readonly selected = signal<Set<number>>(new Set());
@@ -156,7 +157,7 @@ export class PayDuesComponent {
   }
 
   private reset(): void {
-    this.kind.set(this.startWith());
+    this.kind.set(this.online() ? this.startWith() : 'paid');
     this.occupancy.set(this.year().occupancy.value);
     this.plan.set('Monthly');
     // Start with the oldest month still due, so the usual case is one tap.
@@ -176,7 +177,7 @@ export class PayDuesComponent {
   }
 
   setKind(value: unknown): void {
-    const kind: PayKind = value === 'paid' ? 'paid' : 'pay';
+    const kind: PayKind = value === 'pay' && this.online() ? 'pay' : 'paid';
     this.kind.set(kind);
     if (!this.modes().includes(this.mode())) this.mode.set('UPI');
     this.submitted.set(false);

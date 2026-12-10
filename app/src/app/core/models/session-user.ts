@@ -18,7 +18,6 @@ export interface SessionUser {
   profileComplete: boolean;
   /** Owner or tenant of the flat ('' = not chosen), and whether the committee confirmed it. */
   occupancy?: 'Owner' | 'Tenant' | '';
-  occupancyVerified?: boolean;
   /**
    * Chairman and secretary only: acting for the committee, or as a resident
    * of their own flat. null for everyone else.
@@ -36,6 +35,8 @@ export interface AdminUser {
   mobile?: string;
   flatNo?: string;
   requestedFlatNo?: string;
+  /** Owner or tenant, as the resident said ('' = not given). */
+  occupancy?: 'Owner' | 'Tenant' | '';
   role?: Role;
   status?: UserStatus;
   createdAt?: string;

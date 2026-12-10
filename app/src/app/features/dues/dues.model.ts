@@ -77,8 +77,6 @@ export interface DuesPayment {
   occupancy: Occupancy | '';
   /** Reported by a resident (paid online), not entered by the office. */
   submittedByResident: boolean;
-  /** Sent before the committee confirmed owner/tenant: approving it confirms that too. */
-  occupancyUnconfirmed?: boolean;
   /** Screenshot of the payment, if the resident added one. */
   proofFileId: string;
   reviewedByRole: string;
@@ -88,9 +86,9 @@ export interface DuesPayment {
   mine?: boolean;
 }
 
+/** Owner or tenant, as the resident said ('' = not given yet). */
 export interface OccupancyState {
   value: Occupancy | '';
-  verified: boolean;
 }
 
 export interface UpiPayee {
@@ -117,19 +115,8 @@ export interface FlatYear {
   upi?: UpiPayee | null;
 }
 
-export interface OccupancyRequest {
-  userId: string;
-  name: string;
-  flatNo: string;
-  occupancy: Occupancy;
-  requestedAt: string;
-  mine: boolean;
-}
-
-/** What the chairman / secretary have to confirm. */
 export interface DuesInbox {
   payments: DuesPayment[];
-  occupancy: OccupancyRequest[];
   /** Chairman and secretary may approve payments; the admin only sees them. */
   canReview: boolean;
   tampered: number;
@@ -140,7 +127,7 @@ export interface SubmitDuesRequest {
   plan: DuesPlan;
   months?: string;
   mode: ResidentPayMode;
-  /** Only before the committee has confirmed it: the resident's own choice. */
+  /** Only when the resident has not said yet whether they own or rent the flat. */
   occupancy?: Occupancy;
   reference?: string;
   paidOn?: string;

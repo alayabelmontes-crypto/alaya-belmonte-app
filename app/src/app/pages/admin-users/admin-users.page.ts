@@ -106,6 +106,7 @@ export class AdminUsersPage implements OnInit {
   readonly editForm = this.fb.nonNullable.group({
     role: ['resident' as Role],
     flatNo: ['', [flatValidator]],
+    occupancy: ['' as '' | 'Owner' | 'Tenant'],
   });
 
   readonly addForm = this.fb.nonNullable.group({
@@ -146,23 +147,24 @@ export class AdminUsersPage implements OnInit {
       return;
     }
     this.selected.set(user);
-    this.editForm.reset({ role: user.role ?? 'resident', flatNo: user.flatNo || user.requestedFlatNo || '' });
+    this.editForm.reset({ role: user.role ?? 'resident', flatNo: user.flatNo || user.requestedFlatNo || '', occupancy: user.occupancy || '' });
   }
 
   close(): void {
     this.selected.set(null);
   }
 
-  /** Saves role/flat, optionally with a new status. */
+  /** Saves role / flat / owner-tenant, optionally with a new status. */
   async save(status?: UserStatus, forceLogout = false): Promise<void> {
     const user = this.selected();
     if (!user || this.editForm.invalid) {
       return;
     }
-    const { role, flatNo } = this.editForm.getRawValue();
+    const { role, flatNo, occupancy } = this.editForm.getRawValue();
     const change: Parameters<AdminUsersService['update']>[0] = { userId: user.id };
     if (role !== user.role) change.role = role;
     if (flatNo && flatNo.toUpperCase() !== user.flatNo) change.flatNo = flatNo;
+    if (occupancy && occupancy !== user.occupancy) change.occupancy = occupancy;
     if (status && status !== user.status) change.status = status;
     if (forceLogout) change.forceLogout = true;
     if (Object.keys(change).length === 1) {
