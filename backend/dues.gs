@@ -199,6 +199,7 @@ function duesPaymentView_(r, withDetails) {
     view.lateFeeCalculated = d.lateFeeCalculated === undefined ? view.lateFee : Number(d.lateFeeCalculated) || 0;
     view.lateDays = d.lateDays || [];
     view.officeFileId = d.officeFileId || '';
+    view.selfReviewed = !!d.selfReviewed;
   }
   return view;
 }
@@ -795,9 +796,8 @@ function reviewDues_(data, ctx) {
     throw new ApiError(409, 'This payment was already reviewed.');
   }
   var d = decryptJson(r.enc_details);
-  if (d.submittedByIdx === ctx.idx) {
-    throw new ApiError(403, 'Another committee member must confirm your own payment.');
-  }
+  // Allowed (the committee asked for it), but kept visible: the history and audit say so.
+  var selfReview = d.submittedByIdx === ctx.idx;
   var office = officeFile_(data.fileId, ctx);
   if (data.decision === 'Approve') {
     var others = duesRows_(r.fy, r.flat_no).rows.filter(function (o) { return o.payment_id !== r.payment_id; });
@@ -818,6 +818,7 @@ function reviewDues_(data, ctx) {
   d.reviewedByRole = ctx.role;
   d.reviewedByIdx = ctx.idx;
   d.reviewedAt = nowIso_();
+  d.selfReviewed = selfReview;
   if (office) {
     d.officeFileId = office.id;
   }
@@ -827,7 +828,7 @@ function reviewDues_(data, ctx) {
   if (office) {
     attachFiles_([office], r.payment_id);
   }
-  audit_(ctx, 'dues_review', '', 'ok', { paymentId: r.payment_id, decision: data.decision, flatNo: r.flat_no, amount: Number(r.amount) });
+  audit_(ctx, 'dues_review', '', 'ok', { paymentId: r.payment_id, decision: data.decision, flatNo: r.flat_no, amount: Number(r.amount), selfReviewed: selfReview });
   var view = duesPaymentView_(saved, true);
   if (r.status === 'Active') {
     mailDuesReceipt_(view);

@@ -874,7 +874,7 @@
   "inbox.screenshot": "Screenshot",
   "inbox.approve": "Approve",
   "inbox.reject": "Reject",
-  "inbox.yours": "You reported this payment yourself, so another person (chairman, secretary or admin) must approve it.",
+  "inbox.yours": "You reported this payment yourself. You can still approve it; it will be marked as approved by the same person.",
   "inbox.committeeOnly": "Only the chairman, secretary or admin approves payments.",
   "inbox.approveTitle": "Approve {amount} from {flat}?",
   "inbox.approveHelp": "Approve only after you see this amount in the society's bank or UPI account. The receipt is sent to the flat.",
@@ -1062,5 +1062,6 @@
   "dues.tile.sumDue": "not paid",
   "dues.tile.sumWaiting": "waiting",
   "dues.tile.sumPaid": "paid",
-  "dues.view.wholeYear": "Whole year"
+  "dues.view.wholeYear": "Whole year",
+  "dues.selfReviewed": "Approved by the same person who reported it"
 }

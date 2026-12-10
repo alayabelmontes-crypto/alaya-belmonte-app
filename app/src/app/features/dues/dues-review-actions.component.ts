@@ -16,7 +16,8 @@ import { OfficeFilePickerComponent } from './office-file-picker.component';
  * chairman, secretary or admin can check it wherever they see it.
  * Approving opens a small step where an office file (bank statement, cash
  * book page) can be added; it is optional. Rejecting asks for a reason.
- * Nobody can approve a payment they reported themselves (`p.mine`).
+ * A payment the user reported themselves (`p.mine`) can still be approved;
+ * the server marks it as reviewed by the same person.
  */
 @Component({
   selector: 'app-dues-review-actions',
@@ -24,9 +25,10 @@ import { OfficeFilePickerComponent } from './office-file-picker.component';
   imports: [OfficeFilePickerComponent, IonButton, IonIcon, IonSpinner, RupeesPipe, TranslatePipe],
   template: `
     @let p = payment();
-    @if (p.mine) {
-      <span class="muted" data-test="review-mine">{{ 'inbox.yours' | t }}</span>
-    } @else if (!canReview()) {
+    @if (p.mine && canReview()) {
+      <span class="own" data-test="review-mine">{{ 'inbox.yours' | t }}</span>
+    }
+    @if (!canReview()) {
       <span class="muted">{{ 'inbox.committeeOnly' | t }}</span>
     } @else if (!approving()) {
       <ion-button size="small" color="success" (click)="approve()" [disabled]="busy()" [attr.data-test]="prefix() + '-approve'">
@@ -62,6 +64,7 @@ import { OfficeFilePickerComponent } from './office-file-picker.component';
     :host(.open) { display: flex; flex-basis: 100%; }
     ion-button { margin: 0; --border-radius: 10px; }
     .muted { font-size: 0.85rem; color: var(--ion-color-medium-shade); }
+    .own { flex-basis: 100%; font-size: 0.85rem; font-weight: 600; color: var(--ion-color-warning-shade); }
     .approve-panel { flex: 1 1 100%; display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 14px; background: #eef8f1; border: 1px solid #cde8d6; cursor: default; }
     .approve-panel p { margin: 0; font-size: 0.86rem; color: var(--ion-color-medium-shade); }
     .panel-actions { display: flex; flex-wrap: wrap; gap: 6px; }

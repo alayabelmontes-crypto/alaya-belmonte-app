@@ -222,6 +222,9 @@
               @if (isCommittee() && p.notes) {
                 <span class="line3 notes">{{ p.notes }}</span>
               }
+              @if (isCommittee() && p.selfReviewed) {
+                <span class="line3 self" data-test="self-reviewed">{{ 'dues.selfReviewed' | t }}</span>
+              }
             </button>
             <div class="actions">
               <ion-button size="small" class="dl" (click)="receipts.download(p)" [disabled]="!!receipts.busy()" data-test="receipt-download">

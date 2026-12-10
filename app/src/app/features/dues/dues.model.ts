@@ -136,8 +136,10 @@ export interface DuesPayment {
   lateFeeCalculated?: number;
   /** "2026-05:12" = May was 12 days late ('year:5' for the full year). */
   lateDays?: string[];
-  /** In the committee's list: reported by the signed-in user (they cannot approve it). */
+  /** In the committee's list: reported by the signed-in user (they may still approve it; that is marked). */
   mine?: boolean;
+  /** Approved or rejected by the same person who reported it. */
+  selfReviewed?: boolean;
 }
 
 /** Owner or tenant, as the resident said ('' = not given yet). */

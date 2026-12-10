@@ -277,15 +277,19 @@ test('chairman / secretary choose: act for the committee or as a resident of the
   assert.equal(call(env, 'duesOverview', {}, asResident).error.code, 403);
   assert.equal(call(env, 'myApplications', {}, asResident).ok, true);
 
-  // Pays like any resident; cannot approve their own payment.
+  // Pays like any resident; may approve their own payment, and that is marked.
   assert.equal(call(env, 'setOccupancy', { occupancy: 'Owner' }, asResident).ok, true);
   const back = call(env, 'switchMode', { mode: 'committee' }, asResident).data;
   assert.equal(back.user.role, 'chairman');
   const p = call(env, 'submitDues', { fy, plan: 'Monthly', months: months[0], mode: 'UPI', reference: '412345678901' }, asResident).data;
   assert.equal(p.flatNo, 'B-101');
   assert.equal(call(env, 'duesInbox', {}, back.token).data.payments[0].mine, true);
-  assert.equal(call(env, 'reviewDues', { paymentId: p.paymentId, decision: 'Approve' }, back.token).error.code, 403);
-  assert.equal(call(env, 'reviewDues', { paymentId: p.paymentId, decision: 'Approve' }, secretary).ok, true);
+  const self = call(env, 'reviewDues', { paymentId: p.paymentId, decision: 'Approve' }, back.token);
+  assert.equal(self.ok, true);
+  assert.equal(self.data.status, 'Active');
+  assert.equal(self.data.selfReviewed, true);
+  assert.ok(auditRows(env).some((r) => r[3] === 'dues_review'));
+  assert.equal(call(env, 'reviewDues', { paymentId: p.paymentId, decision: 'Approve' }, secretary).error.code, 409);
 
   // Only the chairman and secretary have this choice; an admin uses "test as role".
   assert.equal(call(env, 'switchMode', { mode: 'resident' }, admin).error.code, 403);
