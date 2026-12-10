@@ -127,11 +127,14 @@
             <ion-input
               formControlName="reference"
               data-field="dues-reference"
-              [label]="'dues.referenceOptional' | t"
+              [label]="(form.controls.mode.value === 'Cheque' ? 'pay.ref.cheque.label' : 'dues.referenceOptional') | t"
               labelPlacement="stacked"
               fill="outline"
               maxlength="100"
             ></ion-input>
+            @if (submitted() && form.hasError('chequeNumber')) {
+              <p class="error" role="alert" data-test="dues-cheque-error">{{ 'dues.chequeNumberError' | t }}</p>
+            }
             <ion-input
               type="date"
               formControlName="receivedOn"

@@ -282,8 +282,9 @@ function checkPaymentReport_(type, payment, ctx) {
       throw new ApiError(400, 'The screenshot was not found. Please add it again.');
     }
   }
-  if (!reference && !proof) {
-    throw new ApiError(400, 'Please enter the payment reference (UTR, cheque or receipt number) or add a photo of the receipt.');
+  // UPI / bank transfer: a reference or a photo. Cash needs neither (the committee confirms it).
+  if (payment.mode !== 'Cash' && !reference && !proof) {
+    throw new ApiError(400, 'Please enter the payment reference (UTR or transaction number) or add a photo / screenshot.');
   }
   return {
     proof: proof,
@@ -520,6 +521,9 @@ function checkPaymentRecord_(payment) {
   var extra = Object.keys(payment).filter(function (k) { return ['amount', 'mode', 'reference'].indexOf(k) < 0; });
   if (extra.length) {
     throw new ApiError(400, 'Invalid payment details.');
+  }
+  if (payment.mode === 'Cheque' && !/^[0-9]{6}$/.test(reference.trim())) {
+    throw new ApiError(400, 'Please enter the 6-digit cheque number.');
   }
   return { amount: amount, mode: payment.mode, reference: reference.trim() };
 }

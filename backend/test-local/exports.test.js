@@ -41,7 +41,7 @@ test('exportDues: every payment of a year with details, voids included', () => {
   const fy = env.ctx.currentFy_();
   const months = env.ctx.fyMonths_(fy);
   const a = call(env, 'recordDues', { fy, flatNo: 'A-101', plan: 'Monthly', months: months[0], amount: 1500, mode: 'UPI', reference: 'U1', notes: 'office' }, secretary).data;
-  call(env, 'recordDues', { fy, flatNo: 'B-202', plan: 'Yearly', amount: 16500, mode: 'Cheque' }, secretary);
+  call(env, 'recordDues', { fy, flatNo: 'B-202', plan: 'Yearly', amount: 16500, mode: 'Cheque', reference: '004512' }, secretary);
   call(env, 'voidDues', { paymentId: a.paymentId, reason: 'Wrong flat' }, secretary);
   const r = call(env, 'exportDues', { fy }, secretary);
   assert.equal(r.ok, true, JSON.stringify(r));

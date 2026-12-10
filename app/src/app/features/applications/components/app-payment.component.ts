@@ -192,7 +192,8 @@ export class AppPaymentComponent {
     const ref = this.reference().trim();
     let key: string | null = null;
     if (this.mode() === 'Cheque' && !/^\d{6}$/.test(ref)) key = 'appPay.badCheque';
-    else if (!ref && !this.proof()) key = 'appPay.needRef';
+    // UPI / bank transfer: a reference or a photo. Cash needs neither (the committee confirms it).
+    else if (this.mode() !== 'Cash' && !ref && !this.proof()) key = 'appPay.needRef';
     else if (this.mode() === 'Bank transfer' && ref && ref.replace(/\s/g, '').length < 6) key = 'appPay.badBank';
     else if (ref && !/^[A-Za-z0-9\-/ ]+$/.test(ref)) key = 'appPay.badRef';
     else if (!this.paidOn() || this.paidOn() > this.today) key = 'appPay.badDate';

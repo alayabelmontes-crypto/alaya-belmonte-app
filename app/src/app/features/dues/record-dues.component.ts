@@ -31,6 +31,7 @@ import { DuesAmounts, DuesPayment, DuesPlan, DuesRules, LateFee, OCCUPANCIES, Oc
 import { DuesService } from './dues.service';
 import { OfficeFilePickerComponent } from './office-file-picker.component';
 import { PreparedFile } from '../applications/application.model';
+import { chequeNumberValidator } from './cheque.validator';
 
 function today(): string {
   const d = new Date();
@@ -117,7 +118,7 @@ export class RecordDuesComponent {
     reference: ['', Validators.maxLength(100)],
     receivedOn: [today(), Validators.required],
     notes: ['', Validators.maxLength(500)],
-  });
+  }, { validators: chequeNumberValidator() });
 
   readonly maxDate = today();
 

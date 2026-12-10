@@ -354,7 +354,8 @@ export class PayDuesComponent {
     if (this.plan() === 'Monthly' && this.selected().size === 0) return 'pay.err.months';
     // A cheque needs its number (the photo is optional); otherwise a reference or a photo is enough.
     if (this.mode() === 'Cheque' && !this.reference().trim()) return 'pay.err.chequeNo';
-    if (!this.reference().trim() && !this.proof()) return 'pay.err.proof';
+    // UPI / bank transfer: a reference or a photo. Cash needs neither (the committee confirms it).
+    if (this.mode() !== 'Cash' && !this.reference().trim() && !this.proof()) return 'pay.err.proof';
     const ref = this.refProblem();
     if (blocksSending(ref)) return `pay.err.ref.${ref}`;
     if (!this.paidOn() || this.paidOn() > this.maxDate) return 'pay.err.date';

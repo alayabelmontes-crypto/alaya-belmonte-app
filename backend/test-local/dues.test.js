@@ -40,6 +40,8 @@ test('dues: monthly and yearly payments; pending counts; no double payment', () 
   assert.equal(call(env, 'recordDues', { fy, flatNo: 'Z-101', plan: 'Yearly', amount: 1, mode: 'Cash' }, secretary).error.code, 400);
   assert.equal(call(env, 'recordDues', { fy, flatNo: 'B-101', plan: 'Yearly', amount: 1, mode: 'Cash', receivedOn: '2099-01-01' }, secretary).error.code, 400, 'future date');
   r = call(env, 'recordDues', { fy, flatNo: 'B-101', plan: 'Yearly', amount: 18000, mode: 'Cheque' }, secretary);
+  assert.match(r.error.message, /6-digit cheque number/, 'cheque number needed');
+  r = call(env, 'recordDues', { fy, flatNo: 'B-101', plan: 'Yearly', amount: 18000, mode: 'Cheque', reference: '004512' }, secretary);
   assert.equal(r.data.months.length, 12);
 
   const o = call(env, 'duesOverview', {}, secretary).data;

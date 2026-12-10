@@ -444,4 +444,18 @@ test('lift deposit: the resident pays and sends the payment details with the app
   // A cheque needs its number; the photo is optional.
   assert.equal(lift({ mode: 'Cheque', proofFileId: call(env, 'uploadDuesProof', { mimeType: 'image/jpeg', dataBase64: require('./helpers').SAMPLE_FILES['image/jpeg'] }, resident).data.fileId }).error.code, 400);
   assert.equal(lift({ mode: 'Cheque', reference: '123456' }).ok, true);
+  // UPI / bank transfer: a photo alone is enough. Cash: nothing needed, the committee confirms it.
+  const shot = call(env, 'uploadDuesProof', { mimeType: 'image/jpeg', dataBase64: require('./helpers').SAMPLE_FILES['image/jpeg'] }, resident).data.fileId;
+  assert.equal(lift({ mode: 'Bank transfer', proofFileId: shot }).ok, true, 'photo without reference');
+  assert.equal(lift({ mode: 'Bank transfer' }).error.code, 400, 'transfer needs a reference or photo');
+  const cash = lift({ mode: 'Cash' });
+  assert.equal(cash.ok, true, 'cash with no reference or photo');
+  // The chairman confirms the cash and approves: the permit is issued.
+  const approved = call(env, 'decide', { appNo: cash.data.appNo, decision: 'Approved', payment: { amount: 2500, mode: 'Cash' } }, chairman);
+  assert.equal(approved.ok, true, JSON.stringify(approved));
+  assert.equal(approved.data.permitStatus, 'Active');
+  // Paid at the office by cheque: the committee enters it while approving, cheque number required.
+  const byCheque = (reference) => call(env, 'decide', { appNo: office.data.appNo, decision: 'Approved', payment: { amount: 2500, mode: 'Cheque', reference } }, chairman);
+  assert.match(byCheque('').error.message, /6-digit cheque number/);
+  assert.equal(byCheque('004512').data.permitStatus, 'Active');
 });

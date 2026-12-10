@@ -485,6 +485,10 @@ function recordDues_(data, ctx) {
   if (receivedOn > todayIst_()) {
     throw new ApiError(400, 'The payment date cannot be in the future.');
   }
+  if (data.mode === 'Cheque' && !/^[0-9]{6}$/.test(String(data.reference || '').trim())) {
+    // The cheque number is needed; a photo of the cheque is optional.
+    throw new ApiError(400, 'Please enter the 6-digit cheque number.');
+  }
 
   var existing = duesRows_(fy, data.flatNo);
   if (existing.tampered) {
@@ -622,9 +626,10 @@ function duesFlat_(data, ctx) {
     out.canReview = DUES_REVIEW_ROLES.indexOf(ctx.role) >= 0;
   } else {
     var p = ctx.user.profile;
-    var s = getSettings_();
     out.occupancy = { value: p.occupancy || '' };
-    out.upi = s.upiId ? { id: s.upiId, name: s.upiName || FORM_CONFIG.society.name } : null;
+    // Paying from the app (UPI QR / "Pay now") is turned off for now, as the committee asked:
+    // residents pay as usual and report it with a reference or a photo. The UPI ID in Settings is kept.
+    out.upi = null;
   }
   return out;
 }
@@ -716,8 +721,9 @@ function submitDues_(data, ctx) {
     throw new ApiError(400, 'Please choose a year from ' + (current - 3) + ' to ' + (current + 1) + '.');
   }
   var months = duesMonthsFor_(fy, data.plan, data.months);
-  if (!data.reference && !data.proofFileId) {
-    throw new ApiError(400, 'Please enter the payment reference (UTR, cheque or receipt number) or add a photo of the receipt.');
+  // UPI / bank transfer: a reference or a photo. Cash needs neither (the committee confirms it).
+  if (data.mode !== 'Cash' && !data.reference && !data.proofFileId) {
+    throw new ApiError(400, 'Please enter the payment reference (UTR or transaction number) or add a photo / screenshot.');
   }
   if (data.mode === 'Cheque' && !/^[0-9]{6}$/.test(data.reference || '')) {
     // The cheque number is needed; a photo of the cheque is optional.

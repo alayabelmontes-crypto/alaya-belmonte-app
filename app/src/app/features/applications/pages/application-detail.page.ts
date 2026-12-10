@@ -53,6 +53,7 @@ import { AppReceiptDownloadService } from '../../receipt/app-receipt-download.se
 import { IssuePanelComponent } from '../components/issue-panel.component';
 import { StatusChipComponent } from '../components/status-chip.component';
 import { fieldLabel, formType } from '../form-config';
+import { chequeNumberValidator } from '../../dues/cheque.validator';
 
 @Component({
   selector: 'app-application-detail',
@@ -153,7 +154,7 @@ export class ApplicationDetailPage implements ViewWillEnter {
     mode: this.fb.nonNullable.control<PaymentMode>('Cash'),
     reference: this.fb.nonNullable.control('', [Validators.maxLength(60)]),
     remarks: this.fb.nonNullable.control('', [Validators.maxLength(1000)]),
-  });
+  }, { validators: chequeNumberValidator('mode', 'reference', 'amount') });
 
   ionViewWillEnter(): void {
     void this.load();
@@ -229,7 +230,8 @@ export class ApplicationDetailPage implements ViewWillEnter {
     const a = this.app();
     const kind = this.dialog();
     if (!a || !kind || this.saving()) return;
-    if (this.decisionForm.invalid) {
+    // A rejection only needs its reason (payment fields are for approving).
+    if (kind === 'approve' ? this.decisionForm.invalid : this.decisionForm.controls.remarks.invalid) {
       this.decisionForm.markAllAsTouched();
       return;
     }

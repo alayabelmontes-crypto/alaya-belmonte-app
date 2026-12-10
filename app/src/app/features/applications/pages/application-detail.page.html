@@ -258,8 +258,11 @@
                       <ion-select-option [value]="m">{{ 'paymentMode.' + m | t }}</ion-select-option>
                     }
                   </ion-select>
-                  <ion-input formControlName="reference" [label]="'detail.paymentReference' | t" labelPlacement="stacked" fill="outline"
+                  <ion-input formControlName="reference" [label]="(decisionForm.controls.mode.value === 'Cheque' ? 'pay.ref.cheque.label' : 'detail.paymentReference') | t" labelPlacement="stacked" fill="outline"
                     maxlength="60" [helperText]="'detail.paymentReferenceHelp' | t" data-field="reference"></ion-input>
+                  @if (decisionForm.touched && decisionForm.hasError('chequeNumber')) {
+                    <p class="error" role="alert" data-test="cheque-error">{{ 'detail.chequeNumberError' | t }}</p>
+                  }
                 }
                 <ion-textarea formControlName="remarks"
                   [label]="(dialog() === 'reject' ? 'detail.rejectReason' : 'detail.remarksOptional') | t" labelPlacement="stacked"

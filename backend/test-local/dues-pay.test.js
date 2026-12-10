@@ -106,6 +106,8 @@ test('rates: owner 3000 / tenant 3500 a month; the full year at once is 11 month
   assert.equal(s({ fy: '2001-02' }).error.code, 400);
   assert.equal(s({ months: '' }).error.code, 400);
   assert.equal(s({ proofFileId: 'f'.repeat(32), reference: undefined }).error.code, 400, 'unknown screenshot');
+  assert.equal(s({ mode: 'Cash', reference: undefined, months: w4.months[5] }).ok, true, 'cash needs no reference or photo');
+  assert.equal(s({ mode: 'Bank transfer', reference: undefined, months: w4.months[6] }).error.code, 400, 'transfer needs a reference or photo');
 
   // Rates of 0: online payment is refused.
   const w5 = world();
