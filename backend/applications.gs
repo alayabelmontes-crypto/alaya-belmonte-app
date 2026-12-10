@@ -153,6 +153,9 @@ function detailView_(app, ctx) {
   view.approvedAt = app.row.final_status === 'Approved' ? (p.approvedAt || '') : '';
   view.decidedByRole = p.decidedByRole || '';
   view.permit = permitView_(app);
+  // ANY: one approval is final. BOTH: the chairman and the secretary each approve.
+  view.approvalRule = getSettings_().approvalRule;
+  view.myDecision = ctx.role === 'chairman' ? app.row.chairman_decision : ctx.role === 'secretary' ? app.row.secretary_decision : '';
   // Signed code for the QR on the approval letter (checked with verifyDocument).
   view.verifyCode = app.row.final_status === 'Approved' || (isIssueType_(app.row.type) && app.row.issue_status === 'Resolved') ? docCode_(app.row.app_no) : '';
   view.can = {

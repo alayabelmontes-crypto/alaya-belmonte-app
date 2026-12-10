@@ -264,8 +264,15 @@ test('workflow BOTH: needs both approvals', () => {
   const { env, resident, chairman, secretary } = world();
   setSetting(env, 'approvalRule', 'BOTH');
   const appNo = submit(env, resident, 'rentAgreement').data.appNo;
-  assert.equal(call(env, 'decide', { appNo, chairmanDecision: 'Approved' }, chairman).data.finalStatus, 'Pending');
-  assert.equal(call(env, 'decide', { appNo, secretaryDecision: 'Approved' }, secretary).data.finalStatus, 'Approved');
+  const first = call(env, 'decide', { appNo, chairmanDecision: 'Approved' }, chairman).data;
+  assert.equal(first.finalStatus, 'Pending');
+  assert.equal(first.approvalRule, 'BOTH');
+  assert.equal(first.myDecision, 'Approved', 'the chairman sees their own approval');
+  assert.equal(first.verifyCode, '', 'no letter yet');
+  assert.equal(call(env, 'getApplication', { appNo }, secretary).data.myDecision, 'Pending', 'the secretary still has to');
+  const done = call(env, 'decide', { appNo, secretaryDecision: 'Approved' }, secretary).data;
+  assert.equal(done.finalStatus, 'Approved');
+  assert.ok(done.verifyCode, 'letter ready after both');
 });
 
 test('workflow: reject wins; payment rejected rejects', () => {

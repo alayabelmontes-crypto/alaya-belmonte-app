@@ -203,3 +203,25 @@ dd {
 .pay-report { border-left: 5px solid var(--ion-color-warning); }
 .mono { font-family: monospace; }
 .receipt-buttons { display: flex; flex-wrap: wrap; gap: 8px; ion-button { flex: 1 1 200px; margin: 0; } }
+
+.waiting {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  margin: 0 0 12px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: #fff6e0;
+  color: #6b4a00;
+
+  ion-icon {
+    flex: none;
+    font-size: 22px;
+    margin-top: 1px;
+  }
+
+  p {
+    margin: 0;
+    line-height: 1.4;
+  }
+}

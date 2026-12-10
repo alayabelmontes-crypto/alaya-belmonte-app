@@ -130,6 +130,12 @@ export class ApplicationDetailPage implements ViewWillEnter {
     const c = this.app()?.can;
     return !!c && (c.chairman || c.secretary);
   });
+  /** BOTH rule: this chairman / secretary already approved; the other one still has to. */
+  readonly waitingForOther = computed(() => {
+    const a = this.app();
+    return !!a && a.approvalRule === 'BOTH' && a.myDecision === 'Approved' && a.finalStatus === 'Pending';
+  });
+  readonly otherRole = computed(() => (this.session.role() === 'chairman' ? 'secretary' : 'chairman'));
   readonly needsPayment = computed(() => {
     const a = this.app();
     return !!a && a.paymentApplicable && (a.paymentStatus === 'Pending' || a.paymentStatus === 'Rejected');
@@ -269,8 +275,13 @@ export class ApplicationDetailPage implements ViewWillEnter {
       const updated = await this.apps.decide(req);
       this.setApp(updated);
       const changed = before !== updated.finalStatus;
+      const waiting = req.decision === 'Approved' && updated.finalStatus === 'Pending';
       await this.toast(
-        changed ? this.i18n.t('detail.savedStatus', { status: this.i18n.t('status.' + updated.finalStatus) }) : this.i18n.t('common.saved'),
+        changed
+          ? this.i18n.t('detail.savedStatus', { status: this.i18n.t('status.' + updated.finalStatus) })
+          : waiting
+            ? this.i18n.t('detail.savedWaiting', { role: this.i18n.t('role.' + this.otherRole()) })
+            : this.i18n.t('common.saved'),
         'success',
       );
       return true;
@@ -283,7 +294,15 @@ export class ApplicationDetailPage implements ViewWillEnter {
   }
 
   private async toast(message: string, color: string): Promise<void> {
-    const t = await this.toasts.create({ message, color, duration: 3000, position: 'top' });
+    // A problem stays until it is read (with a close button); good news goes away by itself.
+    const problem = color === 'danger';
+    const t = await this.toasts.create({
+      message,
+      color,
+      duration: problem ? 8000 : 3000,
+      position: 'top',
+      buttons: problem ? [{ text: 'OK', role: 'cancel' }] : [],
+    });
     await t.present();
   }
 }

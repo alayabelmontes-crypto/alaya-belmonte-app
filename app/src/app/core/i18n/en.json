@@ -1182,5 +1182,8 @@
   "verify.help.permit.invalid": "This code was changed or copied. Do not accept this permit.",
   "verify.help.permit.notFound": "No lift permit has this number.",
   "detail.chequeNumberError": "Enter the 6-digit cheque number. A photo of the cheque is optional.",
-  "dues.chequeNumberError": "Enter the 6-digit cheque number. A photo of the cheque is optional."
+  "dues.chequeNumberError": "Enter the 6-digit cheque number. A photo of the cheque is optional.",
+  "detail.bothApprovals": "Both the chairman and the secretary must approve. The permit / approval letter (PDF) is ready after both approve.",
+  "detail.waitingOther": "You approved. Waiting for the {role} to approve. The permit / approval letter (PDF) will be ready after that.",
+  "detail.savedWaiting": "Your approval is saved. Waiting for the {role}."
 }

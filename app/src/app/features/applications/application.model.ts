@@ -78,6 +78,10 @@ export interface ApplicationDetail extends ApplicationSummary {
   approvedAt?: string;
   /** Role that made the final decision (chairman, secretary or admin). */
   decidedByRole?: string;
+  /** ANY: one approval is final. BOTH: the chairman and the secretary each approve. */
+  approvalRule?: 'ANY' | 'BOTH';
+  /** The chairman's or secretary's own decision (empty for others). */
+  myDecision?: string;
   /** Signed code for the verify QR on the approval letter (approved only). */
   verifyCode?: string;
   /** Lift permit (approved lift applications). */

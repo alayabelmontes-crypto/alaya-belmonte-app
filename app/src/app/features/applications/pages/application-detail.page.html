@@ -197,8 +197,17 @@
         <ion-card class="decide" data-test="decide">
           <ion-card-header><ion-card-title>{{ 'detail.decision' | t }}</ion-card-title></ion-card-header>
           <ion-card-content>
-            @if (a.finalStatus === 'Pending') {
-              <p class="hint">{{ 'detail.oneApproval' | t }}</p>
+            @if (a.finalStatus === 'Pending' && waitingForOther()) {
+              <div class="waiting" role="status" data-test="waiting-other">
+                <ion-icon name="hourglass-outline" aria-hidden="true"></ion-icon>
+                <p>{{ 'detail.waitingOther' | t: { role: ('role.' + otherRole() | t) } }}</p>
+              </div>
+              <ion-button color="danger" fill="outline" size="small" (click)="openDecision('reject')" data-test="reject">
+                <ion-icon slot="start" name="close-circle-outline" aria-hidden="true"></ion-icon>
+                {{ 'detail.reject' | t }}
+              </ion-button>
+            } @else if (a.finalStatus === 'Pending') {
+              <p class="hint">{{ (a.approvalRule === 'BOTH' ? 'detail.bothApprovals' : 'detail.oneApproval') | t }}</p>
               @if (needsPayment()) {
                 <p class="due">
                   <ion-icon name="cash-outline" aria-hidden="true"></ion-icon>
