@@ -1,6 +1,6 @@
 import { Component, computed, input, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { IonButton, IonIcon, IonInput, IonNote, IonSpinner } from '@ionic/angular/standalone';
+import { IonButton, IonIcon, IonInput, IonSpinner } from '@ionic/angular/standalone';
 
 import { TranslatePipe } from '../../../core/i18n/translate.pipe';
 import { InputMaskDirective } from '../../../shared/input-mask.directive';
@@ -33,7 +33,7 @@ function todayIso(): string {
 @Component({
   selector: 'app-app-payment',
   standalone: true,
-  imports: [FormsModule, IonButton, IonIcon, IonInput, IonNote, IonSpinner, InputMaskDirective, RupeesPipe, TranslatePipe],
+  imports: [FormsModule, IonButton, IonIcon, IonInput, IonSpinner, InputMaskDirective, RupeesPipe, TranslatePipe],
   template: `
     <section class="pay surface" data-test="app-payment">
       <h2>

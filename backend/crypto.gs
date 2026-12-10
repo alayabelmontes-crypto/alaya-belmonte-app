@@ -260,6 +260,15 @@ function verifyPermitSignature_(permitNo, validDate, signature) {
   return constantTimeEquals_(permitSignature_(permitNo, validDate), String(signature || ''));
 }
 
+/** Signature for the "verify" QR on approval letters and maintenance receipts. */
+function docSignature_(ref) {
+  return base64UrlEncode_(hmacBytes_('verify|' + ref, CONFIG.KEYS.PERMIT));
+}
+
+function verifyDocSignature_(ref, signature) {
+  return constantTimeEquals_(docSignature_(ref), String(signature || ''));
+}
+
 /** Short, non-secret fingerprint of a key, to check a restored backup matches. */
 function keyFingerprint_(name) {
   var digest = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, Utilities.base64Encode(keyBytes_(name)), Utilities.Charset.UTF_8);

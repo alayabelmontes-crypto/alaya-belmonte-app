@@ -1,0 +1,84 @@
+<ion-header>
+  <ion-toolbar>
+    <ion-buttons slot="start">
+      <ion-back-button defaultHref="/home"></ion-back-button>
+    </ion-buttons>
+    <ion-title>{{ 'verify.title' | t }}</ion-title>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content>
+  <main class="page-narrow ion-padding">
+    @if (scanning()) {
+      <section class="camera">
+        <video #video autoplay muted playsinline aria-label="Camera"></video>
+        <div class="frame" aria-hidden="true"></div>
+        <p class="camera-hint">{{ 'scan.pointCamera' | t }}</p>
+        <ion-button expand="block" fill="outline" color="light" (click)="stopScan()">{{ 'common.cancel' | t }}</ion-button>
+      </section>
+    } @else {
+      @if (checking()) {
+        <div class="center"><ion-spinner name="crescent"></ion-spinner><p>{{ 'scan.checking' | t }}</p></div>
+      } @else if (result(); as r) {
+        <section [class]="'result tone-' + tone()" role="status" data-test="verify-result">
+          <div class="verdict">
+            <ion-icon [name]="tone() === 'ok' ? 'checkmark-circle-outline' : tone() === 'warn' ? 'warning-outline' : 'close-circle-outline'" aria-hidden="true"></ion-icon>
+            <div>
+              <h1>{{ 'verify.result.' + r.result | t }}</h1>
+              <p>{{ 'verify.help.' + r.kind + '.' + r.result | t }}</p>
+            </div>
+          </div>
+          <p class="kind">
+            <span>{{ kindLabel() }}</span>
+            <strong>{{ ref() }}</strong>
+          </p>
+          @if (r.flatNo) {
+            <div class="flat">
+              <span>{{ 'receipt.flat' | t }}</span>
+              <strong>{{ r.flatNo }}</strong>
+            </div>
+            <dl>
+              @for (l of lines(); track l.label) {
+                <dt>{{ l.label }}</dt>
+                <dd class="pre">{{ l.value }}</dd>
+              }
+            </dl>
+            <p class="compare">{{ 'verify.compare' | t }}</p>
+          }
+        </section>
+        <ion-button expand="block" (click)="reset()" data-test="verify-again">
+          <ion-icon slot="start" name="scan-outline" aria-hidden="true"></ion-icon>
+          {{ 'verify.again' | t }}
+        </ion-button>
+      } @else {
+        <section class="intro">
+          <div class="intro-icon"><ion-icon name="shield-checkmark-outline" aria-hidden="true"></ion-icon></div>
+          <h1>{{ 'verify.heading' | t }}</h1>
+          <p>{{ 'verify.intro' | t }}</p>
+          @if (cameraSupported) {
+            <ion-button expand="block" size="large" (click)="startScan()" data-test="verify-scan">
+              <ion-icon slot="start" name="scan-outline" aria-hidden="true"></ion-icon>
+              {{ 'scan.start' | t }}
+            </ion-button>
+          }
+        </section>
+      }
+
+      @if (error()) {
+        <p class="error" role="alert">{{ error() }}</p>
+      }
+
+      @if (!result() && !checking()) {
+        <form class="manual" (ngSubmit)="checkTyped()">
+          <h2>{{ 'scan.manualTitle' | t }}</h2>
+          <ion-input [(ngModel)]="typed" name="typed" [label]="'verify.manualLabel' | t" labelPlacement="stacked" fill="outline"
+            placeholder="AB-00012 / MD-00034" autocapitalize="characters" data-field="verify-manual"></ion-input>
+          <ion-button type="submit" expand="block" fill="outline" [disabled]="!typed.trim()" data-test="verify-typed">
+            <ion-icon slot="start" name="keypad-outline" aria-hidden="true"></ion-icon>
+            {{ 'scan.check' | t }}
+          </ion-button>
+        </form>
+      }
+    }
+  </main>
+</ion-content>

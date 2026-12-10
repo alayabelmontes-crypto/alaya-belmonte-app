@@ -82,3 +82,13 @@ export function realRoleGuard(roles: readonly Role[]): CanActivateFn {
     return router.parseUrl(session.user() ? '/home' : '/login');
   };
 }
+
+/** The chairman or secretary opening a lift permit link (/scan?code=...) checks it on /verify instead. */
+export const committeeToVerify: CanActivateFn = (route) => {
+  const session = inject(SessionStore);
+  const role = session.role();
+  if (session.isApproved() && (role === 'chairman' || role === 'secretary')) {
+    return inject(Router).createUrlTree(['/verify'], { queryParams: route.queryParams });
+  }
+  return true;
+};

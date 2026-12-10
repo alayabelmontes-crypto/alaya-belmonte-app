@@ -146,6 +146,16 @@
             </ion-button>
           }
         </div>
+        @if (!isSupervisor()) {
+          <a class="scan-tile surface" routerLink="/verify" data-test="home-verify">
+            <span class="tile-icon tone-teal"><ion-icon name="shield-checkmark-outline" aria-hidden="true"></ion-icon></span>
+            <span>
+              <strong>{{ 'verify.heading' | t }}</strong>
+              <span class="hint">{{ 'verify.homeHint' | t }}</span>
+            </span>
+            <ion-icon name="chevron-forward-outline" aria-hidden="true"></ion-icon>
+          </a>
+        }
       } @else if (role() === 'security') {
         <a class="scan-tile surface" routerLink="/scan" data-test="home-scan">
           <span class="tile-icon tone-blue"><ion-icon name="qr-code-outline" aria-hidden="true"></ion-icon></span>

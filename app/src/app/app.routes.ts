@@ -1,5 +1,5 @@
 import { Routes } from '@angular/router';
-import { authGuard, guestGuard, pendingGuard, realRoleGuard, roleGuard } from './core/guards/guards';
+import { authGuard, guestGuard, pendingGuard, committeeToVerify, realRoleGuard, roleGuard } from './core/guards/guards';
 import { COMMITTEE_ROLES } from './core/models/role';
 
 export const routes: Routes = [
@@ -121,8 +121,15 @@ export const routes: Routes = [
         loadComponent: () => import('./features/dues/dues-receipt.page').then((m) => m.DuesReceiptPage),
       },
       {
+        // Committee: verify the QR on a receipt, letter or permit.
+        path: 'verify',
+        canActivate: [roleGuard(['chairman', 'secretary', 'admin'])],
+        loadComponent: () => import('./features/verify/verify.page').then((m) => m.VerifyPage),
+      },
+      {
+        // A lift permit QR opens /scan: the chairman and secretary are sent to /verify.
         path: 'scan',
-        canActivate: [roleGuard(['security', 'admin'])],
+        canActivate: [committeeToVerify, roleGuard(['security', 'admin'])],
         loadComponent: () => import('./features/scan/scan.page').then((m) => m.ScanPage),
       },
       {

@@ -200,6 +200,8 @@ function duesPaymentView_(r, withDetails) {
     view.lateDays = d.lateDays || [];
     view.officeFileId = d.officeFileId || '';
     view.selfReviewed = !!d.selfReviewed;
+    // Signed code for the QR on the receipt (checked with verifyDocument).
+    view.verifyCode = r.status === 'Active' ? docCode_(r.payment_id) : '';
   }
   return view;
 }
@@ -717,8 +719,9 @@ function submitDues_(data, ctx) {
   if (!data.reference && !data.proofFileId) {
     throw new ApiError(400, 'Please enter the payment reference (UTR, cheque or receipt number) or add a photo of the receipt.');
   }
-  if (data.mode === 'Cheque' && data.reference && !/^[0-9]{6}$/.test(data.reference)) {
-    throw new ApiError(400, 'A cheque number has exactly 6 digits.');
+  if (data.mode === 'Cheque' && !/^[0-9]{6}$/.test(data.reference || '')) {
+    // The cheque number is needed; a photo of the cheque is optional.
+    throw new ApiError(400, 'Please enter the 6-digit cheque number.');
   }
   if (data.mode === 'Bank transfer' && data.reference && data.reference.replace(/\s/g, '').length < 6) {
     throw new ApiError(400, 'A bank reference has at least 6 characters.');

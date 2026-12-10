@@ -17,6 +17,7 @@ import { TranslatePipe } from '../../core/i18n/translate.pipe';
 import { COMMITTEE_ROLES } from '../../core/models/role';
 import { SessionStore } from '../../core/session/session.store';
 import { SOCIETY } from '../../core/society/society';
+import { appOrigin } from '../receipt/receipt';
 import { ReceiptViewComponent } from '../receipt/receipt-view.component';
 import { DuesPayment, buildDuesReceipt } from './dues.model';
 import { DuesService } from './dues.service';
@@ -65,11 +66,11 @@ export class DuesReceiptPage implements ViewWillEnter {
   private readonly t = (key: string, params?: Record<string, string | number>) => this.i18n.t(key, params);
   readonly receipt = computed(() => {
     const p = this.payment();
-    return p ? buildDuesReceipt(p, this.t, SOCIETY.name) : null;
+    return p ? buildDuesReceipt(p, this.t, SOCIETY.name, '₹', appOrigin()) : null;
   });
   readonly pdfReceipt = computed(() => {
     const p = this.payment();
-    return p ? buildDuesReceipt(p, this.t, SOCIETY.name, 'Rs. ') : null;
+    return p ? buildDuesReceipt(p, this.t, SOCIETY.name, 'Rs. ', appOrigin()) : null;
   });
 
   ionViewWillEnter(): void {

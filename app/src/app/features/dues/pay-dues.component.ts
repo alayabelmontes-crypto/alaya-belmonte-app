@@ -352,6 +352,8 @@ export class PayDuesComponent {
   problem(): string | null {
     if (!this.occupancy()) return 'pay.err.occupancy';
     if (this.plan() === 'Monthly' && this.selected().size === 0) return 'pay.err.months';
+    // A cheque needs its number (the photo is optional); otherwise a reference or a photo is enough.
+    if (this.mode() === 'Cheque' && !this.reference().trim()) return 'pay.err.chequeNo';
     if (!this.reference().trim() && !this.proof()) return 'pay.err.proof';
     const ref = this.refProblem();
     if (blocksSending(ref)) return `pay.err.ref.${ref}`;

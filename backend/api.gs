@@ -434,6 +434,13 @@ function actionTable_() {
       handler: verifyPermit_
     },
 
+    /* Chairman / secretary: check the "verify" QR on a letter, permit or maintenance receipt. */
+    verifyDocument: {
+      roles: ['chairman', 'secretary', 'admin'],
+      schema: { code: { type: 'string', required: true, max: 200, label: 'Code' } },
+      handler: verifyDocument_
+    },
+
     /* Supervisor: approved vehicle stickers only (flat and vehicle details). */
     supervisorList: {
       roles: ['supervisor', 'admin'],

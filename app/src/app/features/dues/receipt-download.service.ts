@@ -3,6 +3,7 @@ import { ToastController } from '@ionic/angular/standalone';
 
 import { I18nService } from '../../core/i18n/i18n.service';
 import { SOCIETY } from '../../core/society/society';
+import { appOrigin } from '../receipt/receipt';
 import { receiptPdf } from '../receipt/receipt-pdf';
 import { DuesPayment, buildDuesReceipt } from './dues.model';
 
@@ -20,7 +21,7 @@ export class ReceiptDownloadService {
     this.busy.set(p.paymentId);
     try {
       const t = (key: string, params?: Record<string, string | number>) => this.i18n.t(key, params);
-      const r = buildDuesReceipt(p, t, SOCIETY.name, 'Rs. ');
+      const r = buildDuesReceipt(p, t, SOCIETY.name, 'Rs. ', appOrigin());
       let qr: string | null = null;
       if (r.qrText) {
         const QRCode = await import('qrcode');

@@ -78,6 +78,8 @@ export interface ApplicationDetail extends ApplicationSummary {
   approvedAt?: string;
   /** Role that made the final decision (chairman, secretary or admin). */
   decidedByRole?: string;
+  /** Signed code for the verify QR on the approval letter (approved only). */
+  verifyCode?: string;
   /** Lift permit (approved lift applications). */
   permit?: Permit | null;
   can: { chairman: boolean; secretary: boolean; payment: boolean; remarks: boolean; issue?: boolean; feedback?: boolean };

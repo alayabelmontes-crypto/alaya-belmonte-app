@@ -1,0 +1,19 @@
+.kind {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  margin: 12px 0;
+  color: var(--ion-color-medium-shade);
+
+  strong {
+    color: var(--ion-text-color);
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.compare {
+  margin: 12px 0 0;
+  font-size: 0.9rem;
+  color: var(--ion-color-medium-shade);
+}

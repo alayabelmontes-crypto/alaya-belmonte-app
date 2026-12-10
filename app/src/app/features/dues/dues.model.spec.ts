@@ -69,6 +69,10 @@ describe('dues model', () => {
     const v = buildDuesReceipt({ ...p, status: 'Void', voidReason: 'Wrong flat' }, t, 'x');
     expect(v.void).toBeTrue();
     expect(v.remarks).toBe('dues.voidNote(reason=Wrong flat)');
+    expect(r.qrText).toBeNull();
+    const signed = buildDuesReceipt({ ...p, verifyCode: 'ABV1.MD-00003.sig' }, t, 'x', '₹', 'https://society.example');
+    expect(signed.qrText).toBe('https://society.example/verify?code=ABV1.MD-00003.sig');
+    expect(signed.qrCaption).toBe('receipt.qrVerifyCaption');
     const tenant = buildDuesReceipt({ ...p, occupancy: 'Tenant' }, t, 'x');
     expect(tenant.details.map((d) => d.value)).toEqual(['B-1203', 'dues.occ.Tenant', '2026-27', 'dues.planName.Monthly', 'Apr–May 2026']);
   });

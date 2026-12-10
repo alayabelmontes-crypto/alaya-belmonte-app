@@ -30,8 +30,10 @@ export interface Receipt {
   details: ReceiptLine[];
   payment: ReceiptLine[];
   remarks: string;
-  /** Text of the QR code (lift permits), or null. */
+  /** Text of the QR code (lift permit, or the committee's verify link), or null. */
   qrText: string | null;
+  /** Caption under the QR code. */
+  qrCaption: string;
   note: string;
   fileName: string;
 }
@@ -74,6 +76,11 @@ export function appOrigin(loc: { origin: string; protocol: string } = location):
 /** Text of the permit QR code: a link to the app's scanner, so any phone camera can open it. */
 export function permitQrText(code: string, origin: string): string {
   return `${origin.replace(/\/+$/, '')}/scan?code=${encodeURIComponent(code)}`;
+}
+
+/** Link in the "verify" QR on letters and maintenance receipts (opens the committee's verify page). */
+export function verifyQrText(code: string, origin: string): string {
+  return `${origin.replace(/\/+$/, '')}/verify?code=${encodeURIComponent(code)}`;
 }
 
 /** The permit code inside a scanned QR text (a link or the bare code), or the text as typed. */
@@ -124,7 +131,9 @@ export function buildReceipt(app: ApplicationDetail, t: Translate, origin: strin
     details,
     payment,
     remarks: app.remarks || '',
-    qrText: permit ? permitQrText(permit.code, origin) : null,
+    // A lift permit keeps the guard's QR (the committee can scan it too); other letters get the verify QR.
+    qrText: permit ? permitQrText(permit.code, origin) : app.verifyCode ? verifyQrText(app.verifyCode, origin) : null,
+    qrCaption: permit ? t('receipt.qrCaption') : t('receipt.qrVerifyCaption'),
     note: permit ? t('receipt.liftNote') : t('receipt.note'),
     fileName: `${app.appNo}-receipt.pdf`,
   };

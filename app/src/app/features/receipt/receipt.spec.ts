@@ -1,5 +1,5 @@
 import { ApplicationDetail } from '../applications/application.model';
-import { appOrigin, buildReceipt, formatDate, formatDateTime, formatRupees, permitCodeFrom, permitQrText } from './receipt';
+import { appOrigin, buildReceipt, formatDate, formatDateTime, formatRupees, permitCodeFrom, permitQrText, verifyQrText } from './receipt';
 
 const t = (key: string, params?: Record<string, string | number>) =>
   params ? `${key}(${Object.entries(params).map(([k, v]) => `${k}=${v}`).join(',')})` : key;
@@ -70,6 +70,14 @@ describe('receipt', () => {
     expect(JSON.stringify(r)).not.toContain('Ravi');
     expect(JSON.stringify(r)).not.toContain('9876543210');
     expect(r.qrText).toBeNull();
+  });
+
+  it('puts the committee verify QR on other approval letters', () => {
+    const r = buildReceipt(app({ type: 'vehicleSticker', permit: null, verifyCode: 'ABV1.AB-00012.sig' }), t, 'https://society.example/')!;
+    expect(r.qrText).toBe('https://society.example/verify?code=ABV1.AB-00012.sig');
+    expect(r.qrCaption).toBe('receipt.qrVerifyCaption');
+    expect(permitCodeFrom(r.qrText!)).toBe('ABV1.AB-00012.sig');
+    expect(verifyQrText('a b', 'https://x')).toBe('https://x/verify?code=a%20b');
   });
 
   it('has no receipt before approval, for complaints, or a QR code for a cancelled permit', () => {

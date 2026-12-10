@@ -97,7 +97,8 @@ test('rates: owner 3000 / tenant 3500 a month; the full year at once is 11 month
   assert.equal(s({ amount: 1 }).error.code, 400, 'amount is not an input');
   assert.equal(s({ mode: 'Cash', reference: '57' }).ok, true, 'cash paid at the office can be reported');
   assert.equal(s({ mode: 'Card' }).error.code, 400);
-  assert.match(s({ mode: 'Cheque', reference: '1312' }).error.message, /exactly 6 digits/);
+  assert.match(s({ mode: 'Cheque', reference: '1312' }).error.message, /6-digit cheque number/);
+  assert.match(s({ mode: 'Cheque', reference: '', proofFileId: '0123456789abcdef0123456789abcdef' }).error.message, /6-digit cheque number/);
   assert.match(s({ mode: 'Bank transfer', reference: '123' }).error.message, /at least 6/);
   assert.equal(s({ reference: undefined }).error.code, 400, 'reference or screenshot needed');
   assert.equal(s({ reference: '<script>' }).error.code, 400);

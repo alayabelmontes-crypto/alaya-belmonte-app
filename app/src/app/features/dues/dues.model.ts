@@ -1,6 +1,6 @@
 import { Role } from '../../core/models/role';
 import { PaymentMode } from '../applications/application.model';
-import { Receipt, Translate, formatDate, formatRupees } from '../receipt/receipt';
+import { Receipt, Translate, formatDate, formatRupees, verifyQrText } from '../receipt/receipt';
 
 /**
  * Society maintenance dues. The year is the Indian financial year (April to
@@ -140,6 +140,8 @@ export interface DuesPayment {
   mine?: boolean;
   /** Approved or rejected by the same person who reported it. */
   selfReviewed?: boolean;
+  /** Signed code for the verify QR on the receipt (active payments only). */
+  verifyCode?: string;
 }
 
 /** Owner or tenant, as the resident said ('' = not given yet). */
@@ -400,7 +402,7 @@ export function upiNote(flatNo: string, fy: string, keys: string[], t: Translate
 }
 
 /** Receipt of a maintenance payment (on screen, PDF, print). */
-export function buildDuesReceipt(p: DuesPayment, t: Translate, societyName: string, currency = '₹'): Receipt {
+export function buildDuesReceipt(p: DuesPayment, t: Translate, societyName: string, currency = '₹', origin = ''): Receipt {
   const isVoid = p.status === 'Void';
   return {
     society: societyName,
@@ -432,7 +434,8 @@ export function buildDuesReceipt(p: DuesPayment, t: Translate, societyName: stri
       { label: t('receipt.receivedOn'), value: formatDate(p.receivedOn) },
     ],
     remarks: isVoid ? t('dues.voidNote', { reason: p.voidReason }) : '',
-    qrText: null,
+    qrText: p.verifyCode && origin ? verifyQrText(p.verifyCode, origin) : null,
+    qrCaption: t('receipt.qrVerifyCaption'),
     note: t('dues.receiptNote'),
     fileName: `${p.paymentId}-maintenance-receipt.pdf`,
   };

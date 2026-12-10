@@ -46,6 +46,7 @@ const MATRIX = {
   supervisorList:        [D,       D,       D,        A,         D,       A,     D,      D],
   updateSticker:         [D,       D,       D,        A,         D,       A,     D,      D],
   verifyPermit:          [D,       D,       D,        D,         A,       A,     D,      D],
+  verifyDocument:        [D,       A,       A,        D,         D,       A,     D,      D],
   issueUpdate:           [D,       A,       A,        D,         D,       A,     D,      D],
   issueFeedback:         [A,       D,       D,        D,         D,       D,     D,      D],
   dashboard:             [D,       A,       A,        D,         D,       A,     D,      D],
@@ -79,6 +80,7 @@ function sampleData(action, env, ctx = {}) {
     case 'downloadFile': return { token: ctx.fileToken || 'not.valid' };
     case 'supervisorList': return {};
     case 'verifyPermit': return { code: 'AB-00001' };
+    case 'verifyDocument': return { code: 'AB-00001' };
     case 'issueUpdate': return { appNo: ctx.appNo, action: 'update', note: 'Plumber called' };
     case 'issueFeedback': return { appNo: ctx.appNo, resolved: true, rating: 5 };
     case 'dashboard': return { fresh: true };

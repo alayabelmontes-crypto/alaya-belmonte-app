@@ -49,7 +49,7 @@ export async function receiptPdf(r: Receipt, qrDataUrl: string | null, generated
   if (qrDataUrl) {
     doc.addImage(qrDataUrl, 'PNG', W - M - qrSize, qrTop, qrSize, qrSize);
     doc.setFontSize(8);
-    doc.text('Security: scan to check', W - M - qrSize / 2, qrTop + qrSize + 4, { align: 'center' });
+    doc.text(r.qrCaption, W - M - qrSize / 2, qrTop + qrSize + 4, { align: 'center' });
   }
   const textWidth = qrDataUrl ? W - 2 * M - qrSize - 6 : W - 2 * M;
 
