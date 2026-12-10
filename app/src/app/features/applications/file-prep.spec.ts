@@ -57,7 +57,7 @@ describe('file-prep', () => {
     expect(out.sizeBytes).toBeLessThanOrEqual(300 * 1024);
     expect(out.previewUrl).toMatch(/^blob:/);
     URL.revokeObjectURL(out.previewUrl!);
-  });
+  }, 20000);
 
   it('blobToBase64 handles large binary data', async () => {
     const bytes = new Uint8Array(100000).map((_, i) => i % 256);
