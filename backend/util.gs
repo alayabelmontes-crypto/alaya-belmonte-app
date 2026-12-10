@@ -90,8 +90,25 @@ function jsonOut_(obj) {
 /* Table helpers: rows as objects keyed by the SHEETS headers.          */
 /* ------------------------------------------------------------------ */
 
-/** Converts a cell read from the Sheet to the string form the app uses. */
-function cellToString_(value) {
+/**
+ * Converts a cell read from the Sheet to the string form the app uses.
+ * Google Sheets sometimes turns text such as "2026-05" or "2026-12-10" into
+ * a real date (for example when a cell lost its plain-text format). Such a
+ * value no longer matches the row signature, so date-only columns are turned
+ * back into the exact text the app wrote: months "yyyy-MM", other dates
+ * "yyyy-MM-dd". The date is read at noon UTC, which gives the right calendar
+ * day for any spreadsheet time zone between UTC-12 and UTC+12.
+ */
+function cellToString_(value, header) {
+  if (header && Object.prototype.toString.call(value) === '[object Date]' && !isNaN(value.getTime())) {
+    var day = new Date(value.getTime() + 12 * 3600 * 1000).toISOString().slice(0, 10);
+    if (header === 'months') {
+      return day.slice(0, 7);
+    }
+    if (/(_on|_date)$/.test(header)) {
+      return day;
+    }
+  }
   return normaliseCell_(value);
 }
 
@@ -106,7 +123,7 @@ function readTable_(name) {
   var values = sh.getRange(2, 1, last - 1, headers.length).getValues();
   return values.map(function (row, i) {
     var obj = { _row: i + 2 };
-    headers.forEach(function (h, c) { obj[h] = cellToString_(row[c]); });
+    headers.forEach(function (h, c) { obj[h] = cellToString_(row[c], h); });
     return obj;
   });
 }
@@ -125,10 +142,10 @@ function findRow_(name, column, value) {
   }
   var keys = sh.getRange(2, col + 1, last - 1, 1).getValues();
   for (var i = 0; i < keys.length; i++) {
-    if (cellToString_(keys[i][0]) === value) {
+    if (cellToString_(keys[i][0], column) === value) {
       var row = sh.getRange(i + 2, 1, 1, headers.length).getValues()[0];
       var obj = { _row: i + 2 };
-      headers.forEach(function (h, c) { obj[h] = cellToString_(row[c]); });
+      headers.forEach(function (h, c) { obj[h] = cellToString_(row[c], h); });
       return obj;
     }
   }
@@ -142,6 +159,9 @@ function toSheetRow_(name, obj) {
     return safeCell_(v === null || v === undefined ? '' : String(v));
   });
 }
+
+/** Empty rows below the data that are kept in plain-text format before each append. */
+var TEXT_ROWS_AHEAD_ = 20;
 
 /** Writes a row object. Adds key_version/row_mac when the tab has them. Returns the sheet row number. */
 function writeRow_(name, obj) {
@@ -157,9 +177,12 @@ function writeRow_(name, obj) {
   var sh = sheet_(name);
   var values = [toSheetRow_(name, copy)];
   var rowNumber = obj._row;
+  // Plain-text format first, so Sheets stores every value exactly as written
+  // (never as a date or number) and the row signature keeps matching.
   if (rowNumber) {
-    sh.getRange(rowNumber, 1, 1, headers.length).setValues(values);
+    sh.getRange(rowNumber, 1, 1, headers.length).setNumberFormat('@').setValues(values);
   } else {
+    sh.getRange(sh.getLastRow() + 1, 1, TEXT_ROWS_AHEAD_, headers.length).setNumberFormat('@');
     sh.appendRow(values[0]);
     rowNumber = sh.getLastRow();
   }

@@ -156,7 +156,7 @@ function findRowAt_(name, rowNumber) {
   var headers = SHEETS[name];
   var values = sheet_(name).getRange(rowNumber, 1, 1, headers.length).getValues()[0];
   var obj = { _row: rowNumber };
-  headers.forEach(function (h, c) { obj[h] = cellToString_(values[c]); });
+  headers.forEach(function (h, c) { obj[h] = cellToString_(values[c], h); });
   return obj;
 }
 

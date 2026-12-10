@@ -344,3 +344,24 @@ test('admin repairs a payment whose status was changed by hand in the Sheet', ()
   assert.equal(v.data.status, 'Void');
   assert.equal(call(env, 'duesFlat', {}, resident).data.tampered, 0);
 });
+
+test('a month or date that Google Sheets turned into a real date still passes the integrity check', () => {
+  const w = world();
+  const { env, resident, secretary, admin, months } = w;
+  confirmed(w, 'Owner');
+  const id = call(env, 'submitDues', { fy: w.fy, plan: 'Monthly', months: months[0], mode: 'Cash', reference: 'R-9' }, resident).data.paymentId;
+  const H = env.ctx.SHEETS.Dues;
+  const row = sheetRows(env, 'Dues').find((r) => r[0] === id);
+  // What Sheets does to "2026-04" and "2026-12-10" in a cell without plain-text format
+  // (spreadsheet time zone Asia/Kolkata, UTC+5:30): a Date at local midnight.
+  const istMidnight = (ymd) => new Date(Date.parse(ymd + 'T00:00:00Z') - 330 * 60 * 1000);
+  row[H.indexOf('months')] = istMidnight(months[0] + '-01');
+  row[H.indexOf('received_on')] = istMidnight(row[H.indexOf('received_on')]);
+  assert.equal(call(env, 'adminIntegrityScan', {}, admin).data.failed.length, 0, 'not reported as tampered');
+  const inbox = call(env, 'duesInbox', {}, secretary).data;
+  assert.equal(inbox.tampered, 0);
+  assert.deepEqual(inbox.payments.map((p) => p.months), [[months[0]]]);
+  // A real change is still caught.
+  row[H.indexOf('amount')] = '30';
+  assert.equal(call(env, 'adminIntegrityScan', {}, admin).data.failed.length, 1);
+});
