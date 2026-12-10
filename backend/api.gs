@@ -94,6 +94,16 @@ function actionTable_() {
       schema: {},
       handler: adminIntegrityScan_
     },
+    adminRepairDues: {
+      roles: ['admin'],
+      lock: true,
+      schema: {
+        paymentId: { type: 'string', required: true, pattern: DUES_ID_PATTERN, max: 20, upper: true, label: 'Receipt number' },
+        action: { type: 'string', required: true, enumValues: ['review', 'void'], label: 'Action' },
+        reason: { type: 'string', max: 300, label: 'Reason' }
+      },
+      handler: adminRepairDues_
+    },
     migrationGet: {
       roles: ['admin'],
       schema: {},

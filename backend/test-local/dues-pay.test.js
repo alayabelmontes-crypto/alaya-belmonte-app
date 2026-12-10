@@ -305,3 +305,42 @@ test('registration asks owner or tenant; it is used at once', () => {
   const users = call(env, 'adminListUsers', {}, admin).data.users;
   assert.equal(users.find((u) => u.flatNo === 'B-204').occupancy, 'Tenant', 'the admin sees it');
 });
+
+test('admin repairs a payment whose status was changed by hand in the Sheet', () => {
+  const w = world();
+  const { env, resident, secretary, chairman, admin, months } = w;
+  confirmed(w, 'Owner');
+  const sent = call(env, 'submitDues', { fy: w.fy, plan: 'Monthly', months: months[0], mode: 'Cash', reference: 'R-77' }, resident);
+  assert.equal(sent.ok, true, JSON.stringify(sent));
+  const id = sent.data.paymentId;
+
+  // Someone "approves" it by typing Active in the Sheet.
+  const statusCol = env.ctx.SHEETS.Dues.indexOf('status');
+  const row = sheetRows(env, 'Dues').find((r) => r[0] === id);
+  row[statusCol] = 'Active';
+  assert.equal(call(env, 'duesFlat', {}, resident).data.tampered, 1);
+
+  const scan = call(env, 'adminIntegrityScan', {}, admin).data;
+  assert.equal(scan.failed.length, 1);
+  assert.deepEqual(scan.failed[0].dues, { flatNo: 'A-101', fy: w.fy, months: [months[0]], amount: 3000, status: 'Active' });
+
+  assert.equal(call(env, 'adminRepairDues', { paymentId: id, action: 'review' }, secretary).error.code, 403);
+  const fixed = call(env, 'adminRepairDues', { paymentId: id, action: 'review' }, admin);
+  assert.equal(fixed.ok, true, JSON.stringify(fixed));
+  assert.equal(fixed.data.status, 'Pending');
+  assert.equal(call(env, 'adminRepairDues', { paymentId: id, action: 'review' }, admin).error.code, 409, 'nothing left to repair');
+
+  const inbox = call(env, 'duesInbox', {}, secretary).data;
+  assert.equal(inbox.tampered, 0);
+  assert.deepEqual(inbox.payments.map((p) => p.paymentId), [id]);
+  assert.equal(call(env, 'reviewDues', { paymentId: id, decision: 'Approve' }, chairman).data.status, 'Active');
+  assert.equal(call(env, 'adminIntegrityScan', {}, admin).data.failed.length, 0);
+  assert.ok(auditRows(env).some((a) => a[3] === 'dues_repair'));
+
+  // A second one is cancelled instead.
+  const two = call(env, 'submitDues', { fy: w.fy, plan: 'Monthly', months: months[1], mode: 'Cash', reference: 'R-78' }, resident).data.paymentId;
+  sheetRows(env, 'Dues').find((r) => r[0] === two)[env.ctx.SHEETS.Dues.indexOf('amount')] = '30';
+  const v = call(env, 'adminRepairDues', { paymentId: two, action: 'void' }, admin);
+  assert.equal(v.data.status, 'Void');
+  assert.equal(call(env, 'duesFlat', {}, resident).data.tampered, 0);
+});

@@ -41,6 +41,17 @@
             </span>
             <ion-icon class="chev" name="chevron-forward-outline" aria-hidden="true"></ion-icon>
           </a>
+          @if (myWaiting().length) {
+            @for (p of myWaiting(); track p.paymentId) {
+              <a class="pay-track" routerLink="/my-dues" data-test="home-waiting">
+                <span class="pay-track-head">
+                  <strong>{{ p.amount | rupees }}</strong>
+                  <app-pay-status-pill status="Pending" />
+                </span>
+                <app-pay-progress status="Pending" />
+              </a>
+            }
+          }
           <div class="dues-actions" [class.single]="!myDues()?.upi">
             @if (myDues()?.upi) {
               <ion-button routerLink="/my-dues" [queryParams]="{ pay: 'now' }" data-test="home-pay">

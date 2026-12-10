@@ -137,9 +137,19 @@ export interface SystemStatus {
   audit: { entries: number; notOkLast24h: number; lastBackup: string };
 }
 
+export interface IntegrityFailure {
+  tab: string;
+  row: number;
+  id: string;
+  /** Plain columns of a failed maintenance payment, as they are now in the Sheet. */
+  dues?: { flatNo: string; fy: string; months: string[]; amount: number; status: string };
+  /** Set in the app once the admin repaired it. */
+  repaired?: 'review' | 'void';
+}
+
 export interface IntegrityResult {
   checked: number;
-  failed: { tab: string; row: number; id: string }[];
+  failed: IntegrityFailure[];
   checkedAt: string;
 }
 

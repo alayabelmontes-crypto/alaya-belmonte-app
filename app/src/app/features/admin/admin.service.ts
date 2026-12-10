@@ -26,4 +26,9 @@ export class AdminService {
   integrityScan(): Promise<IntegrityResult> {
     return this.api.call<IntegrityResult>('adminIntegrityScan', {});
   }
+
+  /** Fix a payment that failed the check: back to the committee for approval, or cancel it. */
+  repairDues(paymentId: string, action: 'review' | 'void'): Promise<unknown> {
+    return this.api.call('adminRepairDues', { paymentId, action });
+  }
 }

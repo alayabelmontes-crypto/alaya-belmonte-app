@@ -9,6 +9,7 @@ import { StatusChipComponent } from '../../features/applications/components/stat
 import { APPLICATION_TYPES, formType } from '../../features/applications/form-config';
 import { StickersService } from '../../features/stickers/stickers.service';
 import { DuesService } from '../../features/dues/dues.service';
+import { PayProgressComponent, PayStatusPillComponent } from '../../features/dues/payment-status.component';
 import { FlatYear, OCCUPANCIES, Occupancy, rateFor } from '../../features/dues/dues.model';
 import { AuthService } from '../../core/auth/auth.service';
 import { RupeesPipe } from '../../shared/rupees.pipe';
@@ -38,7 +39,7 @@ interface Stat {
 
 @Component({
   selector: 'app-home',
-  imports: [DatePipe, IonContent, IonIcon, IonButton, IonRefresher, IonRefresherContent, RouterLink, RupeesPipe, StatusChipComponent, TranslatePipe],
+  imports: [PayStatusPillComponent, PayProgressComponent, DatePipe, IonContent, IonIcon, IonButton, IonRefresher, IonRefresherContent, RouterLink, RupeesPipe, StatusChipComponent, TranslatePipe],
   templateUrl: './home.page.html',
   styleUrl: './home.page.scss',
 })
@@ -64,6 +65,8 @@ export class HomePage implements ViewWillEnter {
   readonly stats = signal<Stat[]>([]);
   /** Resident: own flat's maintenance this year. */
   readonly myDues = signal<FlatYear | null>(null);
+  /** Payments this resident reported that the committee has not checked yet. */
+  readonly myWaiting = computed(() => (this.myDues()?.payments ?? []).filter((p) => p.status === 'Pending'));
   /** Due months not paid and not being checked by the committee. */
   readonly myOwed = computed(() => {
     const d = this.myDues();

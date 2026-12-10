@@ -12,13 +12,17 @@ import {
   IonSpinner,
   IonTitle,
   IonToolbar,
+  AlertController,
   RefresherCustomEvent,
+  ToastController,
 } from '@ionic/angular/standalone';
 
 import { ApiRequestError } from '../../core/api/api.service';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { TranslatePipe } from '../../core/i18n/translate.pipe';
-import { CheckLevel, IntegrityResult, SystemStatus, bytesText, istText, statusChecks } from './admin.model';
+import { RupeesPipe } from '../../shared/rupees.pipe';
+import { monthLabel } from '../dues/dues.model';
+import { CheckLevel, IntegrityFailure, IntegrityResult, SystemStatus, bytesText, istText, statusChecks } from './admin.model';
 import { AdminService } from './admin.service';
 
 const ICONS: Record<CheckLevel, string> = { ok: 'checkmark-circle-outline', warn: 'warning-outline', bad: 'close-circle-outline' };
@@ -26,7 +30,7 @@ const ICONS: Record<CheckLevel, string> = { ok: 'checkmark-circle-outline', warn
 /** Admin: backend health at a glance, plus an on-demand integrity check of every row. */
 @Component({
   selector: 'app-admin-system',
-  imports: [
+  imports: [RupeesPipe, 
     RouterLink,
     IonHeader, IonToolbar, IonTitle, IonButtons, IonBackButton, IonContent, IonButton, IonIcon,
     IonRefresher, IonRefresherContent, IonSpinner,
@@ -108,9 +112,38 @@ const ICONS: Record<CheckLevel, string> = { ok: 'checkmark-circle-outline', warn
                 <p class="error">{{ 'sys.scanBad' | t: { n: r.failed.length, total: r.checked } }}</p>
                 <ul class="failed">
                   @for (f of r.failed; track f.tab + f.row) {
-                    <li>{{ 'sys.failedRow' | t: { tab: f.tab, row: f.row } }}@if (f.id) { · {{ f.id }} }</li>
+                    @if (f.dues; as d) {
+                      <li class="pay" [class.done]="!!f.repaired" data-test="integrity-dues">
+                        <div class="payHead">
+                          <strong>{{ f.id }}</strong>
+                          <span class="chip">{{ 'sys.failedRow' | t: { tab: f.tab, row: f.row } }}</span>
+                        </div>
+                        <p class="payFacts">
+                          {{ d.flatNo }} · {{ months(d.months) }} · {{ d.amount | rupees }} ·
+                          {{ 'sys.sheetStatus' | t: { status: d.status || '—' } }}
+                        </p>
+                        @if (f.repaired) {
+                          <p class="okText">{{ ('sys.repaired.' + f.repaired) | t }}</p>
+                        } @else {
+                          <div class="payActions">
+                            <ion-button size="small" (click)="repair(f, 'review')" [disabled]="repairing()" data-test="repair-review">
+                              <ion-icon slot="start" name="refresh-outline" aria-hidden="true"></ion-icon>
+                              {{ 'sys.repairReview' | t }}
+                            </ion-button>
+                            <ion-button size="small" fill="outline" color="danger" (click)="repair(f, 'void')" [disabled]="repairing()" data-test="repair-void">
+                              {{ 'sys.repairVoid' | t }}
+                            </ion-button>
+                          </div>
+                        }
+                      </li>
+                    } @else {
+                      <li class="mono">{{ 'sys.failedRow' | t: { tab: f.tab, row: f.row } }}@if (f.id) { · {{ f.id }} }</li>
+                    }
                   }
                 </ul>
+                @if (hasDues()) {
+                  <p class="hint">{{ 'sys.repairHelp' | t }}</p>
+                }
                 <p class="hint">{{ 'sys.scanHelp' | t }}</p>
               }
             </div>
@@ -144,7 +177,15 @@ const ICONS: Record<CheckLevel, string> = { ok: 'checkmark-circle-outline', warn
     td.bad { color: var(--ion-color-danger); font-weight: 600; }
     .okText { color: var(--ion-color-success-shade); font-weight: 600; }
     .error { color: var(--ion-color-danger); }
-    .failed { margin: 6px 0; padding-left: 20px; font-family: monospace; }
+    .failed { margin: 6px 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 10px; }
+    .failed .mono { font-family: monospace; padding-left: 4px; }
+    .pay { border: 1px solid #f1d9a0; background: #fffaf0; border-radius: 14px; padding: 12px 14px;
+      &.done { border-color: #bfe3cc; background: #f3fbf6; }
+    }
+    .payHead { display: flex; justify-content: space-between; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .chip { font-size: 0.75rem; background: #fde9b8; color: #6b4a00; border-radius: 999px; padding: 2px 10px; }
+    .payFacts { margin: 6px 0 8px; color: #333; }
+    .payActions { display: flex; gap: 8px; flex-wrap: wrap; ion-button { margin: 0; } }
     .link { align-self: flex-start; }
     .center { display: flex; flex-direction: column; align-items: center; padding: 30px 0; }
   `,
@@ -162,6 +203,10 @@ export class AdminSystemPage implements OnInit {
   readonly scanning = signal(false);
   readonly scanError = signal<string | null>(null);
   readonly result = signal<IntegrityResult | null>(null);
+  readonly repairing = signal(false);
+  readonly hasDues = computed(() => !!this.result()?.failed.some((f) => f.dues && !f.repaired));
+  private readonly alerts = inject(AlertController);
+  private readonly toasts = inject(ToastController);
 
   ngOnInit(): void {
     void this.load();
@@ -190,6 +235,42 @@ export class AdminSystemPage implements OnInit {
       this.scanError.set(err instanceof ApiRequestError ? err.message : this.i18n.t('sys.scanError'));
     } finally {
       this.scanning.set(false);
+    }
+  }
+
+  months(keys: string[]): string {
+    if (keys.length > 2) {
+      return `${monthLabel(keys[0], true)} – ${monthLabel(keys[keys.length - 1], true)} (${keys.length})`;
+    }
+    return keys.map((k) => monthLabel(k, true)).join(', ');
+  }
+
+  async repair(f: IntegrityFailure, action: 'review' | 'void'): Promise<void> {
+    const alert = await this.alerts.create({
+      header: this.i18n.t(action === 'review' ? 'sys.repairReview' : 'sys.repairVoid'),
+      message: this.i18n.t(action === 'review' ? 'sys.repairReviewAsk' : 'sys.repairVoidAsk', { id: f.id }),
+      buttons: [
+        { text: this.i18n.t('common.cancel'), role: 'cancel' },
+        { text: this.i18n.t('sys.repairGo'), role: 'confirm' },
+      ],
+    });
+    await alert.present();
+    if ((await alert.onDidDismiss()).role !== 'confirm') {
+      return;
+    }
+    this.repairing.set(true);
+    try {
+      await this.admin.repairDues(f.id, action);
+      this.result.update((r) => r && { ...r, failed: r.failed.map((x) => (x === f ? { ...x, repaired: action } : x)) });
+    } catch (err) {
+      const t = await this.toasts.create({
+        message: err instanceof ApiRequestError ? err.message : this.i18n.t('sys.scanError'),
+        duration: 5000,
+        color: 'danger',
+      });
+      await t.present();
+    } finally {
+      this.repairing.set(false);
     }
   }
 

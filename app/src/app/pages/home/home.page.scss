@@ -347,3 +347,15 @@ h2 {
   .stats { grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); }
   .committee-actions { display: flex; gap: 12px; ion-button { flex: 1; } }
 }
+
+.pay-track {
+  display: block;
+  margin: 12px 0 4px;
+  padding: 12px 14px 8px;
+  border-radius: 14px;
+  background: #fffaf0;
+  border: 1px solid #f1d9a0;
+  color: inherit;
+  text-decoration: none;
+}
+.pay-track-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; strong { font-size: 1.05rem; } }

@@ -24,6 +24,7 @@ import {
 import { ApiRequestError } from '../../core/api/api.service';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { TranslatePipe } from '../../core/i18n/translate.pipe';
+import { PayProgressComponent, PayStatusPillComponent } from './payment-status.component';
 import { IntegrityNoticeComponent } from '../../shared/integrity-notice.component';
 import { COMMITTEE_ROLES } from '../../core/models/role';
 import { SessionStore } from '../../core/session/session.store';
@@ -45,7 +46,7 @@ import { RecordDuesComponent } from './record-dues.component';
  */
 @Component({
   selector: 'app-dues-flat',
-  imports: [IntegrityNoticeComponent, 
+  imports: [PayStatusPillComponent, PayProgressComponent, IntegrityNoticeComponent, 
     RouterLink,
     IonHeader,
     IonToolbar,

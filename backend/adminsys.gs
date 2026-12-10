@@ -292,7 +292,76 @@ function adminIntegrityScan_(data, ctx) {
   check('Users', readTable_('Users'), function () { return ''; }, function (r) { userFromRow_(r); });
   check('Applications', readTable_('Applications'), function (r) { return r.app_no; }, function (r) { appFromRow_(r); });
   check('Dues', readTable_('Dues'), function (r) { return r.payment_id; }, function (r) { return verifyRowMac_('Dues', r); });
+  // Plain columns of failed payments (no personal data), so the admin can see which payment it is.
+  var duesById = {};
+  readTable_('Dues').forEach(function (r) { duesById[r.payment_id] = r; });
+  failed.forEach(function (f) {
+    var r = f.tab === 'Dues' && duesById[f.id];
+    if (r) {
+      f.dues = { flatNo: r.flat_no, fy: r.fy, months: r.months ? r.months.split(',') : [], amount: Number(r.amount) || 0, status: r.status };
+    }
+  });
   check('Files', readTable_('Files'), function (r) { return r.app_no; }, function (r) { fileFromRow_(r); });
   audit_(ctx, 'integrity_scan', '', failed.length ? 'problems' : 'ok', { checked: checked, failed: failed.length });
   return { checked: checked, failed: failed, checkedAt: nowIso_() };
+}
+
+/**
+ * Admin: fix a maintenance payment that failed the integrity check (a row
+ * edited by hand in the Sheet, for example its status changed to "Active").
+ * The row is never trusted as it is:
+ *  - action "review": it goes back to Pending, so the chairman or
+ *    secretary check it in the app the normal way (receipt follows);
+ *  - action "void": it is cancelled and no longer counts.
+ * The row is signed again and the change is audited.
+ * data { paymentId, action, reason? }.
+ */
+function adminRepairDues_(data, ctx) {
+  var r = findRow_('Dues', 'payment_id', data.paymentId);
+  if (!r) {
+    throw new ApiError(404, 'Payment not found. If the receipt number itself was changed in the Sheet, restore the row from version history.');
+  }
+  if (verifyRowMac_('Dues', r)) {
+    throw new ApiError(409, 'This payment record is fine; nothing to repair.');
+  }
+  var d;
+  try {
+    d = decryptJson(r.enc_details);
+  } catch (err) {
+    throw new ApiError(409, 'The hidden details of this record are damaged. Restore the row from the Sheet\'s version history, or delete the row.');
+  }
+  var months;
+  try {
+    months = fyMonths_(r.fy);
+  } catch (err) {
+    throw new ApiError(409, 'The year column of this record is not valid (' + r.fy + '). Restore the row from version history.');
+  }
+  var keys = String(r.months || '').split(',');
+  if (!keys.length || keys.some(function (k) { return months.indexOf(k) < 0; })) {
+    throw new ApiError(409, 'The months column of this record is not valid. Restore the row from version history.');
+  }
+  if (!(Number(r.amount) > 0)) {
+    throw new ApiError(409, 'The amount column of this record is not valid. Restore the row from version history.');
+  }
+  var before = r.status;
+  if (data.action === 'review') {
+    r.status = 'Pending';
+    r.received_on = '';
+    delete d.reviewedByRole;
+    delete d.reviewedByIdx;
+    delete d.reviewedAt;
+    delete d.rejectReason;
+    delete d.voidReason;
+    delete d.voidedAt;
+  } else {
+    r.status = 'Void';
+    d.voidReason = data.reason || 'Cancelled by the admin after a failed integrity check.';
+    d.voidedAt = nowIso_();
+  }
+  d.repairedAt = nowIso_();
+  r.enc_details = encryptJson(d);
+  r.key_version = '';
+  var saved = writeRow_('Dues', r);
+  audit_(ctx, 'dues_repair', '', 'ok', { paymentId: r.payment_id, action: data.action, statusInSheet: before, flatNo: r.flat_no, amount: Number(r.amount) });
+  return duesPaymentView_(saved, true);
 }

@@ -34,6 +34,7 @@ const MATRIX = {
   adminAuditLog:         [D,       D,       D,        D,         D,       A,     D,      D],
   adminSystemStatus:     [D,       D,       D,        D,         D,       A,     D,      D],
   adminIntegrityScan:    [D,       D,       D,        D,         D,       A,     D,      D],
+  adminRepairDues:       [D,       D,       D,        D,         D,       A,     D,      D],
   migrationGet:          [D,       D,       D,        D,         D,       A,     D,      D],
   migrationAnalyse:      [D,       D,       D,        D,         D,       A,     D,      D],
   migrationSavePlan:     [D,       D,       D,        D,         D,       A,     D,      D],
@@ -86,6 +87,7 @@ function sampleData(action, env, ctx = {}) {
     case 'adminAuditLog': return { page: 1 };
     case 'adminSystemStatus': return {};
     case 'adminIntegrityScan': return {};
+    case 'adminRepairDues': return { paymentId: ctx.paymentId, action: 'review' };
     case 'migrationGet': return {};
     case 'migrationAnalyse': return { source: ctx.source };
     case 'migrationSavePlan': return { plan: ctx.plan };
@@ -139,12 +141,15 @@ for (const action of Object.keys(MATRIX)) {
           assert.equal(call(env, 'issueUpdate', { appNo: extra.appNo, action: 'resolve', note: 'Fixed' }, adminToken).ok, true);
         }
       }
-      if (['duesPayment', 'voidDues'].includes(action)) {
+      if (['duesPayment', 'voidDues', 'adminRepairDues'].includes(action)) {
         const months = env.ctx.fyMonths_(env.ctx.currentFy_());
         const chairman = makeUser(env, 'recorder@example.invalid', 'chairman').token;
         const rec = call(env, 'recordDues', { fy: env.ctx.currentFy_(), flatNo: 'A-101', plan: 'Monthly', months: months[0], amount: 1000, mode: 'UPI' }, chairman);
         assert.equal(rec.ok, true, JSON.stringify(rec));
         extra.paymentId = rec.data.paymentId;
+        if (action === 'adminRepairDues') {
+          env.ctx.sheet_('Dues').getRange(2, env.ctx.SHEETS.Dues.indexOf('status') + 1, 1, 1).setValues([['Void']]);
+        }
       }
       // Someone else's payment to review.
       if (action === 'reviewDues') {
