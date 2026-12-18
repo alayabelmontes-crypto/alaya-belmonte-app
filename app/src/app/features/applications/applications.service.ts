@@ -81,18 +81,25 @@ export class ApplicationsService {
     return (await this.api.call<{ applications: ApplicationSummary[] }>('myApplications')).applications;
   }
 
+  /** The list last loaded in this sign-in (shown at once while it refreshes), or null. */
+  peekMine(): ApplicationSummary[] | null {
+    return this.api.peek<{ applications: ApplicationSummary[] }>('myApplications')?.applications ?? null;
+  }
+
   get(appNo: string): Promise<ApplicationDetail> {
     return this.api.call<ApplicationDetail>('getApplication', { appNo });
   }
 
+  peekGet(appNo: string): ApplicationDetail | null {
+    return this.api.peek<ApplicationDetail>('getApplication', { appNo }) ?? null;
+  }
+
   list(filters: ListFilters): Promise<ListResult> {
-    const clean: Record<string, string | number> = {};
-    for (const [k, v] of Object.entries(filters)) {
-      if (v !== undefined && v !== null && v !== '') {
-        clean[k] = typeof v === 'string' ? v.trim() : v;
-      }
-    }
-    return this.api.call<ListResult>('listApplications', clean);
+    return this.api.call<ListResult>('listApplications', cleanFilters(filters));
+  }
+
+  peekList(filters: ListFilters): ListResult | null {
+    return this.api.peek<ListResult>('listApplications', cleanFilters(filters)) ?? null;
   }
 
   /** Committee: add a step, resolve, reject or re-open a complaint. */
@@ -127,4 +134,15 @@ export function base64ToBlob(base64: string, mimeType: string): Blob {
     bytes[i] = binary.charCodeAt(i);
   }
   return new Blob([bytes], { type: mimeType });
+}
+
+/** Filters as sent to the server: empty ones left out, text trimmed. */
+function cleanFilters(filters: ListFilters): Record<string, string | number> {
+  const clean: Record<string, string | number> = {};
+  for (const [k, v] of Object.entries(filters)) {
+    if (v !== undefined && v !== null && v !== '') {
+      clean[k] = typeof v === 'string' ? v.trim() : v;
+    }
+  }
+  return clean;
 }

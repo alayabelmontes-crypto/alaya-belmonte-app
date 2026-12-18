@@ -144,6 +144,8 @@ export class DuesInboxComponent implements OnInit {
   async load(force = false): Promise<void> {
     if (!force && Date.now() - this.loadedAt < 1000) return;
     this.loadedAt = Date.now();
+    const last = this.dues.peekInbox();
+    if (last && !this.inbox()) this.inbox.set(last);
     try {
       this.inbox.set(await this.dues.inbox());
     } catch {

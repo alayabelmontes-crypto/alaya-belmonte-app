@@ -150,6 +150,9 @@ export interface ListFilters {
   pageSize?: number;
 }
 
+/** The chairman's / secretary's "To act on" list (also loaded ahead from Home). */
+export const TO_ACT_FILTERS: ListFilters = { status: 'ToAct', page: 1, pageSize: 50 };
+
 export interface ListResult {
   items: ApplicationSummary[];
   total: number;

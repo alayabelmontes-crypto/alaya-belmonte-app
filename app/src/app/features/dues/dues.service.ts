@@ -35,6 +35,11 @@ export class DuesService {
     return this.api.call<DuesOverview>('duesOverview', fy ? { fy } : {});
   }
 
+  /** The overview last loaded in this sign-in (shown at once while it refreshes), or null. */
+  peekOverview(fy?: string): DuesOverview | null {
+    return this.api.peek<DuesOverview>('duesOverview', fy ? { fy } : {}) ?? null;
+  }
+
   /** A flat's year. Residents always get their own flat. */
   async flat(fy?: string, flatNo?: string): Promise<FlatYear> {
     const data: Record<string, string> = {};
@@ -74,6 +79,10 @@ export class DuesService {
     return this.api.call<HomeSummary>('homeSummary');
   }
 
+  peekHomeSummary(): HomeSummary | null {
+    return this.api.peek<HomeSummary>('homeSummary') ?? null;
+  }
+
   /** Maintenance rates, last dates and late fees (chairman, secretary; the admin sees them). */
   settings(): Promise<DuesSettings> {
     return this.api.call<DuesSettings>('duesSettings');
@@ -87,6 +96,10 @@ export class DuesService {
   /** Chairman / secretary / admin: payments residents reported, to confirm. */
   inbox(): Promise<DuesInbox> {
     return this.api.call<DuesInbox>('duesInbox');
+  }
+
+  peekInbox(): DuesInbox | null {
+    return this.api.peek<DuesInbox>('duesInbox') ?? null;
   }
 
   /** Chairman / secretary: approve a reported payment, or reject it with a reason. */

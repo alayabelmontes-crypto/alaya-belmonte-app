@@ -147,6 +147,12 @@ export class CommitteeListPage implements ViewWillEnter {
   async load(): Promise<void> {
     this.loading.set(true);
     this.error.set(null);
+    // The same list seen before in this sign-in shows at once; the fresh one replaces it.
+    const last = this.apps.peekList(this.request());
+    if (last) {
+      this.items.set(last.items);
+      this.total.set(last.total);
+    }
     try {
       const res = await this.apps.list(this.request());
       this.items.set(res.items);

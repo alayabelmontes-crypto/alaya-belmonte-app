@@ -199,6 +199,9 @@ export class DashboardPage implements ViewWillEnter {
   async load(fresh = false): Promise<void> {
     this.loading.set(true);
     this.error.set(null);
+    // Seen before in this sign-in: show it at once while it refreshes.
+    const last = fresh ? null : this.service.peek(this.fy() || undefined);
+    if (last && !this.data()) this.data.set(last);
     try {
       const d = await this.service.load(this.fy() || undefined, fresh);
       this.data.set(d);

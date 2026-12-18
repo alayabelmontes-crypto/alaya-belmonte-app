@@ -169,6 +169,9 @@ export class ApplicationDetailPage implements ViewWillEnter {
   async load(): Promise<void> {
     this.loading.set(true);
     this.error.set(null);
+    // Opened before in this sign-in: show it at once; the fresh copy replaces it.
+    const last = this.apps.peekGet(this.appNo());
+    if (last && this.app()?.appNo !== last.appNo) this.setApp(last);
     try {
       this.setApp(await this.apps.get(this.appNo()));
       if (!this.actDone && this.act() === 'approve' && this.canDecide() && this.app()?.finalStatus === 'Pending') {

@@ -119,6 +119,9 @@ export class MyApplicationsPage implements ViewWillEnter {
   async load(): Promise<void> {
     this.loading.set(true);
     this.error.set(null);
+    // The list seen before in this sign-in shows at once; the fresh one replaces it.
+    const last = this.apps.peekMine();
+    if (last) this.items.set(last);
     try {
       this.items.set(await this.apps.mine());
     } catch (err) {

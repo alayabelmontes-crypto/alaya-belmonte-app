@@ -7,7 +7,7 @@ import { I18nService } from '../../../core/i18n/i18n.service';
 import { TranslatePipe } from '../../../core/i18n/translate.pipe';
 import { SessionStore } from '../../../core/session/session.store';
 import { formatDate } from '../../receipt/receipt';
-import { ApplicationSummary, IssueAction } from '../application.model';
+import { ApplicationSummary, IssueAction, ListResult, TO_ACT_FILTERS } from '../application.model';
 import { ApplicationsService } from '../applications.service';
 import { formType } from '../form-config';
 
@@ -207,15 +207,21 @@ export class ActionQueueComponent {
 
   async load(): Promise<void> {
     this.error.set(null);
+    // The list last seen in this sign-in shows at once; the fresh one replaces it.
+    const last = this.apps.peekList(TO_ACT_FILTERS);
+    if (last) this.show(last);
     try {
-      const res = await this.apps.list({ status: 'ToAct', page: 1, pageSize: 50 });
-      const items = res.items.filter((a) => !a.tampered);
-      this.items.set(items);
-      this.count.emit(res.total);
+      this.show(await this.apps.list(TO_ACT_FILTERS));
     } catch (err) {
+      if (last) return;
       this.items.set(null);
       this.error.set(err instanceof ApiRequestError ? err.message : this.i18n.t('error.generic'));
     }
+  }
+
+  private show(res: ListResult): void {
+    this.items.set(res.items.filter((a) => !a.tampered));
+    this.count.emit(res.total);
   }
 
   isIssue(a: ApplicationSummary): boolean {

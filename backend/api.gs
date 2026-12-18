@@ -464,6 +464,7 @@ function doPost(e) {
   var ctx = null;
   var actionName = null;
   clearSettingsCache_();
+  startPropsMemo_();
   try {
     var request = parseRequest_(e);
     actionName = request.action;
@@ -501,6 +502,8 @@ function doPost(e) {
       auditQuiet_(ctx, 'tamper', '', 'denied', { action: actionName, detail: err.message });
     }
     return jsonOut_({ ok: false, error: toClientError_(err) });
+  } finally {
+    endPropsMemo_();
   }
 }
 

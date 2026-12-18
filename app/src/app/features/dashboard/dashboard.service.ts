@@ -14,4 +14,9 @@ export class DashboardService {
     if (fresh) data['fresh'] = true;
     return this.api.call<Dashboard>('dashboard', data);
   }
+
+  /** The dashboard last loaded in this sign-in for the year (shown at once while it refreshes), or null. */
+  peek(fy?: string): Dashboard | null {
+    return this.api.peek<Dashboard>('dashboard', fy ? { fy } : {}) ?? null;
+  }
 }

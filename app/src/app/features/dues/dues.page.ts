@@ -183,6 +183,9 @@ export class DuesPage implements ViewWillEnter {
   async load(): Promise<void> {
     this.loading.set(true);
     this.error.set(null);
+    // Seen before in this sign-in (or loaded ahead from Home): show it at once.
+    const last = this.dues.peekOverview(this.fy() || undefined);
+    if (last && !this.data()) this.data.set(last);
     try {
       const d = await this.dues.overview(this.fy() || undefined);
       this.data.set(d);

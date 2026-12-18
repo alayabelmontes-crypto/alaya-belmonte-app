@@ -3,12 +3,12 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { AlertController, IonButton, IonContent, IonIcon, IonRefresher, IonRefresherContent, RefresherCustomEvent, ToastController, ViewWillEnter } from '@ionic/angular/standalone';
 
-import { ApplicationSummary, mainStatus } from '../../features/applications/application.model';
+import { ApplicationSummary, TO_ACT_FILTERS, mainStatus } from '../../features/applications/application.model';
 import { ApplicationsService } from '../../features/applications/applications.service';
 import { StatusChipComponent } from '../../features/applications/components/status-chip.component';
 import { APPLICATION_TYPES, formType } from '../../features/applications/form-config';
 import { StickersService } from '../../features/stickers/stickers.service';
-import { DuesService } from '../../features/dues/dues.service';
+import { DuesService, HomeSummary } from '../../features/dues/dues.service';
 import { ReceiptDownloadService } from '../../features/dues/receipt-download.service';
 import { PayProgressComponent, PayStatusPillComponent } from '../../features/dues/payment-status.component';
 import { FlatYear, OCCUPANCIES, Occupancy, fyOf, monthsSummary, rateFor } from '../../features/dues/dues.model';
@@ -103,10 +103,18 @@ export class HomePage implements ViewWillEnter {
     await event.target.complete();
   }
 
-  /** Small summaries for the role. Failures just leave the numbers empty. */
+  /**
+   * Small summaries for the role. What was shown last time in this sign-in
+   * appears at once, then the fresh numbers replace it. Failures just leave
+   * the numbers empty.
+   */
   async load(): Promise<void> {
     try {
       if (this.isResident()) {
+        const recent = this.apps.peekMine();
+        if (recent) this.recent.set(recent.slice(0, 3));
+        const lastDues = this.dues.peekFlat();
+        if (lastDues) this.myDues.set(lastDues);
         const [mine, dues] = await Promise.all([this.apps.mine(), this.dues.flat().catch(() => null)]);
         this.recent.set(mine.slice(0, 3));
         this.myDues.set(dues);
@@ -115,25 +123,15 @@ export class HomePage implements ViewWillEnter {
           void this.askOccupancy(dues);
         }
       } else if (this.isCommittee()) {
-        const sum = await this.dues.homeSummary();
-        const stats: Stat[] = [
-          {
-            labelKey: 'home.duesToConfirm',
-            value: sum.duesToConfirm,
-            link: '/dues',
-            icon: 'checkmark-done-outline',
-            tone: 'teal',
-          },
-          { labelKey: 'home.pending', value: sum.pendingApplications, link: '/applications', query: { status: 'Pending' }, icon: 'time-outline', tone: 'amber' },
-          { labelKey: 'home.openComplaints', value: sum.openIssues, link: '/applications', query: { type: 'issue', status: 'Open' }, icon: 'construct-outline', tone: 'rose' },
-          { labelKey: 'home.duesPending', value: sum.duesPendingFlats, link: '/dues', icon: 'wallet-outline', tone: 'violet' },
-          { labelKey: 'home.allApplications', value: sum.allApplications, link: '/applications', icon: 'file-tray-full-outline', tone: 'blue' },
-        ];
+        const last = this.dues.peekHomeSummary();
+        if (last && !this.stats().length) this.stats.set(this.committeeStats(last));
+        const stats = this.committeeStats(await this.dues.homeSummary());
         if (this.role() === 'admin') {
           const toIssue = (await this.stickers.list()).filter((s) => s.stickerStatus === 'Pending').length;
           stats.push({ labelKey: 'stickers.toIssue', value: toIssue, link: '/stickers', icon: 'car-outline', tone: 'teal' });
         }
         this.stats.set(stats);
+        this.prefetchCommittee();
       } else if (this.isSupervisor()) {
         const toIssue = (await this.stickers.list()).filter((s) => s.stickerStatus === 'Pending').length;
         this.stats.set([{ labelKey: 'stickers.toIssue', value: toIssue, link: '/stickers', icon: 'car-outline', tone: 'teal' }]);
@@ -141,6 +139,25 @@ export class HomePage implements ViewWillEnter {
     } catch {
       // The screens themselves show errors; the home page stays usable.
     }
+  }
+
+  private committeeStats(sum: HomeSummary): Stat[] {
+    return [
+      { labelKey: 'home.duesToConfirm', value: sum.duesToConfirm, link: '/dues', icon: 'checkmark-done-outline', tone: 'teal' },
+      { labelKey: 'home.pending', value: sum.pendingApplications, link: '/applications', query: { status: 'Pending' }, icon: 'time-outline', tone: 'amber' },
+      { labelKey: 'home.openComplaints', value: sum.openIssues, link: '/applications', query: { type: 'issue', status: 'Open' }, icon: 'construct-outline', tone: 'rose' },
+      { labelKey: 'home.duesPending', value: sum.duesPendingFlats, link: '/dues', icon: 'wallet-outline', tone: 'violet' },
+      { labelKey: 'home.allApplications', value: sum.allApplications, link: '/applications', icon: 'file-tray-full-outline', tone: 'blue' },
+    ];
+  }
+
+  /**
+   * Once per sign-in, loads the chairman's / secretary's main screens in the
+   * background (to act on, maintenance), so they open at once.
+   */
+  private prefetchCommittee(): void {
+    if (this.apps.peekList(TO_ACT_FILTERS) && this.dues.peekOverview()) return;
+    void Promise.allSettled([this.apps.list(TO_ACT_FILTERS), this.dues.overview(), this.dues.inbox()]);
   }
 
   /** Asked once after signing in if the resident never said (it sets the maintenance rate). */

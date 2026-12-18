@@ -12,8 +12,54 @@ function ApiError(code, message) {
 ApiError.prototype = Object.create(Error.prototype);
 ApiError.prototype.constructor = ApiError;
 
+/**
+ * Script Properties. During an API request they are read once (one call for
+ * all of them) and kept for the rest of the request: reading them one by one
+ * costs a round trip each in Apps Script. Writes go to the real store at once
+ * and update the copy.
+ */
+var PROPS_MEMO_ = null;
+
 function scriptProps_() {
-  return PropertiesService.getScriptProperties();
+  return PROPS_MEMO_ || PropertiesService.getScriptProperties();
+}
+
+function startPropsMemo_() {
+  var real = PropertiesService.getScriptProperties();
+  var values = real.getProperties();
+  var memo = {
+    getProperty: function (key) {
+      return Object.prototype.hasOwnProperty.call(values, key) ? values[key] : null;
+    },
+    getProperties: function () {
+      var copy = {};
+      Object.keys(values).forEach(function (k) { copy[k] = values[k]; });
+      return copy;
+    },
+    setProperty: function (key, value) {
+      real.setProperty(key, value);
+      values[key] = String(value);
+      return memo;
+    },
+    setProperties: function (props, deleteAllOthers) {
+      real.setProperties(props, deleteAllOthers);
+      if (deleteAllOthers) {
+        values = {};
+      }
+      Object.keys(props).forEach(function (k) { values[k] = String(props[k]); });
+      return memo;
+    },
+    deleteProperty: function (key) {
+      real.deleteProperty(key);
+      delete values[key];
+      return memo;
+    }
+  };
+  PROPS_MEMO_ = memo;
+}
+
+function endPropsMemo_() {
+  PROPS_MEMO_ = null;
 }
 
 function requireProp_(name) {

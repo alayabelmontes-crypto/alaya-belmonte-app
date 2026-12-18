@@ -48,6 +48,36 @@ describe('ApiService', () => {
     expect(JSON.parse(lastRequest!.init.body as string)).toEqual({ action: 'ping', token: 'abc.def', data: { x: 1 } });
   });
 
+  it('remembers read answers for this sign-in and forgets them after a change', async () => {
+    session.useStoredToken('t1');
+    respondWith({ ok: true, data: { items: [1], total: 1 } });
+    expect(api.peek('listApplications', { status: 'ToAct' })).toBeUndefined();
+    await api.call('listApplications', { status: 'ToAct' });
+    expect(api.peek('listApplications', { status: 'ToAct' })).toEqual({ items: [1], total: 1 });
+    expect(api.peek('listApplications', { status: 'All' })).toBeUndefined('other filters are separate');
+    // Looking at a file changes nothing: still remembered.
+    respondWith({ ok: true, data: { token: 'x' } });
+    await api.call('getFileToken', { fileId: 'f' });
+    expect(api.peek('listApplications', { status: 'ToAct' })).toBeDefined();
+    // Any change forgets everything.
+    respondWith({ ok: true, data: {} });
+    await api.call('decide', { appNo: 'AB-00001', decision: 'Approved' });
+    expect(api.peek('listApplications', { status: 'ToAct' })).toBeUndefined();
+  });
+
+  it('forgets remembered answers after a failed change and for another sign-in', async () => {
+    session.useStoredToken('t1');
+    respondWith({ ok: true, data: { n: 1 } });
+    await api.call('homeSummary');
+    respondWith({ ok: false, error: { code: 409, message: 'Busy' } });
+    await expectAsync(api.call('recordDues', {})).toBeRejected();
+    expect(api.peek('homeSummary')).toBeUndefined();
+    respondWith({ ok: true, data: { n: 2 } });
+    await api.call('homeSummary');
+    session.useStoredToken('t2');
+    expect(api.peek('homeSummary')).toBeUndefined('other user');
+  });
+
   it('throws ApiRequestError with the server code and message', async () => {
     respondWith({ ok: false, error: { code: 403, message: 'You do not have permission to do this.' } });
     await expectAsync(api.call('adminListUsers')).toBeRejectedWith(
